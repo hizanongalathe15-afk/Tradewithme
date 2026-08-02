@@ -43,7 +43,7 @@ export function clearToken(): void {
   }
 }
 
-export function getStoredUser(): AuthTokens['user'] | null {
+export function getStoredUser(): NonNullable<AuthTokens['user']> | null {
   try {
     const raw = localStorage.getItem(USER_KEY);
     return raw ? JSON.parse(raw) : null;
