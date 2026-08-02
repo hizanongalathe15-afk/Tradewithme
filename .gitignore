@@ -36,3 +36,5 @@ Thumbs.db
 # MT5 local files
 data/*.csv
 
+.vercel
+.env*
