@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './lib/AuthContext';
 import { ThemeProvider } from './lib/ThemeContext';
+import { NotificationProvider } from './lib/NotificationContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
 import AuthPage from './components/AuthPage';
@@ -34,7 +35,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
     <BrowserRouter>
       <ThemeProvider>
         <AuthProvider>
-          <Routes>
+          <NotificationProvider>
+            <Routes>
             <Route path="/login" element={<AuthPage mode="login" />} />
             <Route path="/signup" element={<AuthPage mode="signup" />} />
             <Route path="/reset-password" element={<AuthPage mode="reset" />} />
@@ -94,6 +96,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </NotificationProvider>
         </AuthProvider>
       </ThemeProvider>
     </BrowserRouter>

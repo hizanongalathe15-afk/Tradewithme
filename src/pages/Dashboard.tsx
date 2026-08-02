@@ -27,6 +27,7 @@ import api from '../lib/api';
 import { apiUrl } from '../lib/config';
 import type { Deal, LiveStatus, Mt5Connection, RiskMetrics, Summary } from '../lib/types';
 import { useAuth } from '../lib/AuthContext';
+import { useNotifications } from '../lib/NotificationContext';
 import Logo from '../components/Logo';
 import { formatWithTimezone, getPreferredTimeZone, setPreferredTimeZone } from '../lib/timezone';
 
@@ -41,39 +42,38 @@ const date = (time: number, timezone?: string | null) =>
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const { unreadCount: unread } = useNotifications();
   const [profileTimezone, setProfileTimezone] = useState<string | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [deals, setDeals] = useState<Deal[]>([]);
   const [status, setStatus] = useState<LiveStatus | null>(null);
   const [connections, setConnections] = useState<Mt5Connection[]>([]);
   const [risk, setRisk] = useState<RiskMetrics | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
-  const [notice, setNotice] = useState('Loading your trading data…');
-  const [unread, setUnread] = useState(0);
+   const [loading, setLoading] = useState(true);
+   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
+   const [notice, setNotice] = useState('Loading your trading data…');
 
-  const refresh = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
-    try {
-      const [summaryRes, dealsRes, statusRes, riskRes, connectionsRes, unreadRes] = await Promise.all([
-        api.summary(),
-        api.deals({ from: 0, to: 9999999999 }),
-        api.liveStatus(),
-        api.riskMetrics(),
-        api.listConnections(),
-        api.me(),
-      ]);
-      const nextTimezone = unreadRes.profile?.timezone || null;
-      setProfileTimezone(nextTimezone);
-      if (nextTimezone) setPreferredTimeZone(nextTimezone);
-      setSummary(summaryRes);
-      setDeals(dealsRes);
-      setStatus(statusRes);
-      setRisk(riskRes);
-      setConnections(connectionsRes.connections);
-      setUnread(unreadRes.unreadNotifications);
-      setLastRefresh(new Date());
-      setNotice(
+   const refresh = useCallback(async (silent = false) => {
+     if (!silent) setLoading(true);
+     try {
+       const [summaryRes, dealsRes, statusRes, riskRes, connectionsRes, unreadRes] = await Promise.all([
+         api.summary(),
+         api.deals({ from: 0, to: 9999999999 }),
+         api.liveStatus(),
+         api.riskMetrics(),
+         api.listConnections(),
+         api.me(),
+       ]);
+       const nextTimezone = unreadRes.profile?.timezone || null;
+       setProfileTimezone(nextTimezone);
+       if (nextTimezone) setPreferredTimeZone(nextTimezone);
+       setSummary(summaryRes);
+       setDeals(dealsRes);
+       setStatus(statusRes);
+       setRisk(riskRes);
+       setConnections(connectionsRes.connections);
+       setLastRefresh(new Date());
+       setNotice(
         statusRes.connected
           ? 'MT5 is connected and trade data is syncing live.'
           : 'Live monitoring is ready. Attach the MT5 expert to begin sync.'
@@ -86,7 +86,7 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
-refresh();
+    refresh();
     const id = window.setInterval(() => refresh(true), 10000);
     return () => {
       window.clearInterval(id);

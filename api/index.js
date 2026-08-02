@@ -239,14 +239,18 @@ async function handleLogin(req, res, ip) {
       return sendError(res, new Error('Incorrect username or password.'), 401);
     }
 
-    await auditLog({
+    const payload = sessionPayload(user);
+
+    // Fire-and-forget audit log — it has its own error handling and
+    // should not delay the login response.
+    auditLog({
       userId: user.id,
       action: 'login',
       detail: { username: credentials.username },
       ip,
     });
 
-    return sendJson(res, sessionPayload(user));
+    return sendJson(res, payload);
   } catch (err) {
     console.error('login failed:', err.message);
     return sendError(res, new Error('Could not sign you in. Please try again.'), 500);
