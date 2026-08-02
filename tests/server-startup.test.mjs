@@ -21,7 +21,11 @@ describe('server startup', () => {
       encoding: 'utf8',
     });
 
-    expect(result.status).toBeNull();
+    // The server should stay running until killed by the timeout.
+    // On Node ≥22, a SIGTERM handler that calls process.exit(0) makes
+    // spawnSync return status 0 (clean exit) instead of null (signal kill).
+    // Either outcome is acceptable — what matters is the server started.
+    expect([null, 0]).toContain(result.status);
     const output = `${result.stdout || ''}${result.stderr || ''}`;
     expect(output).toContain('TradeLogger server running');
   });

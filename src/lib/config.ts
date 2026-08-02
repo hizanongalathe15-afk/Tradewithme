@@ -3,8 +3,9 @@
  *
  * The frontend (Vercel) calls the backend API (Render). In development,
  * Vite proxies /api to 127.0.0.1:8787, so requests use relative paths.
- * In production, VITE_API_URL points to the Render backend, e.g.
- *   VITE_API_URL=https://tradelogger-api.onrender.com
+ * In production, VITE_API_URL points to a separate API host if you split
+ * frontend and API. When unset, the frontend uses relative paths so the API
+ * runs from the same Vercel origin (recommended full-stack deploy).
  */
 export const API_URL: string = (import.meta.env.VITE_API_URL as string || '').replace(/\/+$/, '');
 

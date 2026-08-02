@@ -379,46 +379,54 @@ function serializeSettings(settings) {
 // ---------------------------------------------------------------------
 
 async function handleMe(req, res, user) {
-  const prisma = getPrisma();
+  try {
+    const prisma = getPrisma();
 
-  const [profile, connections, unreadCount] = await Promise.all([
-    prisma.profile.findUnique({ where: { id: user.sub } }),
-    prisma.mt5Connection.findMany({
-      where: { userId: user.sub },
-      orderBy: { createdAt: 'desc' },
-    }),
-    prisma.notification.count({
-      where: { userId: user.sub, read: false },
-    }),
-  ]);
+    const [profile, connections, unreadCount] = await Promise.all([
+      prisma.profile.findUnique({ where: { id: user.sub } }),
+      prisma.mt5Connection.findMany({
+        where: { userId: user.sub },
+        orderBy: { createdAt: 'desc' },
+      }),
+      prisma.notification.count({
+        where: { userId: user.sub, read: false },
+      }),
+    ]);
 
-  const profileData = profile || {
-    id: user.sub,
-    displayName: user.displayName || user.username?.split('@')[0] || 'Trader',
-    timezone: 'UTC',
-    accentColor: null,
-    updatedAt: null,
-  };
-
-  sendJson(res, {
-    user: {
+    const profileData = profile || {
       id: user.sub,
-      email: user.username ? `${user.username}@${USERNAME_EMAIL_DOMAIN}` : null,
-      created_at: user.createdAt || null,
-    },
-    profile: serializeProfile(profileData),
-    connections: (connections || []).map(serializeConnection),
-    unreadNotifications: unreadCount || 0,
-  });
+      displayName: user.displayName || user.username?.split('@')[0] || 'Trader',
+      timezone: 'UTC',
+      accentColor: null,
+      updatedAt: null,
+    };
+
+    sendJson(res, {
+      user: {
+        id: user.sub,
+        email: user.username ? `${user.username}@${USERNAME_EMAIL_DOMAIN}` : null,
+        created_at: user.createdAt || null,
+      },
+      profile: serializeProfile(profileData),
+      connections: (connections || []).map(serializeConnection),
+      unreadNotifications: unreadCount || 0,
+    });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
 }
 
 async function handleListConnections(req, res, user) {
-  const prisma = getPrisma();
-  const connections = await prisma.mt5Connection.findMany({
-    where: { userId: user.sub },
-    orderBy: { createdAt: 'desc' },
-  });
-  sendJson(res, { connections: (connections || []).map(serializeConnection) });
+  try {
+    const prisma = getPrisma();
+    const connections = await prisma.mt5Connection.findMany({
+      where: { userId: user.sub },
+      orderBy: { createdAt: 'desc' },
+    });
+    sendJson(res, { connections: (connections || []).map(serializeConnection) });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
 }
 
 async function handleCreateConnection(req, res, user, ip) {
@@ -433,58 +441,66 @@ async function handleCreateConnection(req, res, user, ip) {
   const validation = validateConnectionPayload(body);
   if (!validation.ok) return sendError(res, new Error(validation.error));
 
-  const apiKey = generateApiKey();
-  const connectionId = generateConnectionId();
+  try {
+    const apiKey = generateApiKey();
+    const connectionId = generateConnectionId();
 
-  const connection = await prisma.mt5Connection.create({
-    data: {
+    const connection = await prisma.mt5Connection.create({
+      data: {
+        userId: user.sub,
+        connectionId,
+        apiKeyHash: hashApiKey(apiKey),
+        keyHint: keyHint(apiKey),
+        name: validation.connection.name,
+        ipAddress: ip || null,
+      },
+    });
+
+    await auditLog({
       userId: user.sub,
-      connectionId,
-      apiKeyHash: hashApiKey(apiKey),
-      keyHint: keyHint(apiKey),
-      name: validation.connection.name,
-      ipAddress: ip || null,
-    },
-  });
+      action: 'connection_created',
+      detail: { connection_id: connectionId, name: validation.connection.name },
+      ip,
+    });
 
-  await auditLog({
-    userId: user.sub,
-    action: 'connection_created',
-    detail: { connection_id: connectionId, name: validation.connection.name },
-    ip,
-  });
-
-  sendJson(res, {
-    connection: serializeConnection(connection),
-    apiKey,
-  }, 201);
+    sendJson(res, {
+      connection: serializeConnection(connection),
+      apiKey,
+    }, 201);
+  } catch (err) {
+    sendError(res, err, 500);
+  }
 }
 
 async function handleRotateKey(req, res, user, ip, connectionId) {
-  const prisma = getPrisma();
-  const existing = await prisma.mt5Connection.findFirst({
-    where: { id: connectionId, userId: user.sub },
-  });
-  if (!existing) return sendError(res, new Error('Connection not found'), 404);
+  try {
+    const prisma = getPrisma();
+    const existing = await prisma.mt5Connection.findFirst({
+      where: { id: connectionId, userId: user.sub },
+    });
+    if (!existing) return sendError(res, new Error('Connection not found'), 404);
 
-  const apiKey = generateApiKey();
-  const updated = await prisma.mt5Connection.update({
-    where: { id: connectionId },
-    data: {
-      apiKeyHash: hashApiKey(apiKey),
-      keyHint: keyHint(apiKey),
-      status: 'active',
-    },
-  });
+    const apiKey = generateApiKey();
+    const updated = await prisma.mt5Connection.update({
+      where: { id: connectionId },
+      data: {
+        apiKeyHash: hashApiKey(apiKey),
+        keyHint: keyHint(apiKey),
+        status: 'active',
+      },
+    });
 
-  await auditLog({
-    userId: user.sub,
-    action: 'key_rotated',
-    detail: { connection_id: existing.connectionId },
-    ip,
-  });
+    await auditLog({
+      userId: user.sub,
+      action: 'key_rotated',
+      detail: { connection_id: existing.connectionId },
+      ip,
+    });
 
-  sendJson(res, { connection: serializeConnection(updated), apiKey });
+    sendJson(res, { connection: serializeConnection(updated), apiKey });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
 }
 
 async function handleUpdateConnection(req, res, user, connectionId) {
@@ -496,51 +512,59 @@ async function handleUpdateConnection(req, res, user, connectionId) {
     return sendError(res, err);
   }
 
-  const allowed = {};
-  if (body.name !== undefined) allowed.name = String(body.name).slice(0, 100).trim() || 'MT5 Terminal';
-  if (body.status !== undefined) {
-    const s = String(body.status);
-    if (!['active', 'disabled', 'revoked'].includes(s)) {
-      return sendError(res, new Error('Invalid status'));
+  try {
+    const allowed = {};
+    if (body.name !== undefined) allowed.name = String(body.name).slice(0, 100).trim() || 'MT5 Terminal';
+    if (body.status !== undefined) {
+      const s = String(body.status);
+      if (!['active', 'disabled', 'revoked'].includes(s)) {
+        return sendError(res, new Error('Invalid status'));
+      }
+      allowed.status = s;
     }
-    allowed.status = s;
-  }
 
-  const updated = await prisma.mt5Connection.updateMany({
-    where: { id: connectionId, userId: user.sub },
-    data: allowed,
-  });
-
-  if (updated.count === 0) return sendError(res, new Error('Connection not found'), 404);
-
-  const connection = await prisma.mt5Connection.findUnique({ where: { id: connectionId } });
-
-  if (allowed.status === 'revoked') {
-    await auditLog({
-      userId: user.sub,
-      action: 'connection_revoked',
-      detail: { connection_id: connection.connectionId },
+    const updated = await prisma.mt5Connection.updateMany({
+      where: { id: connectionId, userId: user.sub },
+      data: allowed,
     });
-  }
 
-  sendJson(res, { connection: serializeConnection(connection) });
+    if (updated.count === 0) return sendError(res, new Error('Connection not found'), 404);
+
+    const connection = await prisma.mt5Connection.findUnique({ where: { id: connectionId } });
+
+    if (allowed.status === 'revoked') {
+      await auditLog({
+        userId: user.sub,
+        action: 'connection_revoked',
+        detail: { connection_id: connection.connectionId },
+      });
+    }
+
+    sendJson(res, { connection: serializeConnection(connection) });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
 }
 
 async function handleDeleteConnection(req, res, user, connectionId) {
-  const prisma = getPrisma();
-  const existing = await prisma.mt5Connection.findFirst({
-    where: { id: connectionId, userId: user.sub },
-  });
-  if (!existing) return sendError(res, new Error('Connection not found'), 404);
+  try {
+    const prisma = getPrisma();
+    const existing = await prisma.mt5Connection.findFirst({
+      where: { id: connectionId, userId: user.sub },
+    });
+    if (!existing) return sendError(res, new Error('Connection not found'), 404);
 
-  await prisma.mt5Connection.delete({ where: { id: connectionId } });
+    await prisma.mt5Connection.delete({ where: { id: connectionId } });
 
-  await auditLog({
-    userId: user.sub,
-    action: 'connection_deleted',
-    detail: { connection_id: existing.connectionId },
-  });
-  sendJson(res, { ok: true });
+    await auditLog({
+      userId: user.sub,
+      action: 'connection_deleted',
+      detail: { connection_id: existing.connectionId },
+    });
+    sendJson(res, { ok: true });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
 }
 
 // --- Dashboard analytics (JWT auth) ---
@@ -651,66 +675,74 @@ async function handleRiskMetrics(req, res, user) {
 }
 
 async function handleLiveStatus(req, res, user) {
-  const prisma = getPrisma();
-  const connections = await prisma.mt5Connection.findMany({
-    where: { userId: user.sub },
-  });
+  try {
+    const prisma = getPrisma();
+    const connections = await prisma.mt5Connection.findMany({
+      where: { userId: user.sub },
+    });
 
-  const now = Math.floor(Date.now() / 1000);
-  const list = (connections || []).map((c) => {
-    const lastHeartbeat = c.lastHeartbeat
-      ? Math.floor(new Date(c.lastHeartbeat).getTime() / 1000)
-      : null;
-    return {
-      connection_id: c.connectionId,
-      name: c.name,
-      connected: Boolean(lastHeartbeat && now - lastHeartbeat < 90),
-      lastHeartbeat,
-      verified: c.verified,
-      account_login: c.accountLogin,
-      account_server: c.accountServer,
-      account_currency: c.accountCurrency,
-      ea_version: c.eaVersion,
-      terminal_version: c.terminalVersion,
-      synced_deals: Number(c.syncedDeals),
-    };
-  });
+    const now = Math.floor(Date.now() / 1000);
+    const list = (connections || []).map((c) => {
+      const lastHeartbeat = c.lastHeartbeat
+        ? Math.floor(new Date(c.lastHeartbeat).getTime() / 1000)
+        : null;
+      return {
+        connection_id: c.connectionId,
+        name: c.name,
+        connected: Boolean(lastHeartbeat && now - lastHeartbeat < 90),
+        lastHeartbeat,
+        verified: c.verified,
+        account_login: c.accountLogin,
+        account_server: c.accountServer,
+        account_currency: c.accountCurrency,
+        ea_version: c.eaVersion,
+        terminal_version: c.terminalVersion,
+        synced_deals: Number(c.syncedDeals),
+      };
+    });
 
-  sendJson(res, {
-    serverTime: now,
-    connections: list,
-    connected: list.some((c) => c.connected),
-  });
+    sendJson(res, {
+      serverTime: now,
+      connections: list,
+      connected: list.some((c) => c.connected),
+    });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
 }
 
 async function handleAccountInfo(req, res, user) {
-  const prisma = getPrisma();
-  const connections = await prisma.mt5Connection.findMany({
-    where: { userId: user.sub },
-  });
-  const deals = await fetchUserDeals(user.sub, {});
-  const openPositions = deals.filter((d) => d.entry === 'IN' || d.entry === 'INOUT');
-  const pendingOrders = deals.filter((d) => d.type === 'PENDING');
+  try {
+    const prisma = getPrisma();
+    const connections = await prisma.mt5Connection.findMany({
+      where: { userId: user.sub },
+    });
+    const deals = await fetchUserDeals(user.sub, {});
+    const openPositions = deals.filter((d) => d.entry === 'IN' || d.entry === 'INOUT');
+    const pendingOrders = deals.filter((d) => d.type === 'PENDING');
 
-  sendJson(res, {
-    connections: (connections || []).map((c) => ({
-      connection_id: c.connectionId,
-      name: c.name,
-      verified: c.verified,
-      account_login: c.accountLogin,
-      account_server: c.accountServer,
-      account_company: c.accountCompany,
-      account_currency: c.accountCurrency,
-      account_leverage: c.accountLeverage,
-      balance: null,
-      equity: null,
-      marginFree: null,
-      marginLevel: null,
-    })),
-    openPositions: openPositions.length,
-    pendingOrders: pendingOrders.length,
-    lastUpdate: Math.floor(Date.now() / 1000),
-  });
+    sendJson(res, {
+      connections: (connections || []).map((c) => ({
+        connection_id: c.connectionId,
+        name: c.name,
+        verified: c.verified,
+        account_login: c.accountLogin,
+        account_server: c.accountServer,
+        account_company: c.accountCompany,
+        account_currency: c.accountCurrency,
+        account_leverage: c.accountLeverage,
+        balance: null,
+        equity: null,
+        marginFree: null,
+        marginLevel: null,
+      })),
+      openPositions: openPositions.length,
+      pendingOrders: pendingOrders.length,
+      lastUpdate: Math.floor(Date.now() / 1000),
+    });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
 }
 
 async function handleExportCsv(req, res, user) {
@@ -752,24 +784,28 @@ async function handleExportCsv(req, res, user) {
 // --- Notifications (JWT auth) ---
 
 async function handleListNotifications(req, res, user) {
-  const prisma = getPrisma();
-  const page = Math.max(parseInt(req.query.page || '1', 10) || 1, 1);
-  const limit = Math.min(Math.max(parseInt(req.query.limit || '50', 10) || 50, 1), 200);
+  try {
+    const prisma = getPrisma();
+    const page = Math.max(parseInt(req.query.page || '1', 10) || 1, 1);
+    const limit = Math.min(Math.max(parseInt(req.query.limit || '50', 10) || 50, 1), 200);
 
-  const [notifications, total] = await Promise.all([
-    prisma.notification.findMany({
-      where: { userId: user.sub },
-      orderBy: { createdAt: 'desc' },
-      skip: (page - 1) * limit,
-      take: limit,
-    }),
-    prisma.notification.count({ where: { userId: user.sub } }),
-  ]);
+    const [notifications, total] = await Promise.all([
+      prisma.notification.findMany({
+        where: { userId: user.sub },
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.notification.count({ where: { userId: user.sub } }),
+    ]);
 
-  res.setHeader('X-Total-Count', String(total || 0));
-  res.setHeader('X-Page', String(page));
-  res.setHeader('X-Limit', String(limit));
-  sendJson(res, { notifications: notifications || [] });
+    res.setHeader('X-Total-Count', String(total || 0));
+    res.setHeader('X-Page', String(page));
+    res.setHeader('X-Limit', String(limit));
+    sendJson(res, { notifications: notifications || [] });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
 }
 
 async function handleMarkNotificationsRead(req, res, user) {
@@ -781,26 +817,34 @@ async function handleMarkNotificationsRead(req, res, user) {
     return sendError(res, err);
   }
 
-  const where = { userId: user.sub };
-  if (Array.isArray(body.ids) && body.ids.length) {
-    where.id = { in: body.ids };
-  }
+  try {
+    const where = { userId: user.sub };
+    if (Array.isArray(body.ids) && body.ids.length) {
+      where.id = { in: body.ids };
+    }
 
-  await prisma.notification.updateMany({
-    where,
-    data: { read: true },
-  });
-  sendJson(res, { ok: true });
+    await prisma.notification.updateMany({
+      where,
+      data: { read: true },
+    });
+    sendJson(res, { ok: true });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
 }
 
 // --- Settings & profile (JWT auth) ---
 
 async function handleGetSettings(req, res, user) {
-  const prisma = getPrisma();
-  const settings = await prisma.settings.findUnique({
-    where: { userId: user.sub },
-  });
-  sendJson(res, { settings: settings ? serializeSettings(settings) : null });
+  try {
+    const prisma = getPrisma();
+    const settings = await prisma.settings.findUnique({
+      where: { userId: user.sub },
+    });
+    sendJson(res, { settings: settings ? serializeSettings(settings) : null });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
 }
 
 async function handleUpdateSettings(req, res, user) {
@@ -851,13 +895,17 @@ async function handleUpdateSettings(req, res, user) {
     }
   }
 
-  const settings = await prisma.settings.upsert({
-    where: { userId: user.sub },
-    create: { userId: user.sub, ...data },
-    update: data,
-  });
+  try {
+    const settings = await prisma.settings.upsert({
+      where: { userId: user.sub },
+      create: { userId: user.sub, ...data },
+      update: data,
+    });
 
-  sendJson(res, { settings: serializeSettings(settings) });
+    sendJson(res, { settings: serializeSettings(settings) });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
 }
 
 async function handleUpdateProfile(req, res, user) {
@@ -874,12 +922,16 @@ async function handleUpdateProfile(req, res, user) {
   if (body.timezone !== undefined) data.timezone = String(body.timezone).slice(0, 64).trim() || 'UTC';
   if (body.accent_color !== undefined) data.accentColor = String(body.accent_color).slice(0, 32).trim() || null;
 
-  const profile = await prisma.profile.update({
-    where: { id: user.sub },
-    data,
-  });
+  try {
+    const profile = await prisma.profile.update({
+      where: { id: user.sub },
+      data,
+    });
 
-  sendJson(res, { profile: serializeProfile(profile) });
+    sendJson(res, { profile: serializeProfile(profile) });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
 }
 
 // ---------------------------------------------------------------------

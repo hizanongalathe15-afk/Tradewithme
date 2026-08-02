@@ -1,7 +1,10 @@
 /**
- * TradeLogger — Production Express Server for Render
+ * TradeLogger — Production Express Server (for local / self-hosted dev).
  *
  * Serves the built React frontend (dist/) and the API on the same port.
+ * On Vercel the API runs as serverless functions directly — this server is
+ * only needed for local development or self-hosting.
+ *
  * Run: node server.js
  */
 

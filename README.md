@@ -70,7 +70,7 @@ Browser (React + Vite)
 ## Setup
 
 ### 1. Provision a PostgreSQL database
-Use **Neon**, **Render**, **Railway**, **Supabase** (just the DB), or any PostgreSQL provider:
+Use **Neon**, **Railway**, **Supabase** (just the DB), or any PostgreSQL provider:
 
 ```bash
 # Example: local PostgreSQL
@@ -88,7 +88,7 @@ cp .env.example .env
 |---|---|
 | `DATABASE_URL` | PostgreSQL connection string (e.g. `postgresql://user:pass@host:5432/tradelogger`) |
 | `JWT_SECRET` | Random secret for signing tokens (`openssl rand -hex 32`) |
-| `ALLOWED_ORIGINS` | Comma-separated dashboard origins (e.g. `https://yourapp.onrender.com`) |
+| `ALLOWED_ORIGINS` | Comma-separated dashboard origins (e.g. `https://yourapp.vercel.app`) |
 
 ### 3. Run the migration
 ```bash
@@ -99,28 +99,31 @@ npx prisma db push
 ### 4. Run locally
 ```bash
 npm install
-npm run dev        # Vite dev server on :5199 (proxies /api)
+npm run dev        # Vite dev server on :5173 (proxies /api to local API)
 ```
 
-> The Vite dev server proxies `/api` to `http://127.0.0.1:8787` by default.
-> For a local API, run: `node server.js` (serves both API and static files).
+> The Vite dev server proxies `/api` to `http://127.0.0.1:3000` by default.
+> For a local API, run: `node server.js` (serves both API and static files on :3000).
 
-### 5. Deploy to Render (recommended)
+### 5. Deploy to Vercel
 1. Push to GitHub
-2. In [Render Dashboard](https://dashboard.render.com), click **New → Blueprint**
-3. Connect your repo — `render.yaml` is auto-detected
-4. Render creates a PostgreSQL database + Web Service automatically
+2. In [Vercel](https://vercel.com), click **New Project** and import your repo
+3. In **Settings → Environment Variables**, add: `DATABASE_URL`, `JWT_SECRET`,
+   `ALLOWED_ORIGINS` (set to your Vercel app URL)
+4. Vercel auto-detects the build from `vercel.json`. Deploy, then open
+   `https://your-app.vercel.app/api/health`.
 
-Or deploy manually:
-1. **Web Service**: Node → Build: `npm install && npx prisma generate && npm run build` → Start: `node server.js`
-2. **PostgreSQL**: Create a new database, copy the `DATABASE_URL`
+Or deploy from the CLI:
+```bash
+npx vercel --prod
+```
 
 ---
 
 ## Connect MetaTrader 5
 
 1. In MT5: **Tools → Options → Expert Advisors**.
-2. Enable **Allow WebRequest for listed URL** and add your dashboard URL (e.g. `https://yourapp.onrender.com`).
+2. Enable **Allow WebRequest for listed URL** and add your dashboard URL (e.g. `https://yourapp.vercel.app`).
 3. In the web dashboard, go to **Connections** → **Create a new connection**.
 4. Copy the **Connection ID** (`conn_...`) and the **API key** (`tlk_...`) — shown exactly once.
 5. In the EA inputs (`TradeLogger/Inputs.mqh`), set:
@@ -177,8 +180,8 @@ api/index.js            # Node.js API handler (auth, routes, MT5 ingest)
 prisma/schema.prisma    # Prisma schema (all tables, relations, indexes)
 lib/                    # db, auth, keys, validate, rateLimit, stats, notifications
 src/                    # React frontend (auth, dashboard, connections, analytics, alerts, settings)
-server.js               # Express server for production (Render)
-render.yaml             # Render Blueprint (auto-deploy)
+server.js               # Express server for local dev / self-host (static dist + /api)
+vercel.json             # Vercel config (full-stack: frontend build + API function)
 TradeLogger/            # MT5 EA (Inputs, WebLogger, TradeCapture, TradeTypes, etc.)
 tests/                  # vitest unit tests
 ```
@@ -216,4 +219,4 @@ and MT5 payload validation.
 - [x] Full dashboard metrics + analytics + risk
 - [x] Authenticated notifications with preferences
 - [x] Security hardening (rate limiting, validation, audit logs, hashed keys)
-- [x] Deployable on Render / Neon / Vercel
+- [x] Deployable on Vercel / Neon
