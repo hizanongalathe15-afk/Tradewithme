@@ -12,6 +12,7 @@ import {
 import api from '../lib/api';
 import type { Notification } from '../lib/types';
 import { formatWithTimezone } from '../lib/timezone';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 const severityStyles: Record<Notification['severity'], string> = {
   info: 'border-cyan-300/20 bg-cyan-300/5 text-cyan-700 dark:text-cyan-200',
@@ -40,6 +41,7 @@ export default function Notifications() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [desktopEnabled, setDesktopEnabled] = useState(false);
+  const [confirmMarkAll, setConfirmMarkAll] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -64,6 +66,7 @@ load();
   }
 
   async function markAllRead() {
+    setConfirmMarkAll(false);
     try {
       await api.markNotificationsRead();
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
@@ -102,7 +105,7 @@ load();
             {unread} unread · {notifications.length} total
           </span>
           <button
-            onClick={markAllRead}
+            onClick={() => setConfirmMarkAll(true)}
             disabled={unread === 0}
             className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/10"
           >
@@ -159,6 +162,15 @@ load();
           })}
         </div>
       )}
+
+      <ConfirmDialog
+        open={confirmMarkAll}
+        title="Mark all notifications as read?"
+        message={`This will mark all ${unread} unread notifications as read. This cannot be undone. Continue?`}
+        confirmLabel="Mark all read"
+        onConfirm={markAllRead}
+        onCancel={() => setConfirmMarkAll(false)}
+      />
     </div>
   );
 }

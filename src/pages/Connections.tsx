@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import api from '../lib/api';
 import type { Mt5Connection } from '../lib/types';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 export default function Connections() {
   const [connections, setConnections] = useState<Mt5Connection[]>([]);
@@ -21,6 +22,11 @@ export default function Connections() {
   const [showKey, setShowKey] = useState<{ connection: Mt5Connection; apiKey: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<{
+    type: 'rotate' | 'toggle' | 'revoke' | 'delete';
+    id: string;
+    name: string;
+  } | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -54,7 +60,6 @@ export default function Connections() {
   }
 
   async function handleRotate(id: string) {
-    if (!window.confirm('Rotate this connection key? The old key will stop working immediately.')) return;
     setError(null);
     try {
       const result = await api.rotateKey(id);
@@ -76,7 +81,6 @@ export default function Connections() {
   }
 
   async function handleRevoke(id: string) {
-    if (!window.confirm('Revoke this connection? The EA will be immediately rejected. This cannot be undone.')) return;
     try {
       await api.updateConnection(id, { status: 'revoked' });
       await load();
@@ -86,7 +90,6 @@ export default function Connections() {
   }
 
   async function handleDelete(id: string) {
-    if (!window.confirm('Delete this connection and all its synced deals? This cannot be undone.')) return;
     try {
       await api.deleteConnection(id);
       await load();
@@ -102,6 +105,58 @@ export default function Connections() {
       setTimeout(() => setCopied(false), 2000);
     } catch { /* ignore */ }
   }
+
+  function runConfirm() {
+    if (!confirmAction) return;
+    const { type, id } = confirmAction;
+    setConfirmAction(null);
+    if (type === 'rotate') handleRotate(id);
+    else if (type === 'toggle') {
+      const c = connections.find((x) => x.id === id);
+      if (c) handleToggle(id, c.status);
+    } else if (type === 'revoke') handleRevoke(id);
+    else if (type === 'delete') handleDelete(id);
+  }
+
+  const confirmMeta = (() => {
+    if (!confirmAction) return null;
+    const { type, name } = confirmAction;
+    switch (type) {
+      case 'rotate':
+        return {
+          title: 'Rotate API key?',
+          message: `The old key for "${name}" will stop working immediately. You'll need to update the TradeLogger EA with the new key. Continue?`,
+          confirmLabel: 'Rotate key',
+          danger: false,
+        };
+      case 'toggle': {
+        const c = connections.find((x) => x.id === confirmAction.id);
+        const enabling = c?.status !== 'active';
+        return {
+          title: enabling ? 'Enable connection?' : 'Disable connection?',
+          message: enabling
+            ? `"${name}" will be re-enabled and the EA can sync again. Continue?`
+            : `"${name}" will be disabled. The EA will be rejected until you re-enable it. Continue?`,
+          confirmLabel: enabling ? 'Enable' : 'Disable',
+          danger: !enabling,
+        };
+      }
+      case 'revoke':
+        return {
+          title: 'Revoke connection?',
+          message: `"${name}" will be permanently revoked. The EA will be immediately rejected. This cannot be undone. Continue?`,
+          confirmLabel: 'Revoke',
+          danger: true,
+        };
+      case 'delete':
+        return {
+          title: 'Delete connection?',
+          message: `"${name}" and all its synced deals will be permanently deleted. This cannot be undone. Continue?`,
+          confirmLabel: 'Delete',
+          danger: true,
+        };
+    }
+  })();
 
   return (
     <div>
@@ -243,7 +298,7 @@ export default function Connections() {
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <button
-                        onClick={() => handleRotate(c.id)}
+                        onClick={() => setConfirmAction({ type: 'rotate', id: c.id, name: c.name })}
                         title="Rotate API key"
                         className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300 hover:bg-white/10"
                       >
@@ -251,7 +306,7 @@ export default function Connections() {
                         Rotate key
                       </button>
                       <button
-                        onClick={() => handleToggle(c.id, c.status)}
+                        onClick={() => setConfirmAction({ type: 'toggle', id: c.id, name: c.name })}
                         className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300 hover:bg-white/10"
                       >
                         {c.status === 'active' ? <XCircle className="h-3.5 w-3.5" /> : <CheckCircle2 className="h-3.5 w-3.5" />}
@@ -259,7 +314,7 @@ export default function Connections() {
                       </button>
                       {c.status !== 'revoked' && (
                         <button
-                          onClick={() => handleRevoke(c.id)}
+                          onClick={() => setConfirmAction({ type: 'revoke', id: c.id, name: c.name })}
                           title="Revoke connection"
                           className="inline-flex items-center gap-1.5 rounded-lg border border-rose-400/20 px-3 py-2 text-xs text-rose-300 hover:bg-rose-400/10"
                         >
@@ -268,7 +323,7 @@ export default function Connections() {
                         </button>
                       )}
                       <button
-                        onClick={() => handleDelete(c.id)}
+                        onClick={() => setConfirmAction({ type: 'delete', id: c.id, name: c.name })}
                         title="Delete connection"
                         className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-400 hover:bg-rose-400/10 hover:text-rose-300"
                       >
@@ -298,7 +353,18 @@ export default function Connections() {
           </div>
         )}
       </div>
+
+      {confirmMeta && confirmAction && (
+        <ConfirmDialog
+          open
+          title={confirmMeta.title}
+          message={confirmMeta.message}
+          confirmLabel={confirmMeta.confirmLabel}
+          danger={confirmMeta.danger}
+          onConfirm={runConfirm}
+          onCancel={() => setConfirmAction(null)}
+        />
+      )}
     </div>
   );
 }
-

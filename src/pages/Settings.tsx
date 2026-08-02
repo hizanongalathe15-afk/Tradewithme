@@ -22,6 +22,7 @@ export default function Settings() {
   const [confirmCreate, setConfirmCreate] = useState(false);
   const [confirmRevoke, setConfirmRevoke] = useState(false);
   const [shareBusy, setShareBusy] = useState(false);
+  const [confirmSave, setConfirmSave] = useState(false);
 
   useEffect(() => {
     let mounted = true;
@@ -47,6 +48,12 @@ export default function Settings() {
   async function handleSave(e: FormEvent) {
     e.preventDefault();
     if (!settings) return;
+    setConfirmSave(true);
+  }
+
+  async function runSave() {
+    if (!settings) return;
+    setConfirmSave(false);
     setSaving(true);
     setError(null);
     try {
@@ -383,6 +390,14 @@ export default function Settings() {
         danger
         onConfirm={handleRevokeShare}
         onCancel={() => setConfirmRevoke(false)}
+      />
+      <ConfirmDialog
+        open={confirmSave}
+        title="Save settings?"
+        message="Your profile, alert thresholds, quiet hours, and notification preferences will be updated. Continue?"
+        confirmLabel="Save settings"
+        onConfirm={runSave}
+        onCancel={() => setConfirmSave(false)}
       />
     </div>
   );
