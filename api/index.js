@@ -52,7 +52,12 @@ const { pushNotification, evaluateAlerts, getSettings } = require('../lib/notifi
 // ---------------------------------------------------------------------
 
 function sendJson(res, obj, status = 200) {
-  const body = Buffer.from(JSON.stringify(obj));
+  // Prisma represents PostgreSQL BIGINT columns as JavaScript BigInt values.
+  // JSON.stringify throws on those values, which used to make connection
+  // creation fail after the database row had already been saved.
+  const body = Buffer.from(JSON.stringify(obj, (_key, value) =>
+    typeof value === 'bigint' ? Number(value) : value
+  ));
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json');
   res.setHeader('Cache-Control', 'no-store');
