@@ -1,10 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Check, Save, Settings as SettingsIcon, ShieldAlert, User } from 'lucide-react';
+import { Check, Copy, Link2, Save, Settings as SettingsIcon, ShieldAlert, Trash2, User } from 'lucide-react';
 import api from '../lib/api';
 import type { Profile, Settings as SettingsType } from '../lib/types';
 import { useAuth } from '../lib/AuthContext';
 import { useTheme } from '../lib/ThemeContext';
 import { getTimeZoneOptions, setPreferredTimeZone } from '../lib/timezone';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 export default function Settings() {
   const { user } = useAuth();
@@ -15,15 +16,23 @@ export default function Settings() {
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [shareToken, setShareToken] = useState<string | null>(null);
+  const [shareEnabled, setShareEnabled] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [confirmCreate, setConfirmCreate] = useState(false);
+  const [confirmRevoke, setConfirmRevoke] = useState(false);
+  const [shareBusy, setShareBusy] = useState(false);
 
   useEffect(() => {
     let mounted = true;
     (async () => {
       try {
-        const [me, settingsRes] = await Promise.all([api.me(), api.settings()]);
+        const [me, settingsRes, shareRes] = await Promise.all([api.me(), api.settings(), api.getShare()]);
         if (!mounted) return;
         setProfile(me.profile);
         setSettings(settingsRes.settings);
+        setShareToken(shareRes.shareToken);
+        setShareEnabled(shareRes.shareEnabled);
       } catch (err) {
         if (mounted) setError(err instanceof Error ? err.message : 'Could not load settings');
       } finally {
@@ -52,6 +61,48 @@ export default function Settings() {
       setError(err instanceof Error ? err.message : 'Could not save settings');
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleCreateShare() {
+    setShareBusy(true);
+    setError(null);
+    try {
+      const res = await api.createShare();
+      setShareToken(res.shareToken);
+      setShareEnabled(true);
+      setConfirmCreate(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create share link');
+    } finally {
+      setShareBusy(false);
+    }
+  }
+
+  async function handleRevokeShare() {
+    setShareBusy(true);
+    setError(null);
+    try {
+      await api.revokeShare();
+      setShareToken(null);
+      setShareEnabled(false);
+      setConfirmRevoke(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not revoke share link');
+    } finally {
+      setShareBusy(false);
+    }
+  }
+
+  async function copyShareLink() {
+    if (!shareToken) return;
+    const url = `${window.location.origin}/share/${shareToken}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError('Could not copy link');
     }
   }
 
@@ -142,6 +193,57 @@ export default function Settings() {
               />
             </div>
           </div>
+        </section>
+
+        {/* Public share */}
+        <section className="rounded-2xl border border-white/10 bg-slate-950/60 p-6 backdrop-blur-xl">
+          <h2 className="mb-4 flex items-center gap-2 font-semibold">
+            <Link2 className="h-4 w-4 text-cyan-300" />
+            Public share link
+          </h2>
+          <p className="mb-4 text-sm text-slate-400">
+            Generate a read-only link to share your trading journey. Anyone with the link can view your stats and trades — no login or password needed. You can revoke it anytime.
+          </p>
+
+          {!shareEnabled || !shareToken ? (
+            <button
+              onClick={() => setConfirmCreate(true)}
+              disabled={shareBusy}
+              className="inline-flex items-center gap-2 rounded-lg bg-cyan-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-cyan-400 disabled:opacity-50"
+            >
+              <Link2 className="h-4 w-4" />
+              {shareBusy ? 'Generating…' : 'Generate share link'}
+            </button>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <input
+                  readOnly
+                  value={`${window.location.origin}/share/${shareToken}`}
+                  className="w-full flex-1 rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 font-mono text-xs text-slate-200 outline-none"
+                />
+                <button
+                  onClick={copyShareLink}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/10 px-4 py-2.5 text-sm text-slate-300 hover:bg-white/10"
+                >
+                  {copied ? <Check className="h-4 w-4 text-emerald-300" /> : <Copy className="h-4 w-4" />}
+                  {copied ? 'Copied' : 'Copy'}
+                </button>
+              </div>
+              <div className="flex items-center gap-2 text-xs text-emerald-300">
+                <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                Share link is active
+              </div>
+              <button
+                onClick={() => setConfirmRevoke(true)}
+                disabled={shareBusy}
+                className="inline-flex items-center gap-2 rounded-lg border border-rose-400/30 bg-rose-400/10 px-4 py-2.5 text-sm font-semibold text-rose-300 hover:bg-rose-400/20 disabled:opacity-50"
+              >
+                <Trash2 className="h-4 w-4" />
+                {shareBusy ? 'Revoking…' : 'Revoke share link'}
+              </button>
+            </div>
+          )}
         </section>
 
         {/* Alert thresholds */}
@@ -264,6 +366,24 @@ export default function Settings() {
           )}
         </div>
       </form>
+
+      <ConfirmDialog
+        open={confirmCreate}
+        title="Create public share link?"
+        message="This will make your trading stats and all trades publicly viewable by anyone with the link. You can revoke it anytime. Continue?"
+        confirmLabel="Create link"
+        onConfirm={handleCreateShare}
+        onCancel={() => setConfirmCreate(false)}
+      />
+      <ConfirmDialog
+        open={confirmRevoke}
+        title="Revoke share link?"
+        message="This will immediately disable the link. Anyone with it will lose access to your trading data. Continue?"
+        confirmLabel="Revoke"
+        danger
+        onConfirm={handleRevokeShare}
+        onCancel={() => setConfirmRevoke(false)}
+      />
     </div>
   );
 }
@@ -309,4 +429,3 @@ function ToggleRow({
     </label>
   );
 }
-

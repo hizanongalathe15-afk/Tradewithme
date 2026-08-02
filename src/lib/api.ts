@@ -124,6 +124,23 @@ const api = {
   markNotificationsRead: (ids?: string[]) =>
     postJson<{ ok: boolean }>('/api/notifications/read', { ids }),
 
+  // Public share
+  getShare: () => getJson<{ shareToken: string | null; shareEnabled: boolean }>('/api/share'),
+  createShare: () => postJson<{ shareToken: string; shareEnabled: boolean }>('/api/share', {}),
+  revokeShare: () => deleteReq<{ shareToken: null; shareEnabled: boolean }>('/api/share'),
+  publicSummary: (token: string) =>
+    getJson<{ trader: string; summary: Summary }>(`/api/public/${token}/summary`),
+  publicDeals: async (token: string, page = 1, limit = 50) => {
+    const res = await authFetch(`/api/public/${token}/deals?page=${page}&limit=${limit}`);
+    if (!res.ok) {
+      const body = await res.json().catch(() => ({}));
+      throw new Error(body.error || `Request failed: ${res.status}`);
+    }
+    const deals = (await res.json()) as Deal[];
+    const total = Number(res.headers.get('X-Total-Count') || 0);
+    return { deals, total };
+  },
+
   // Settings & profile
   settings: () => getJson<{ settings: Settings | null }>('/api/settings'),
   updateSettings: (settings: Partial<Settings>) =>

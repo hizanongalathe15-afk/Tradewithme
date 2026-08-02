@@ -776,6 +776,111 @@ async function handleAccountInfo(req, res, user) {
   }
 }
 
+// --- Public share (read-only) ---
+
+function generateShareToken() {
+  return 'share_' + require('crypto').randomBytes(24).toString('hex');
+}
+
+async function handleCreateShare(req, res, user) {
+  try {
+    const prisma = getPrisma();
+    const token = generateShareToken();
+    const updated = await prisma.user.update({
+      where: { id: user.sub },
+      data: {
+        shareToken: token,
+        shareEnabled: true,
+        shareCreatedAt: new Date(),
+      },
+    });
+    await auditLog({ userId: user.sub, action: 'share_created', detail: { token } });
+    sendJson(res, { shareToken: updated.shareToken, shareEnabled: updated.shareEnabled });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
+async function handleRevokeShare(req, res, user) {
+  try {
+    const prisma = getPrisma();
+    const updated = await prisma.user.update({
+      where: { id: user.sub },
+      data: {
+        shareToken: null,
+        shareEnabled: false,
+        shareCreatedAt: null,
+      },
+    });
+    await auditLog({ userId: user.sub, action: 'share_revoked' });
+    sendJson(res, { shareToken: null, shareEnabled: false });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
+async function handleGetShare(req, res, user) {
+  try {
+    const prisma = getPrisma();
+    const u = await prisma.user.findUnique({ where: { id: user.sub } });
+    sendJson(res, { shareToken: u?.shareToken || null, shareEnabled: u?.shareEnabled || false });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
+async function handlePublicSummary(req, res, token) {
+  try {
+    const prisma = getPrisma();
+    const user = await prisma.user.findUnique({ where: { shareToken: token } });
+    if (!user || !user.shareEnabled) {
+      return sendError(res, new Error('Share link not found or has been revoked'), 404);
+    }
+
+    const deals = await fetchUserDeals(user.id, {});
+    const filtered = applyDealFilters(deals, { from: 0, to: Math.floor(Date.now() / 1000) });
+    const trades = buildTrades(filtered);
+    const summary = buildSummary(trades);
+
+    sendJson(res, {
+      trader: user.displayName,
+      summary,
+    });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
+async function handlePublicDeals(req, res, token) {
+  try {
+    const prisma = getPrisma();
+    const user = await prisma.user.findUnique({ where: { shareToken: token } });
+    if (!user || !user.shareEnabled) {
+      return sendError(res, new Error('Share link not found or has been revoked'), 404);
+    }
+
+    const page = Math.max(parseInt(req.query.page || '1', 10) || 1, 1);
+    const limit = Math.min(Math.max(parseInt(req.query.limit || '50', 10) || 50, 1), 200);
+
+    const [deals, total] = await Promise.all([
+      prisma.deal.findMany({
+        where: { userId: user.id },
+        orderBy: { time: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      prisma.deal.count({ where: { userId: user.id } }),
+    ]);
+
+    res.setHeader('X-Total-Count', String(total || 0));
+    res.setHeader('X-Page', String(page));
+    res.setHeader('X-Limit', String(limit));
+    sendJson(res, deals || []);
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
 async function handleExportCsv(req, res, user) {
   try {
     const from = toIntOrNull(req.query.from);
@@ -1205,6 +1310,12 @@ module.exports = async function handler(req, res) {
     return sendJson(res, { ok: false, error: 'Rate limit exceeded. Try again shortly.' }, 429);
   }
 
+  // ---- Public share endpoints (no auth, token-based) ----
+  const publicSummaryMatch = p.match(/^\/api\/public\/([^/]+)\/summary$/);
+  const publicDealsMatch = p.match(/^\/api\/public\/([^/]+)\/deals$/);
+  if (req.method === 'GET' && publicSummaryMatch) return handlePublicSummary(req, res, publicSummaryMatch[1]);
+  if (req.method === 'GET' && publicDealsMatch) return handlePublicDeals(req, res, publicDealsMatch[1]);
+
   // ---- Public endpoints ----
   if (req.method === 'GET' && p === '/api/health') {
     const dbOk = await healthCheck();
@@ -1277,6 +1388,9 @@ module.exports = async function handler(req, res) {
   if (req.method === 'GET' && p === '/api/risk-metrics') return handleRiskMetrics(req, res, user);
   if (req.method === 'GET' && p === '/api/live-status') return handleLiveStatus(req, res, user);
   if (req.method === 'GET' && p === '/api/account-info') return handleAccountInfo(req, res, user);
+  if (req.method === 'GET' && p === '/api/share') return handleGetShare(req, res, user);
+  if (req.method === 'POST' && p === '/api/share') return handleCreateShare(req, res, user);
+  if (req.method === 'DELETE' && p === '/api/share') return handleRevokeShare(req, res, user);
   if (req.method === 'GET' && p === '/api/export.csv') return handleExportCsv(req, res, user);
   if (req.method === 'GET' && p === '/api/notifications') return handleListNotifications(req, res, user);
   if (req.method === 'POST' && p === '/api/notifications/read') return handleMarkNotificationsRead(req, res, user);

@@ -15,6 +15,7 @@ import Settings from './pages/Settings';
 import LandingPage from './pages/LandingPage';
 import Contact from './pages/Contact';
 import Help from './pages/Help';
+import PublicShare from './pages/PublicShare';
 import './index.css';
 
 // Hide the static HTML preloader once React has mounted
@@ -41,6 +42,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
             <Route path="/auth/update-password" element={<AuthPage mode="update-password" />} />
             <Route path="/contact" element={<Contact />} />
             <Route path="/help" element={<Help />} />
+            <Route path="/share/:token" element={<PublicShare />} />
             <Route path="/" element={<LandingPage />} />
             <Route
               path="/dashboard"
