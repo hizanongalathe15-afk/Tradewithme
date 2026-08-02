@@ -24,6 +24,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import api from '../lib/api';
+import { subscribeToInserts } from '../lib/realtime';
 import type { Deal, LiveStatus, Mt5Connection, RiskMetrics, Summary } from '../lib/types';
 import { useAuth } from '../lib/AuthContext';
 import Logo from '../components/Logo';
@@ -82,7 +83,13 @@ export default function Dashboard() {
   useEffect(() => {
     refresh();
     const id = window.setInterval(() => refresh(true), 10000);
-    return () => window.clearInterval(id);
+    const unsubDeals = subscribeToInserts('deals', undefined, () => refresh(true), () => refresh(true));
+    const unsubHeartbeats = subscribeToInserts('mt5_connections', undefined, () => refresh(true), () => refresh(true));
+    return () => {
+      window.clearInterval(id);
+      unsubDeals();
+      unsubHeartbeats();
+    };
   }, [refresh]);
 
   const requestNotifications = async () => {
@@ -158,12 +165,12 @@ export default function Dashboard() {
 
       <section className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-[.2em] text-cyan-300">Command center</p>
+          <p className="mb-1 text-xs font-semibold uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-300">Command center</p>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Your trading, in real time.</h1>
-          <p className="mt-2 text-sm text-slate-400">{notice}</p>
+          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{notice}</p>
         </div>
-        <div className="text-sm text-slate-400">
-          Last refresh <span className="text-slate-200">{lastRefresh ? lastRefresh.toLocaleTimeString() : '—'}</span>
+        <div className="text-sm text-slate-500 dark:text-slate-400">
+          Last refresh <span className="text-slate-800 dark:text-slate-200">{lastRefresh ? lastRefresh.toLocaleTimeString() : '—'}</span>
         </div>
       </section>
 

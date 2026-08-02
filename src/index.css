@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -7,75 +7,231 @@
 :root {
   color-scheme: dark;
   font-family: 'Inter', system-ui, sans-serif;
-  background-color: #0a0a0a;
-  color: #ffffff;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
+html.light {
+  color-scheme: light;
+}
+
 ::selection {
-  background: rgba(255,255,255,0.2);
+  background: rgba(34, 211, 238, 0.25);
 }
 
 body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  background: #0a0a0a;
+  font-family: 'Inter', system-ui, sans-serif;
 }
 
 #root {
   min-height: 100vh;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .animate-pulse {
-    animation-duration: 2.4s;
+/* Smooth theme transitions */
+html.theme-anim *,
+html.theme-anim *::before,
+html.theme-anim *::after {
+  transition: background-color 0.35s ease, border-color 0.35s ease, color 0.25s ease,
+    fill 0.25s ease, stroke 0.25s ease, box-shadow 0.35s ease;
+}
+
+/* ---- VortxLab cut buttons ---- */
+.btn-cut {
+  clip-path: polygon(
+    12px 0%, calc(100% - 12px) 0%, 100% 12px, 100% calc(100% - 12px),
+    calc(100% - 12px) 100%, 12px 100%, 0% calc(100% - 12px), 0% 12px
+  );
+}
+
+.btn-cut-border {
+  position: relative;
+  background: white;
+  clip-path: polygon(
+    12px 0%, calc(100% - 12px) 0%, 100% 12px, 100% calc(100% - 12px),
+    calc(100% - 12px) 100%, 12px 100%, 0% calc(100% - 12px), 0% 12px
+  );
+}
+.btn-cut-border::before {
+  content: '';
+  position: absolute;
+  inset: 1px;
+  background: #05060a;
+  clip-path: polygon(
+    11px 0%, calc(100% - 11px) 0%, 100% 11px, 100% calc(100% - 11px),
+    calc(100% - 11px) 100%, 11px 100%, 0% calc(100% - 11px), 0% 11px
+  );
+  z-index: 0;
+}
+.btn-cut-border > * {
+  position: relative;
+  z-index: 1;
+}
+.light .btn-cut-border::before {
+  background: #f8fafc;
+}
+
+.btn-cut-sm {
+  clip-path: polygon(
+    8px 0%, calc(100% - 8px) 0%, 100% 8px, 100% calc(100% - 8px),
+    calc(100% - 8px) 100%, 8px 100%, 0% calc(100% - 8px), 0% 8px
+  );
+}
+
+/* ---- Entrances ---- */
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
-
-/* ---- Animated TradeLogger brand mark ---- */
-.tl-brand-mark {
-  position: relative;
-  isolation: isolate;
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.anim-stagger {
+  opacity: 0;
+  animation: fadeUp 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.anim-fade {
+  opacity: 0;
+  animation: fadeIn 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
-.tl-brand-mark::before {
-  content: "";
-  position: absolute;
-  inset: -5px;
-  border-radius: inherit;
-  background: radial-gradient(circle at 30% 20%, rgba(34, 211, 238, 0.35), transparent 52%),
-              linear-gradient(135deg, rgba(34, 211, 238, 0.18), rgba(129, 140, 248, 0.12));
-  filter: blur(10px);
-  animation: tlLogoPulse 2.8s ease-in-out infinite;
-  z-index: -1;
+/* ---- Glassmorphism helpers ---- */
+.glass-dark {
+  background: rgba(5, 8, 16, 0.62);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.glass-light {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+.light .glass-dark {
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 23, 42, 0.08);
 }
 
-.tl-brand-mark img {
-  animation: tlLogoHeartbeat 2.8s ease-in-out infinite;
-  transform-origin: center;
+/* ---- Decorative grid background ---- */
+.bg-grid {
+  background-image: linear-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(148, 163, 184, 0.12) 1px, transparent 1px);
+  background-size: 44px 44px;
+}
+.light .bg-grid {
+  background-image: linear-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(15, 23, 42, 0.08) 1px, transparent 1px);
 }
 
-@keyframes tlLogoPulse {
-  0%, 100% { transform: scale(0.95); opacity: 0.7; }
-  50%      { transform: scale(1.05); opacity: 1; }
+/* ---- Entropy / aurora orbs ---- */
+@keyframes entropyDrift {
+  0% {
+    transform: translate(0, 0) scale(1) rotate(0deg);
+  }
+  33% {
+    transform: translate(40px, -30px) scale(1.1) rotate(20deg);
+  }
+  66% {
+    transform: translate(-30px, 24px) scale(0.94) rotate(-16deg);
+  }
+  100% {
+    transform: translate(0, 0) scale(1) rotate(0deg);
+  }
+}
+.entropy-orb {
+  animation: entropyDrift 16s ease-in-out infinite;
+  will-change: transform;
 }
 
-@keyframes tlLogoHeartbeat {
-  0%, 100% { transform: scale(0.96) rotate(0deg); }
-  20%      { transform: scale(1.02) rotate(-4deg); }
-  45%      { transform: scale(1.06) rotate(5deg); }
-  70%      { transform: scale(1.01) rotate(-2deg); }
-  85%      { transform: scale(1.04) rotate(3deg); }
+@keyframes gridPan {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 44px 44px;
+  }
+}
+.entropy-grid {
+  animation: gridPan 7s linear infinite;
+}
+
+@keyframes scanline {
+  0% {
+    transform: translateY(-100%);
+  }
+  100% {
+    transform: translateY(100vh);
+  }
+}
+.scan-line {
+  animation: scanline 8s linear infinite;
+}
+
+/* ---- Conic spinner for mockup ---- */
+@keyframes spinSlow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.animate-spin-slow {
+  animation: spinSlow 16s linear infinite;
+}
+
+/* ---- Marquee ---- */
+@keyframes marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+.animate-marquee {
+  animation: marquee 34s linear infinite;
+}
+
+/* ---- Floating ---- */
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-14px);
+  }
+}
+.animate-float {
+  animation: float 7s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .tl-brand-mark::before,
-  .tl-brand-mark img {
-    animation: none;
+  .entropy-orb,
+  .entropy-grid,
+  .scan-line,
+  .animate-marquee,
+  .animate-float,
+  .animate-spin-slow {
+    animation: none !important;
+  }
+  .anim-stagger,
+  .anim-fade {
+    opacity: 1 !important;
   }
 }
 

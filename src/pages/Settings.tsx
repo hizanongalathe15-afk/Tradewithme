@@ -68,9 +68,9 @@ export default function Settings() {
   return (
     <div>
       <header className="mb-7">
-        <p className="mb-1 text-xs font-semibold uppercase tracking-[.2em] text-cyan-300">Settings</p>
+        <p className="mb-1 text-xs font-semibold uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-300">Settings</p>
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Your preferences</h1>
-        <p className="mt-2 text-sm text-slate-400">
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
           Profile, alert thresholds, quiet hours, and notification channels.
         </p>
       </header>

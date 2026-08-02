@@ -106,9 +106,9 @@ export default function Connections() {
   return (
     <div>
       <header className="mb-7">
-        <p className="mb-1 text-xs font-semibold uppercase tracking-[.2em] text-cyan-300">MT5 Connections</p>
+        <p className="mb-1 text-xs font-semibold uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-300">MT5 Connections</p>
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Connect your terminals</h1>
-        <p className="mt-2 max-w-2xl text-sm text-slate-400">
+        <p className="mt-2 max-w-2xl text-sm text-slate-500 dark:text-slate-400">
           Each MetaTrader 5 installation gets a unique connection ID and API key. The key is shown once — copy it
           into the EA inputs. Every request from the EA is authenticated with this key and bound to your account.
         </p>

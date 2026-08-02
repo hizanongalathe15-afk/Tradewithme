@@ -4,7 +4,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     globals: true,
-    include: ['tests/**/*.test.mjs'],
+    include: ['tests/**/*.test.mjs', 'src/**/*.test.tsx'],
   },
 });
 

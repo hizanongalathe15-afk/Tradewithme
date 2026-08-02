@@ -834,6 +834,36 @@ module.exports = async function handler(req, res) {
     return sendJson(res, { ok: true, db: dbOk, ts: Math.floor(Date.now() / 1000) });
   }
 
+  // Public contact form (no auth needed — validated + rate-limited)
+  if (req.method === 'POST' && p === '/api/contact') {
+    let body = {};
+    try {
+      body = await readBody(req);
+    } catch (err) {
+      return sendError(res, err);
+    }
+    const name = cleanString(body?.name, 120);
+    const email = cleanString(body?.email, 200);
+    const subject = cleanString(body?.subject, 150) || 'TradeLogger enquiry';
+    const message = cleanString(body?.message, 5000);
+    if (!name || !email || !message) {
+      return sendError(res, new Error('name, email and message are required'), 422);
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return sendError(res, new Error('Invalid email address'), 422);
+    }
+    try {
+      const supabase = getServiceClient();
+      const { error } = await supabase.from('contact_messages').insert({
+        name, email, subject, message, ip: ip || null,
+      });
+      if (error) throw error;
+    } catch (err) {
+      return sendError(res, err, 500);
+    }
+    return sendJson(res, { ok: true });
+  }
+
   // ---- MT5 endpoints (connection-key auth) ----
   if (req.method === 'POST' && p === '/api/deal') return handleMt5Deal(req, res);
   if (req.method === 'POST' && p === '/api/heartbeat') return handleMt5Heartbeat(req, res);

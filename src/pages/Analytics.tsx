@@ -4,11 +4,14 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
+  ComposedChart,
   Line,
   LineChart,
   Pie,
   PieChart,
   ResponsiveContainer,
+  Scatter,
+  ScatterChart,
   Tooltip,
   XAxis,
   YAxis,
@@ -20,6 +23,23 @@ import type { AdvancedStats, RiskMetrics, SymbolAnalysis, TimeAnalysis } from '.
 const money = (value = 0) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(value);
 const pct = (value = 0) => `${value.toFixed(1)}%`;
+
+export function buildDistributionBins(values: number[]) {
+  const bins = [
+    { label: '< -100', min: -Infinity, max: -100, count: 0 },
+    { label: '-100 to -1', min: -100, max: -1, count: 0 },
+    { label: '0 to 49', min: 0, max: 49, count: 0 },
+    { label: '50 to 99', min: 50, max: 99, count: 0 },
+    { label: '100+', min: 100, max: Infinity, count: 0 },
+  ];
+
+  for (const value of values.filter((v) => Number.isFinite(v))) {
+    const match = bins.find((bin) => value >= bin.min && value <= bin.max);
+    if (match) match.count += 1;
+  }
+
+  return bins;
+}
 
 export default function Analytics() {
   const [advanced, setAdvanced] = useState<AdvancedStats | null>(null);
@@ -63,6 +83,32 @@ export default function Analytics() {
     () => (symbols?.symbols || []).map((s) => ({ name: s.symbol, value: Math.max(0, s.net) })),
     [symbols]
   );
+  const equityTrend = useMemo(() => {
+    let running = 0;
+    return dailyData.map((day) => {
+      running += day.profit;
+      return { ...day, cumulative: running };
+    });
+  }, [dailyData]);
+  const monthlyContribution = useMemo(() => {
+    let running = 0;
+    return monthlyData.map((month) => {
+      const delta = Number(month.profit || 0);
+      running += delta;
+      return { ...month, delta, cumulative: running };
+    });
+  }, [monthlyData]);
+  const riskRewardBubble = useMemo(
+    () =>
+      (symbols?.symbols || []).map((s) => ({
+        name: s.symbol,
+        risk: Math.max(1, s.totalVolume),
+        reward: s.net,
+        size: Math.max(6, Math.min(24, s.trades * 2 + 4)),
+      })),
+    [symbols]
+  );
+  const distributionData = useMemo(() => buildDistributionBins(dailyData.map((day) => day.profit)), [dailyData]);
 
   if (loading) {
     return <div className="grid min-h-[60vh] place-items-center text-slate-400">Loading analytics…</div>;
@@ -77,9 +123,9 @@ export default function Analytics() {
   return (
     <div>
       <header className="mb-7">
-        <p className="mb-1 text-xs font-semibold uppercase tracking-[.2em] text-cyan-300">Analytics</p>
+        <p className="mb-1 text-xs font-semibold uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-300">Analytics</p>
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Deep performance insights</h1>
-        <p className="mt-2 text-sm text-slate-400">Advanced statistics, time-based analysis, symbols, and risk.</p>
+        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Advanced statistics, time-based analysis, symbols, and risk.</p>
       </header>
 
       {/* Advanced metric cards */}
@@ -201,6 +247,71 @@ export default function Analytics() {
       </section>
 
       {/* Risk section */}
+      <section className="mt-6 grid gap-5 xl:grid-cols-2">
+        <ChartCard title="Equity progression" subtitle="Cumulative daily P/L from the last closed sessions" icon={TrendingUp}>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={equityTrend}>
+                <CartesianGrid stroke="#334155" strokeOpacity={0.32} vertical={false} />
+                <XAxis dataKey="date" tick={{ fill: '#94a3b8', fontSize: 10 }} axisLine={false} tickLine={false} minTickGap={20} />
+                <YAxis tickFormatter={(v) => `$${v}`} tick={{ fill: '#94a3b8', fontSize: 10 }} axisLine={false} tickLine={false} width={60} />
+                <Tooltip contentStyle={{ background: '#0f172a', border: '1px solid #334155', borderRadius: 10 }} formatter={(v) => money(Number(v))} />
+                <Line type="monotone" dataKey="cumulative" stroke="#22d3ee" strokeWidth={2.5} dot={false} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </ChartCard>
+
+        <ChartCard title="Monthly contribution" subtitle="Bar and cumulative trend for each month" icon={Gauge}>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={monthlyContribution}>
+                <CartesianGrid stroke="#334155" strokeOpacity={0.32} vertical={false} />
+                <XAxis dataKey="month" tick={{ fill: '#94a3b8', fontSize: 10 }} axisLine={false} tickLine={false} minTickGap={20} />
+                <YAxis tickFormatter={(v) => `$${v}`} tick={{ fill: '#94a3b8', fontSize: 10 }} axisLine={false} tickLine={false} width={60} />
+                <Tooltip contentStyle={{ background: '#0f172a', border: '1px solid #334155', borderRadius: 10 }} formatter={(v) => money(Number(v))} />
+                <Bar dataKey="delta" radius={[4, 4, 0, 0]}>
+                  {monthlyContribution.map((item, index) => (
+                    <Cell key={index} fill={item.delta >= 0 ? '#10b981' : '#f43f5e'} />
+                  ))}
+                </Bar>
+                <Line type="monotone" dataKey="cumulative" stroke="#f59e0b" strokeWidth={2.5} dot={false} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+        </ChartCard>
+      </section>
+
+      <section className="mt-6 grid gap-5 xl:grid-cols-2">
+        <ChartCard title="Risk/reward profile" subtitle="Volume vs. realized profit by symbol" icon={Activity}>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <ScatterChart>
+                <CartesianGrid stroke="#334155" strokeOpacity={0.32} vertical={false} />
+                <XAxis type="number" dataKey="risk" name="Volume" tick={{ fill: '#94a3b8', fontSize: 10 }} axisLine={false} tickLine={false} />
+                <YAxis type="number" dataKey="reward" name="Profit" tickFormatter={(v) => `$${v}`} tick={{ fill: '#94a3b8', fontSize: 10 }} axisLine={false} tickLine={false} width={60} />
+                <Tooltip cursor={{ strokeDasharray: '3 3' }} contentStyle={{ background: '#0f172a', border: '1px solid #334155', borderRadius: 10 }} formatter={(value, name) => (name === 'reward' ? money(Number(value)) : value)} />
+                <Scatter name="Symbols" data={riskRewardBubble} fill="#22d3ee" />
+              </ScatterChart>
+            </ResponsiveContainer>
+          </div>
+        </ChartCard>
+
+        <ChartCard title="P/L distribution" subtitle="Daily performance clusters" icon={CalendarDays}>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={distributionData}>
+                <CartesianGrid stroke="#334155" strokeOpacity={0.32} vertical={false} />
+                <XAxis dataKey="label" tick={{ fill: '#94a3b8', fontSize: 10 }} axisLine={false} tickLine={false} />
+                <YAxis allowDecimals={false} tick={{ fill: '#94a3b8', fontSize: 10 }} axisLine={false} tickLine={false} width={40} />
+                <Tooltip contentStyle={{ background: '#0f172a', border: '1px solid #334155', borderRadius: 10 }} />
+                <Bar dataKey="count" radius={[4, 4, 0, 0]} fill="#8b5cf6" />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </ChartCard>
+      </section>
+
       <section className="mt-6 rounded-2xl border border-white/10 bg-slate-950/60 p-5 backdrop-blur-xl">
         <div className="mb-4">
           <h2 className="font-semibold">Risk metrics</h2>
