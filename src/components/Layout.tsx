@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
+import ConfirmDialog from './ConfirmDialog';
 import { useTheme } from '../lib/ThemeContext';
 import {
   Activity,
@@ -32,9 +33,11 @@ export default function Layout({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   useSearchShortcut(() => setSearchOpen(true));
 
   async function handleSignOut() {
+    setConfirmSignOut(false);
     await signOut();
     navigate('/login');
   }
@@ -86,7 +89,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           </div>
         </div>
         <button
-          onClick={handleSignOut}
+          onClick={() => setConfirmSignOut(true)}
           className="flex w-full items-center gap-3 rounded-full px-3 py-2.5 text-sm font-medium text-slate-500 transition hover:bg-rose-400/10 hover:text-rose-500 dark:text-slate-400 dark:hover:text-rose-300"
         >
           <LogOut className="h-4 w-4" />
@@ -162,7 +165,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             <button
               onClick={() => {
                 setMobileOpen(false);
-                handleSignOut();
+                setConfirmSignOut(true);
               }}
               className="flex items-center justify-center gap-2 rounded-full bg-rose-500/10 px-3 py-2.5 text-sm font-medium text-rose-600 dark:text-rose-300"
             >
@@ -181,6 +184,16 @@ export default function Layout({ children }: { children: ReactNode }) {
       </main>
 
       <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
+
+      <ConfirmDialog
+        open={confirmSignOut}
+        title="Sign out?"
+        message="You'll need to sign in again to access your trading data. Continue?"
+        confirmLabel="Sign out"
+        danger
+        onConfirm={handleSignOut}
+        onCancel={() => setConfirmSignOut(false)}
+      />
     </div>
   );
 }

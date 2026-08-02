@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom';
 import {
   Facebook,
   Github,
@@ -71,7 +70,7 @@ export default function SiteFooter() {
         <div className="grid gap-12 lg:grid-cols-[1.4fr_2fr]">
           {/* Brand + newsletter + socials */}
           <div className="space-y-6">
-            <Link to="/" className="inline-flex items-center gap-3">
+            <a href="/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-3">
               <Logo size={40} />
               <div>
                 <div className="font-display text-lg font-semibold tracking-tight text-slate-900 dark:text-white">
@@ -81,7 +80,7 @@ export default function SiteFooter() {
                   MT5 intelligence workspace
                 </div>
               </div>
-            </Link>
+            </a>
             <p className="max-w-sm text-sm leading-6">
               Capture every trade from your MetaTrader 5 terminals, understand what moves your
               account, and get alerted the moment risk goes wrong.
@@ -132,20 +131,14 @@ export default function SiteFooter() {
                 <ul className="space-y-2.5">
                   {col.links.map((link) => (
                     <li key={link.label}>
-                      {link.to.startsWith('http') ? (
-                        <a
-                          href={link.to}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="text-sm transition hover:text-cyan-600 dark:hover:text-cyan-300"
-                        >
-                          {link.label}
-                        </a>
-                      ) : (
-                        <Link to={link.to} className="text-sm transition hover:text-cyan-600 dark:hover:text-cyan-300">
-                          {link.label}
-                        </Link>
-                      )}
+                      <a
+                        href={link.to}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-sm transition hover:text-cyan-600 dark:hover:text-cyan-300"
+                      >
+                        {link.label}
+                      </a>
                     </li>
                   ))}
                 </ul>
