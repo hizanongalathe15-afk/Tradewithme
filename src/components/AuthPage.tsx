@@ -261,6 +261,12 @@ export default function AuthPage({ mode }: { mode: Mode }) {
           </Link>
           <div className="flex items-center gap-2">
             <ThemeToggle />
+            <Link
+              to="/"
+              className="rounded-lg border border-white/10 px-4 py-2 text-sm text-slate-200 transition hover:bg-white/10"
+            >
+              Home
+            </Link>
             {!isLogin && (
               <Link
                 to="/login"
