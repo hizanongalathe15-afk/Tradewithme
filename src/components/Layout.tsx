@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
+import { useTheme } from '../lib/ThemeContext';
 import {
   Activity,
   Bell,
@@ -27,6 +28,7 @@ const navItems = [
 
 export default function Layout({ children }: { children: ReactNode }) {
   const { user, signOut } = useAuth();
+  const { accentColor } = useTheme();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -55,12 +57,15 @@ export default function Layout({ children }: { children: ReactNode }) {
             end={end}
             onClick={() => setMobileOpen(false)}
             className={({ isActive }) =>
-              `flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition ${
+              `flex items-center gap-3 rounded-full px-3 py-2.5 text-sm font-medium transition ${
                 isActive
-                  ? 'bg-cyan-500/10 text-cyan-600 dark:bg-cyan-300/10 dark:text-cyan-300'
+                  ? 'text-white shadow-sm'
                   : 'text-slate-500 hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-slate-200'
               }`
             }
+            style={({ isActive }) => ({
+              backgroundColor: isActive ? accentColor : undefined,
+            })}
           >
             <Icon className="h-4 w-4" />
             {label}
@@ -71,16 +76,18 @@ export default function Layout({ children }: { children: ReactNode }) {
       <div className="mt-auto">
         <div className="mb-3 flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 dark:border-white/10 dark:bg-white/[.03]">
           <div className="grid h-8 w-8 place-items-center rounded-full bg-cyan-500/15 text-sm font-semibold text-cyan-600 dark:bg-cyan-300/20 dark:text-cyan-200">
-            {(user?.email || 'T').slice(0, 1).toUpperCase()}
+            {(user?.username || user?.email || 'T').slice(0, 1).toUpperCase()}
           </div>
           <div className="min-w-0">
-            <div className="truncate text-sm text-slate-800 dark:text-slate-200">{user?.email}</div>
+            <div className="truncate text-sm text-slate-800 dark:text-slate-200">
+              {user?.username || user?.email}
+            </div>
             <div className="text-xs text-slate-500">Signed in</div>
           </div>
         </div>
         <button
           onClick={handleSignOut}
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-slate-500 transition hover:bg-rose-400/10 hover:text-rose-500 dark:text-slate-400 dark:hover:text-rose-300"
+          className="flex w-full items-center gap-3 rounded-full px-3 py-2.5 text-sm font-medium text-slate-500 transition hover:bg-rose-400/10 hover:text-rose-500 dark:text-slate-400 dark:hover:text-rose-300"
         >
           <LogOut className="h-4 w-4" />
           Sign out
@@ -111,7 +118,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         <div className="flex items-center gap-2">
           <button
             onClick={() => setSearchOpen(true)}
-            className="rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-100 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
+            className="rounded-full border border-slate-200 p-2 text-slate-500 hover:bg-slate-100 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
             aria-label="Search"
           >
             <Search className="h-4 w-4" />
@@ -119,7 +126,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <ThemeToggle />
           <button
             onClick={() => setMobileOpen(!mobileOpen)}
-            className="rounded-lg border border-slate-200 p-2 text-slate-600 dark:border-white/10 dark:text-slate-300"
+            className="rounded-full border border-slate-200 p-2 text-slate-600 dark:border-white/10 dark:text-slate-300"
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
@@ -131,7 +138,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         <div className="flex items-center justify-between">
           <button
             onClick={() => setSearchOpen(true)}
-            className="flex w-full max-w-sm items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-400 hover:border-cyan-400/40 dark:border-white/10 dark:bg-white/5"
+            className="flex w-full max-w-sm items-center gap-3 rounded-full border border-slate-200 bg-white px-3 py-2 text-sm text-slate-400 hover:border-[color:var(--accent-color)] dark:border-white/10 dark:bg-white/5"
           >
             <Search className="h-4 w-4" />
             <span>Search…</span>
@@ -146,11 +153,23 @@ export default function Layout({ children }: { children: ReactNode }) {
       {mobileOpen && (
         <div className="fixed inset-0 z-40 bg-white/95 p-4 backdrop-blur-xl lg:hidden dark:bg-slate-950/95">
           <div className="mb-4 flex justify-end">
-            <button onClick={() => setMobileOpen(false)} className="rounded-lg border border-slate-200 p-2 text-slate-600 dark:border-white/10 dark:text-slate-300">
+            <button onClick={() => setMobileOpen(false)} className="rounded-full border border-slate-200 p-2 text-slate-600 dark:border-white/10 dark:text-slate-300">
               <X className="h-4 w-4" />
             </button>
           </div>
-          {sidebar}
+          <div className="flex flex-col gap-3">
+            {sidebar}
+            <button
+              onClick={() => {
+                setMobileOpen(false);
+                handleSignOut();
+              }}
+              className="flex items-center justify-center gap-2 rounded-full bg-rose-500/10 px-3 py-2.5 text-sm font-medium text-rose-600 dark:text-rose-300"
+            >
+              <LogOut className="h-4 w-4" />
+              Log out
+            </button>
+          </div>
         </div>
       )}
 
@@ -165,4 +184,3 @@ export default function Layout({ children }: { children: ReactNode }) {
     </div>
   );
 }
-

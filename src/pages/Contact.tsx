@@ -11,6 +11,7 @@ import {
 import Logo from '../components/Logo';
 import ThemeToggle from '../components/ThemeToggle';
 import SiteFooter from '../components/SiteFooter';
+import { apiUrl } from '../lib/config';
 
 export default function Contact() {
   const [name, setName] = useState('');
@@ -25,7 +26,7 @@ export default function Contact() {
     setStatus('loading');
     setErrorMsg('');
     try {
-      const res = await fetch('/api/contact', {
+      const res = await fetch(apiUrl('/api/contact'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, email, subject, message }),

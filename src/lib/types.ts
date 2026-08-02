@@ -1,6 +1,7 @@
 export interface User {
   id: string;
   email?: string;
+  username?: string;
   created_at?: string;
 }
 
@@ -8,6 +9,7 @@ export interface Profile {
   id: string;
   display_name: string;
   timezone: string;
+  accent_color?: string | null;
   updated_at?: string;
 }
 
@@ -186,4 +188,3 @@ export interface LiveStatus {
   }[];
   connected: boolean;
 }
-

@@ -24,22 +24,24 @@ import {
   Wallet,
 } from 'lucide-react';
 import api from '../lib/api';
-import { subscribeToInserts } from '../lib/realtime';
+import { apiUrl } from '../lib/config';
 import type { Deal, LiveStatus, Mt5Connection, RiskMetrics, Summary } from '../lib/types';
 import { useAuth } from '../lib/AuthContext';
 import Logo from '../components/Logo';
+import { formatWithTimezone, getPreferredTimeZone, setPreferredTimeZone } from '../lib/timezone';
 
 const money = (value = 0) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(value);
-const clock = (time?: number | null) =>
+const clock = (time?: number | null, timezone?: string | null) =>
   time
-    ? new Intl.DateTimeFormat('en', { hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(time * 1000)
+    ? formatWithTimezone(time * 1000, { hour: '2-digit', minute: '2-digit', second: '2-digit' }, timezone)
     : 'Waiting for MT5';
-const date = (time: number) =>
-  new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }).format(time * 1000);
+const date = (time: number, timezone?: string | null) =>
+  formatWithTimezone(time * 1000, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }, timezone);
 
 export default function Dashboard() {
   const { user } = useAuth();
+  const [profileTimezone, setProfileTimezone] = useState<string | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [deals, setDeals] = useState<Deal[]>([]);
   const [status, setStatus] = useState<LiveStatus | null>(null);
@@ -61,6 +63,9 @@ export default function Dashboard() {
         api.listConnections(),
         api.me(),
       ]);
+      const nextTimezone = unreadRes.profile?.timezone || null;
+      setProfileTimezone(nextTimezone);
+      if (nextTimezone) setPreferredTimeZone(nextTimezone);
       setSummary(summaryRes);
       setDeals(dealsRes);
       setStatus(statusRes);
@@ -81,14 +86,10 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
-    refresh();
+refresh();
     const id = window.setInterval(() => refresh(true), 10000);
-    const unsubDeals = subscribeToInserts('deals', undefined, () => refresh(true), () => refresh(true));
-    const unsubHeartbeats = subscribeToInserts('mt5_connections', undefined, () => refresh(true), () => refresh(true));
     return () => {
       window.clearInterval(id);
-      unsubDeals();
-      unsubHeartbeats();
     };
   }, [refresh]);
 
@@ -103,7 +104,7 @@ export default function Dashboard() {
     () =>
       (summary?.equityCurve || []).map((point) => ({
         ...point,
-        label: new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' }).format(point.time * 1000),
+        label: formatWithTimezone(point.time * 1000, { month: 'short', day: 'numeric' }, profileTimezone),
       })),
     [summary]
   );
@@ -120,7 +121,7 @@ export default function Dashboard() {
             <div className="font-semibold tracking-tight">
               Welcome, {user?.email?.split('@')[0] || 'Trader'}
             </div>
-            <div className="text-xs text-slate-400">Your private MetaTrader 5 intelligence workspace</div>
+            <div className="text-xs text-slate-400">Your private MetaTrader 5 intelligence workspace · {getPreferredTimeZone(profileTimezone)}</div>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -170,7 +171,7 @@ export default function Dashboard() {
           <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{notice}</p>
         </div>
         <div className="text-sm text-slate-500 dark:text-slate-400">
-          Last refresh <span className="text-slate-800 dark:text-slate-200">{lastRefresh ? lastRefresh.toLocaleTimeString() : '—'}</span>
+          Last refresh <span className="text-slate-800 dark:text-slate-200">{lastRefresh ? formatWithTimezone(lastRefresh, { hour: '2-digit', minute: '2-digit', second: '2-digit' }, profileTimezone) : '—'}</span>
         </div>
       </section>
 
@@ -228,7 +229,7 @@ export default function Dashboard() {
           </div>
           <div className="mt-6 space-y-4">
             <Pulse label="Terminal" value={status?.connections?.[0]?.terminal_version || 'MetaTrader 5'} />
-            <Pulse label="Last heartbeat" value={clock(status?.connections?.[0]?.lastHeartbeat)} />
+            <Pulse label="Last heartbeat" value={clock(status?.connections?.[0]?.lastHeartbeat, profileTimezone)} />
             <Pulse label="Startup sync" value={`${status?.connections?.[0]?.synced_deals || 0} deals posted`} />
             <Pulse label="Account" value={status?.connections?.[0]?.account_login ? `#${status.connections[0].account_login}` : 'Awaiting account'} />
             <Pulse label="Server" value={status?.connections?.[0]?.account_server || '—'} />
@@ -286,7 +287,7 @@ export default function Dashboard() {
               <p className="mt-1 text-xs text-slate-400">New data appears automatically every 10 seconds</p>
             </div>
             <a
-              href="/api/export.csv"
+              href={apiUrl('/api/export.csv')}
               onClick={(e) => {
                 e.preventDefault();
                 api.deals({ from: 0, to: 9999999999 })

@@ -1,28 +1,35 @@
-# TradeLogger — Full Production Go-Live Checklist
+# TradeLogger — Supabase → Prisma + PostgreSQL Migration
 
-## Step 1 — Fix schema so deals really save
-- [x] Fix `supabase/schema.sql` CHECK constraints (uppercase BUY/SELL, INOUT/OUT_BY, new_trade, connection_deleted, account_mismatch)
-- [x] Single schema.sql only (no separate fixes.sql)
+Goal: Remove Supabase (Auth + PostgREST + Realtime) and use a plain PostgreSQL
+database with Prisma ORM, custom JWT auth, deployable on Neon / Render / Vercel.
 
-## Step 2 — Verify + commit
-- [x] `npm run build` passes
-- [x] `npm test` passes (21/21)
-- [ ] Commit all changes to git
+## Steps
 
+- [x] 1. Explore codebase & map all Supabase usage
+- [x] 2. Create `prisma/schema.prisma` (all tables, camelCase + @map)
+- [x] 3. Update `package.json` (remove @supabase/supabase-js; add prisma, @prisma/client, jsonwebtoken, bcryptjs)
+- [x] 4. Rewrite `lib/db.js` → Prisma client singleton
+- [x] 5. Rewrite `lib/auth.js` → custom JWT verify + connection auth via Prisma
+- [x] 6. Rewrite `lib/notifications.js` → Prisma
+- [x] 7. Rewrite `api/index.js` → Prisma queries + bcrypt/jwt signup-login
+- [x] 8. Create `server.js` (Node http server: static dist + /api) for Render
+- [x] 9. Create `render.yaml` (Render blueprint: web service + postgres)
+- [x] 10. Create `.env.example` (DATABASE_URL, JWT_SECRET, etc.)
+- [x] 11. Create `src/lib/auth.ts` (token storage)
+- [x] 12. Rewrite `src/lib/AuthContext.tsx` (no Supabase)
+- [x] 13. Rewrite `src/lib/api.ts` (token from localStorage)
+- [x] 14. Rewrite `src/components/AuthPage.tsx` (store JWT; no Supabase)
+- [x] 15. Delete `src/lib/supabaseClient.ts` + `src/lib/realtime.ts`; update Dashboard/Notifications/Help
+- [x] 16. Update `vite.config.ts` (remove supabase chunk)
+- [x] 17. Update docs (README, DEPLOYMENT, APPLY_SCHEMA, MODERNIZATION)
+- [x] 18. Remove `supabase/` folder & old Supabase artifacts
+- [x] 19. `npm install`, `npx prisma generate`, `npm run build`, `npm test`
 
-## Step 3 — Apply schema to Supabase
-- [ ] Run `supabase/schema.sql` in Supabase SQL Editor (user action)
+## Results
 
-## Step 4 — Deploy to Vercel
-- [ ] Install Vercel CLI (`npm i -g vercel`)
-- [ ] `vercel login`
-- [ ] `vercel --prod` (or GitHub import)
-- [ ] Add 4 env vars in Vercel dashboard
-- [ ] Update `ALLOWED_ORIGINS` to include `https://<app>.vercel.app`
-
-## Step 5 — Verify live + MT5
-- [ ] `/api/health` returns `db: true`
-- [ ] Test signup + create connection
-- [ ] Whitelist URL in MT5, set EA inputs, attach EA
-
-
+- ✅ Build: **passes** (vite build in 10.67s)
+- ✅ Tests: **21/21 passed** (6 test files)
+- ✅ TypeScript: **no errors** (`tsc -b`)
+- ✅ Prisma client: **generated** (v6.19.3)
+- ✅ Zero Supabase dependencies remaining
+- ✅ Ready for Render deployment via `render.yaml`

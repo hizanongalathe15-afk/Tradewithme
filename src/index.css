@@ -6,6 +6,7 @@
 
 :root {
   color-scheme: dark;
+  --accent-color: #22d3ee;
   font-family: 'Inter', system-ui, sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -26,6 +27,10 @@ body {
   min-width: 320px;
   min-height: 100vh;
   font-family: 'Inter', system-ui, sans-serif;
+}
+
+button, [role='button'], .capsule-btn {
+  border-radius: 9999px !important;
 }
 
 #root {
@@ -220,13 +225,29 @@ html.theme-anim *::after {
   animation: float 7s ease-in-out infinite;
 }
 
+/* Auth card soft lift */
+@keyframes authCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+.auth-card-in {
+  animation: authCardIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .entropy-orb,
   .entropy-grid,
   .scan-line,
   .animate-marquee,
   .animate-float,
-  .animate-spin-slow {
+  .animate-spin-slow,
+  .auth-card-in {
     animation: none !important;
   }
   .anim-stagger,

@@ -9,12 +9,11 @@ export default defineConfig({
     },
   },
   build: {
-    rollupOptions: {
+rollupOptions: {
       output: {
         manualChunks: {
           react: ['react', 'react-dom', 'react-router-dom'],
           charts: ['recharts'],
-          supabase: ['@supabase/supabase-js'],
           icons: ['lucide-react'],
         },
       },

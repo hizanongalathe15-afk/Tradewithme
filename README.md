@@ -1,18 +1,18 @@
 # TradeLogger — Multi-User MT5 Trade Journal
 
 A private, multi-user MetaTrader 5 trade journal with live sync, advanced analytics,
-notifications, and row-level security. Built on **Vercel (serverless) + Supabase (Postgres + Auth)**.
+and notifications. Built on **React + Vite** frontend, **Node.js API**, and **PostgreSQL with Prisma ORM**.
 
-![stack](https://img.shields.io/badge/stack-Vercel%20%2B%20Supabase%20%2B%20React%20%2B%20MQL5-blue)
+![stack](https://img.shields.io/badge/stack-Node%20%2B%20Prisma%20%2B%20PostgreSQL%20%2B%20React%20%2B%20MQL5-blue)
 
 ---
 
 ## Features
 
 ### 🔐 Multi-user & security
-- Sign up / sign in / sign out / password reset (Supabase Auth)
+- Sign up / sign in / sign out (bcrypt passwords + JWT tokens)
 - Every user gets a permanent `userId`; dashboard requires login
-- **Row-Level Security** on all tables — a user can only read/edit their own records
+- Data scoped by `user_id` on every query (no Row-Level Security needed — enforced in code)
 - MT5 connections identified by a unique `connectionId` + long random API key
 - API keys are **SHA-256 hashed** in the database (never stored in plaintext)
 - API keys shown once at creation, with rotation + instant revocation
@@ -50,17 +50,17 @@ MT5 terminal (TradeLogger EA)
    │  POST /api/deal, /api/heartbeat
    │  Headers: X-Connection-Id, X-Api-Key
    ▼
-Vercel Serverless API (api/index.js)
+Node.js API (api/index.js)
    │  authenticateConnection() -> SHA-256 hash compare
    │  every query scoped by user_id
    ▼
-Supabase Postgres (RLS enabled)
-   ├── profiles, mt5_connections, deals, heartbeats
+PostgreSQL (via Prisma ORM)
+   ├── users, profiles, mt5_connections, deals, heartbeats
    ├── notifications, settings, audit_logs
-   └── auth.users (Supabase Auth)
+   └── + 15 more feature tables
 
 Browser (React + Vite)
-   │  Supabase Auth (login/signup) + Bearer JWT
+   │  JWT in localStorage (Bearer token)
    ▼
 /api/me, /api/summary, /api/deals, /api/connections, ...
 ```
@@ -69,55 +69,58 @@ Browser (React + Vite)
 
 ## Setup
 
-### 1. Create a Supabase project
-1. Go to [supabase.com](https://supabase.com) → **New project**.
-2. In **SQL Editor**, run the schema in [`supabase/schema.sql`](supabase/schema.sql).
-   - This creates all tables, triggers, and Row-Level Security policies.
-   - The `handle_new_user()` trigger auto-creates `profiles` + `settings` on signup.
-3. In **Project Settings → API**, copy:
-   - Project URL → `VITE_SUPABASE_URL`
-   - `anon` public key → `VITE_SUPABASE_ANON_KEY`
-   - `service_role` key → `SUPABASE_SERVICE_ROLE_KEY` (server-only, never exposed to the browser)
+### 1. Provision a PostgreSQL database
+Use **Neon**, **Render**, **Railway**, **Supabase** (just the DB), or any PostgreSQL provider:
+
+```bash
+# Example: local PostgreSQL
+createdb tradelogger
+```
 
 ### 2. Configure the project
-Copy `.env.example` to `.env` (local) and fill in the values:
+Copy `.env.example` to `.env` and fill in:
 
 ```bash
 cp .env.example .env
 ```
 
-| Variable | Where |
+| Variable | Description |
 |---|---|
-| `VITE_SUPABASE_URL` | Supabase Project Settings → API |
-| `VITE_SUPABASE_ANON_KEY` | Supabase Project Settings → API |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase Project Settings → API (server-only) |
-| `ALLOWED_ORIGINS` | Comma-separated dashboard origins (e.g. `https://yourapp.vercel.app`) |
+| `DATABASE_URL` | PostgreSQL connection string (e.g. `postgresql://user:pass@host:5432/tradelogger`) |
+| `JWT_SECRET` | Random secret for signing tokens (`openssl rand -hex 32`) |
+| `ALLOWED_ORIGINS` | Comma-separated dashboard origins (e.g. `https://yourapp.onrender.com`) |
 
-### 3. Run locally
+### 3. Run the migration
+```bash
+npx prisma db push
+# Or for production: npx prisma migrate dev --name init
+```
+
+### 4. Run locally
 ```bash
 npm install
 npm run dev        # Vite dev server on :5199 (proxies /api)
 ```
 
 > The Vite dev server proxies `/api` to `http://127.0.0.1:8787` by default.
-> For a local API endpoint, either run the legacy single-user dashboard server or
-> set up a local Supabase + a custom API server. For production, deploy to Vercel.
+> For a local API, run: `node server.js` (serves both API and static files).
 
-### 4. Deploy to Vercel
-```bash
-npm install -g vercel
-vercel
-```
-Add the environment variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`,
-`SUPABASE_SERVICE_ROLE_KEY`, `ALLOWED_ORIGINS`) in
-**Vercel → Project → Settings → Environment Variables**, then redeploy.
+### 5. Deploy to Render (recommended)
+1. Push to GitHub
+2. In [Render Dashboard](https://dashboard.render.com), click **New → Blueprint**
+3. Connect your repo — `render.yaml` is auto-detected
+4. Render creates a PostgreSQL database + Web Service automatically
+
+Or deploy manually:
+1. **Web Service**: Node → Build: `npm install && npx prisma generate && npm run build` → Start: `node server.js`
+2. **PostgreSQL**: Create a new database, copy the `DATABASE_URL`
 
 ---
 
 ## Connect MetaTrader 5
 
 1. In MT5: **Tools → Options → Expert Advisors**.
-2. Enable **Allow WebRequest for listed URL** and add your dashboard URL (e.g. `https://yourapp.vercel.app`).
+2. Enable **Allow WebRequest for listed URL** and add your dashboard URL (e.g. `https://yourapp.onrender.com`).
 3. In the web dashboard, go to **Connections** → **Create a new connection**.
 4. Copy the **Connection ID** (`conn_...`) and the **API key** (`tlk_...`) — shown exactly once.
 5. In the EA inputs (`TradeLogger/Inputs.mqh`), set:
@@ -137,6 +140,10 @@ The first verified heartbeat binds your MT5 account to the connection and shows
 
 ### Public
 - `GET /api/health` — server + DB health
+
+### Auth (username + password)
+- `POST /api/auth/signup` — create account, returns JWT
+- `POST /api/auth/login` — sign in, returns JWT
 
 ### MT5 (connection-key auth — headers `X-Connection-Id`, `X-Api-Key`)
 - `POST /api/deal` — insert a deal (idempotent per `(connection_id, ticket)`)
@@ -166,10 +173,12 @@ The first verified heartbeat binds your MT5 account to the connection and shows
 ## Project structure
 
 ```
-api/index.js            # Vercel serverless API (auth, routes, MT5 ingest)
-supabase/schema.sql     # Postgres schema + RLS + triggers
+api/index.js            # Node.js API handler (auth, routes, MT5 ingest)
+prisma/schema.prisma    # Prisma schema (all tables, relations, indexes)
 lib/                    # db, auth, keys, validate, rateLimit, stats, notifications
 src/                    # React frontend (auth, dashboard, connections, analytics, alerts, settings)
+server.js               # Express server for production (Render)
+render.yaml             # Render Blueprint (auto-deploy)
 TradeLogger/            # MT5 EA (Inputs, WebLogger, TradeCapture, TradeTypes, etc.)
 tests/                  # vitest unit tests
 ```
@@ -189,9 +198,10 @@ and MT5 payload validation.
 
 ## Security notes
 
-- Never expose `SUPABASE_SERVICE_ROLE_KEY` to the browser — it is only used server-side.
+- Passwords are hashed with **bcrypt** (12 rounds)
+- JWT tokens are signed with a server-side secret (`JWT_SECRET`)
 - API keys are stored hashed (SHA-256). The raw key is returned exactly once on creation.
-- RLS is enabled on every table; the server additionally scopes every query by `user_id`.
+- Every API query is scoped by `user_id` in code.
 - MT5 endpoints are rate-limited per IP and validate every payload field.
 - Set `ALLOWED_ORIGINS` to your deployed domains to block cross-origin abuse.
 
@@ -199,12 +209,11 @@ and MT5 payload validation.
 
 ## Roadmap
 
-- [x] Multi-user auth (Supabase Auth)
-- [x] Private user-scoped storage with RLS
+- [x] Multi-user auth (bcrypt + JWT)
+- [x] Private user-scoped storage
 - [x] Secure MT5 connection identity + key rotation/revocation
 - [x] MT5 account verification & binding
-- [x] Real private dashboard metrics + analytics + risk
+- [x] Full dashboard metrics + analytics + risk
 - [x] Authenticated notifications with preferences
 - [x] Security hardening (rate limiting, validation, audit logs, hashed keys)
-- [x] Vercel + Supabase production setup
-
+- [x] Deployable on Render / Neon / Vercel

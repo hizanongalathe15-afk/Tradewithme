@@ -10,8 +10,8 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import api from '../lib/api';
-import { subscribeToNotifications } from '../lib/realtime';
 import type { Notification } from '../lib/types';
+import { formatWithTimezone } from '../lib/timezone';
 
 const severityStyles: Record<Notification['severity'], string> = {
   info: 'border-cyan-300/20 bg-cyan-300/5 text-cyan-700 dark:text-cyan-200',
@@ -53,18 +53,8 @@ export default function Notifications() {
   }, []);
 
   useEffect(() => {
-    load();
+load();
     setDesktopEnabled('Notification' in window && Notification.permission === 'granted');
-
-    // Real-time: prepend new notifications as they arrive
-    const unsubscribe = subscribeToNotifications((n) => {
-      setNotifications((prev) => {
-        if (prev.some((x) => x.id === n.id)) return prev;
-        return [n, ...prev].slice(0, 200);
-      });
-    });
-
-    return () => unsubscribe();
   }, [load]);
 
   async function requestDesktopPermission() {
@@ -159,7 +149,7 @@ export default function Notifications() {
                     </div>
                     <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{n.body}</p>
                     <p className="mt-2 text-xs text-slate-500">
-                      {new Date(n.created_at).toLocaleString()}
+                      {formatWithTimezone(n.created_at, { dateStyle: 'medium', timeStyle: 'short' })}
                     </p>
                   </div>
                   <ChevronRight className="h-4 w-4 shrink-0 text-slate-500" />

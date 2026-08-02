@@ -9,6 +9,7 @@ import {
   Youtube,
 } from 'lucide-react';
 import Logo from './Logo';
+import { apiUrl } from '../lib/config';
 
 const columns = [
   {
@@ -28,7 +29,7 @@ const columns = [
       { label: 'Customers', to: '/#testimonials' },
       { label: 'Careers', to: '/help' },
       { label: 'Contact us', to: '/contact' },
-      { label: 'Status', to: '/api/health' },
+      { label: 'Status', to: apiUrl('/api/health') },
     ],
   },
   {

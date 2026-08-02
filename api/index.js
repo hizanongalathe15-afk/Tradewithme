@@ -1,21 +1,23 @@
 /**
- * TradeLogger — Multi-user Vercel serverless API.
+ * TradeLogger — Multi-user API (Vercel serverless or Express).
  *
  * Auth model:
- *  - Dashboard endpoints: Bearer JWT (Supabase Auth) -> verifyJwt()
+ *  - Dashboard endpoints: Bearer JWT -> verifyJwt()
  *  - MT5 endpoints (/api/deal, /api/heartbeat): X-Connection-Id + X-Api-Key
  *    headers -> authenticateConnection() (SHA-256 hash compare)
  *
- * Every query is scoped by user_id. The service-role client bypasses RLS,
- * so scoping is enforced here in code as the last line of defense.
+ * Every query is scoped by user_id.
  */
 
-const { getServiceClient, isSupabaseConfigured } = require('../lib/db');
+const { getPrisma, isDbConfigured, healthCheck } = require('../lib/db');
 const {
   verifyJwt,
   authenticateConnection,
   auditLog,
   clientIp,
+  hashPassword,
+  verifyPassword,
+  signToken,
 } = require('../lib/auth');
 const {
   generateApiKey,
@@ -30,6 +32,7 @@ const {
   validateHeartbeatPayload,
   validateConnectionPayload,
   validateSettingsPayload,
+  cleanString,
   toIntOrNull,
 } = require('../lib/validate');
 const { defaultLimiter, mt5Limiter } = require('../lib/rateLimit');
@@ -60,6 +63,48 @@ function sendError(res, error, status = 400) {
   sendJson(res, { ok: false, error: error.message || String(error) }, status);
 }
 
+const USERNAME_RE = /^[a-z0-9_]{1,32}$/;
+const USERNAME_EMAIL_DOMAIN = (process.env.AUTH_USERNAME_EMAIL_DOMAIN || 'users.tradelogger.local')
+  .trim()
+  .toLowerCase();
+
+function usernameToEmail(username) {
+  return `${username}@${USERNAME_EMAIL_DOMAIN}`;
+}
+
+function normalizeUsername(value) {
+  return String(value || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 32);
+}
+
+function validPassword(password) {
+  return typeof password === 'string'
+    && password.length >= 10
+    && /[a-z]/.test(password)
+    && /[A-Z]/.test(password)
+    && /\d/.test(password)
+    && /[^A-Za-z0-9]/.test(password);
+}
+
+function sessionPayload(user) {
+  const token = signToken(user);
+  return {
+    access_token: token,
+    token_type: 'Bearer',
+    expires_in: 7 * 24 * 60 * 60,
+    user: {
+      id: user.id,
+      username: user.username,
+      display_name: user.displayName,
+      created_at: user.createdAt,
+    },
+  };
+}
+
 function readBody(req) {
   return new Promise((resolve, reject) => {
     const chunks = [];
@@ -78,42 +123,255 @@ function readBody(req) {
 
 function allowedOrigin(req) {
   const origin = req.headers.origin;
-  if (!origin) return true; // non-browser / curl / MT5
+  if (!origin) return true;
   const allowed = (process.env.ALLOWED_ORIGINS || '')
     .split(',')
     .map((s) => s.trim())
     .filter(Boolean);
-  if (!allowed.length) return true; // dev: allow all if not configured
+  if (!allowed.length) return true;
   return allowed.includes(origin);
 }
 
 async function getUserFromBearer(req) {
   const auth = req.headers.authorization || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
-  return verifyJwt(token);
+  const decoded = verifyJwt(token);
+  return decoded;
 }
+
+// ---------------------------------------------------------------------
+// Public authentication — username + password with bcrypt + JWT
+// ---------------------------------------------------------------------
+
+async function readCredentials(req, { requireStrongPassword = false } = {}) {
+  const body = await readBody(req);
+  const username = normalizeUsername(body.username || body.displayName);
+  const password = body.password;
+  const displayName = cleanString(body.displayName, 100) || username;
+
+  if (!USERNAME_RE.test(username)) {
+    throw new Error('Enter a username or display name to create your account.');
+  }
+  if (typeof password !== 'string' || !password) {
+    throw new Error('Enter your password.');
+  }
+  if (requireStrongPassword && !validPassword(password)) {
+    throw new Error('Password must be at least 10 characters and include upper-case, lower-case, a number, and a symbol.');
+  }
+
+  return { username, password, displayName };
+}
+
+async function handleSignup(req, res, ip) {
+  let credentials;
+  try {
+    credentials = await readCredentials(req, { requireStrongPassword: true });
+  } catch (err) {
+    return sendError(res, err, 422);
+  }
+
+  try {
+    const prisma = getPrisma();
+
+    // Check if username already exists
+    const existing = await prisma.user.findUnique({
+      where: { username: credentials.username },
+    });
+    if (existing) {
+      return sendError(res, new Error('That username is already taken.'), 409);
+    }
+
+    // Create user with hashed password
+    const passwordHash = await hashPassword(credentials.password);
+    const user = await prisma.user.create({
+      data: {
+        username: credentials.username,
+        displayName: credentials.displayName,
+        passwordHash,
+        email: usernameToEmail(credentials.username),
+      },
+    });
+
+    // Create profile and settings
+    await prisma.profile.create({
+      data: { id: user.id, displayName: credentials.displayName },
+    });
+    await prisma.settings.create({
+      data: { userId: user.id },
+    });
+
+    // Log signup
+    await auditLog({
+      userId: user.id,
+      action: 'signup',
+      detail: { username: credentials.username },
+      ip,
+    });
+
+    // Return session
+    return sendJson(res, sessionPayload(user), 201);
+  } catch (err) {
+    console.error('signup failed:', err.message);
+    return sendError(res, new Error('Could not create your account. Please try again.'), 500);
+  }
+}
+
+async function handleLogin(req, res, ip) {
+  let credentials;
+  try {
+    credentials = await readCredentials(req);
+  } catch (err) {
+    return sendError(res, err, 422);
+  }
+
+  try {
+    const prisma = getPrisma();
+
+    const user = await prisma.user.findUnique({
+      where: { username: credentials.username },
+    });
+    if (!user) {
+      return sendError(res, new Error('Incorrect username or password.'), 401);
+    }
+
+    const valid = await verifyPassword(credentials.password, user.passwordHash);
+    if (!valid) {
+      return sendError(res, new Error('Incorrect username or password.'), 401);
+    }
+
+    await auditLog({
+      userId: user.id,
+      action: 'login',
+      detail: { username: credentials.username },
+      ip,
+    });
+
+    return sendJson(res, sessionPayload(user));
+  } catch (err) {
+    console.error('login failed:', err.message);
+    return sendError(res, new Error('Could not sign you in. Please try again.'), 500);
+  }
+}
+
+// ---------------------------------------------------------------------
+// Prisma-based data helpers
+// ---------------------------------------------------------------------
 
 /**
  * Fetch ALL deals for a user (optionally filtered), newest first.
  */
 async function fetchUserDeals(userId, filters = {}) {
-  const supabase = getServiceClient();
-  let query = supabase
-    .from('deals')
-    .select('*')
-    .eq('user_id', userId);
+  const prisma = getPrisma();
+  const where = { userId };
 
   const { from, to, symbol, magic, connectionId } = filters;
-  if (connectionId) query = query.eq('connection_id', connectionId);
-  if (symbol) query = query.ilike('symbol', symbol.toUpperCase());
-  if (magic != null) query = query.eq('magic', magic);
-  if (from != null) query = query.gte('time', from);
-  if (to != null) query = query.lte('time', to);
+  if (connectionId) where.connectionId = connectionId;
+  if (symbol) where.symbol = { equals: symbol.toUpperCase(), mode: 'insensitive' };
+  if (magic != null) where.magic = magic;
+  if (from != null) where.time = { ...where.time, gte: from };
+  if (to != null) where.time = { ...where.time, lte: to };
 
-  query = query.order('time', { ascending: false }).limit(10000);
-  const { data, error } = await query;
-  if (error) throw new Error(`Failed to fetch deals: ${error.message}`);
-  return data || [];
+  const deals = await prisma.deal.findMany({
+    where,
+    orderBy: { time: 'desc' },
+    take: 10000,
+  });
+  return deals || [];
+}
+
+/**
+ * Fetch ONE PAGE of deals with exact total count.
+ */
+async function fetchDealsPage(userId, filters = {}) {
+  const prisma = getPrisma();
+  const where = { userId };
+
+  const { from, to, symbol, magic, connectionId } = filters;
+  if (connectionId) where.connectionId = connectionId;
+  if (symbol) where.symbol = { equals: symbol.toUpperCase(), mode: 'insensitive' };
+  if (magic != null) where.magic = magic;
+  if (from != null) where.time = { ...where.time, gte: from };
+  if (to != null) where.time = { ...where.time, lte: to };
+
+  const page = Math.max(parseInt(filters.page || '1', 10) || 1, 1);
+  const limit = Math.min(Math.max(parseInt(filters.limit || '200', 10) || 200, 1), 500);
+
+  const [deals, total] = await Promise.all([
+    prisma.deal.findMany({
+      where,
+      orderBy: { time: 'desc' },
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+    prisma.deal.count({ where }),
+  ]);
+
+  return { deals: deals || [], total, page, limit };
+}
+
+/**
+ * Serialize a connection for the API response.
+ */
+function serializeConnection(c) {
+  return {
+    id: c.id,
+    connection_id: c.connectionId,
+    name: c.name,
+    key_hint: c.keyHint,
+    status: c.status,
+    verified: c.verified,
+    verified_at: c.verifiedAt,
+    account_login: c.accountLogin,
+    account_server: c.accountServer,
+    account_company: c.accountCompany,
+    account_currency: c.accountCurrency,
+    account_leverage: c.accountLeverage,
+    ea_version: c.eaVersion,
+    terminal_version: c.terminalVersion,
+    last_heartbeat: c.lastHeartbeat,
+    synced_deals: c.syncedDeals,
+    expires_at: c.expiresAt,
+    created_at: c.createdAt,
+  };
+}
+
+function serializeProfile(profile) {
+  return {
+    id: profile.id,
+    display_name: profile.displayName,
+    timezone: profile.timezone,
+    accent_color: profile.accentColor,
+    updated_at: profile.updatedAt,
+  };
+}
+
+function serializeSettings(settings) {
+  return {
+    user_id: settings.userId,
+    daily_loss_limit: Number(settings.dailyLossLimit),
+    weekly_loss_limit: Number(settings.weeklyLossLimit),
+    daily_profit_alert: Number(settings.dailyProfitAlert),
+    equity_drop_pct: Number(settings.equityDropPct),
+    big_trade_threshold: Number(settings.bigTradeThreshold),
+    daily_loss_pct: Number(settings.dailyLossPct),
+    margin_warning_pct: Number(settings.marginWarningPct),
+    quiet_hours_enabled: settings.quietHoursEnabled,
+    quiet_hours_start: settings.quietHoursStart,
+    quiet_hours_end: settings.quietHoursEnd,
+    notify_email: settings.notifyEmail,
+    notify_telegram: settings.notifyTelegram,
+    notify_push: settings.notifyPush,
+    notify_new_trade: settings.notifyNewTrade,
+    notify_closed_trade: settings.notifyClosedTrade,
+    notify_tp_sl: settings.notifyTpSl,
+    notify_large_loss: settings.notifyLargeLoss,
+    notify_daily_loss: settings.notifyDailyLoss,
+    notify_drawdown: settings.notifyDrawdown,
+    notify_disconnect: settings.notifyDisconnect,
+    notify_margin: settings.notifyMargin,
+    email: settings.email,
+    telegram_chat_id: settings.telegramChatId,
+  };
 }
 
 // ---------------------------------------------------------------------
@@ -121,75 +379,50 @@ async function fetchUserDeals(userId, filters = {}) {
 // ---------------------------------------------------------------------
 
 async function handleMe(req, res, user) {
-  const supabase = getServiceClient();
-  const [profile, connections, unread] = await Promise.all([
-    supabase.from('profiles').select('*').eq('id', user.id).maybeSingle(),
-    supabase
-      .from('mt5_connections')
-      .select('*')
-      .eq('user_id', user.id)
-      .order('created_at', { ascending: false }),
-    supabase
-      .from('notifications')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', user.id)
-      .eq('read', false),
+  const prisma = getPrisma();
+
+  const [profile, connections, unreadCount] = await Promise.all([
+    prisma.profile.findUnique({ where: { id: user.sub } }),
+    prisma.mt5Connection.findMany({
+      where: { userId: user.sub },
+      orderBy: { createdAt: 'desc' },
+    }),
+    prisma.notification.count({
+      where: { userId: user.sub, read: false },
+    }),
   ]);
 
-  const profileData = profile.data || {
-    id: user.id,
-    display_name: user.user_metadata?.display_name || user.email?.split('@')[0] || 'Trader',
+  const profileData = profile || {
+    id: user.sub,
+    displayName: user.displayName || user.username?.split('@')[0] || 'Trader',
     timezone: 'UTC',
+    accentColor: null,
+    updatedAt: null,
   };
 
   sendJson(res, {
     user: {
-      id: user.id,
-      email: user.email,
-      created_at: user.created_at,
+      id: user.sub,
+      email: user.username ? `${user.username}@${USERNAME_EMAIL_DOMAIN}` : null,
+      created_at: user.createdAt || null,
     },
-    profile: profileData,
-    connections: connections.data || [],
-    unreadNotifications: unread.count || 0,
+    profile: serializeProfile(profileData),
+    connections: (connections || []).map(serializeConnection),
+    unreadNotifications: unreadCount || 0,
   });
 }
 
-function serializeConnection(c) {
-  return {
-    id: c.id,
-    connection_id: c.connection_id,
-    name: c.name,
-    key_hint: c.key_hint,
-    status: c.status,
-    verified: c.verified,
-    verified_at: c.verified_at,
-    account_login: c.account_login,
-    account_server: c.account_server,
-    account_company: c.account_company,
-    account_currency: c.account_currency,
-    account_leverage: c.account_leverage,
-    ea_version: c.ea_version,
-    terminal_version: c.terminal_version,
-    last_heartbeat: c.last_heartbeat,
-    synced_deals: c.synced_deals,
-    expires_at: c.expires_at,
-    created_at: c.created_at,
-  };
-}
-
 async function handleListConnections(req, res, user) {
-  const supabase = getServiceClient();
-  const { data, error } = await supabase
-    .from('mt5_connections')
-    .select('*')
-    .eq('user_id', user.id)
-    .order('created_at', { ascending: false });
-  if (error) return sendError(res, error);
-  sendJson(res, { connections: (data || []).map(serializeConnection) });
+  const prisma = getPrisma();
+  const connections = await prisma.mt5Connection.findMany({
+    where: { userId: user.sub },
+    orderBy: { createdAt: 'desc' },
+  });
+  sendJson(res, { connections: (connections || []).map(serializeConnection) });
 }
 
 async function handleCreateConnection(req, res, user, ip) {
-  const supabase = getServiceClient();
+  const prisma = getPrisma();
   let body = {};
   try {
     body = await readBody(req);
@@ -203,54 +436,59 @@ async function handleCreateConnection(req, res, user, ip) {
   const apiKey = generateApiKey();
   const connectionId = generateConnectionId();
 
-  const { data, error } = await supabase.from('mt5_connections').insert({
-    user_id: user.id,
-    connection_id: connectionId,
-    api_key_hash: hashApiKey(apiKey),
-    key_hint: keyHint(apiKey),
-    name: validation.connection.name,
-    ip_address: ip || null,
-  }).select().single();
+  const connection = await prisma.mt5Connection.create({
+    data: {
+      userId: user.sub,
+      connectionId,
+      apiKeyHash: hashApiKey(apiKey),
+      keyHint: keyHint(apiKey),
+      name: validation.connection.name,
+      ipAddress: ip || null,
+    },
+  });
 
-  if (error) return sendError(res, error, 500);
+  await auditLog({
+    userId: user.sub,
+    action: 'connection_created',
+    detail: { connection_id: connectionId, name: validation.connection.name },
+    ip,
+  });
 
-  await auditLog({ userId: user.id, action: 'connection_created', detail: { connection_id: connectionId, name: validation.connection.name }, ip });
-
-  // The raw API key is returned EXACTLY ONCE. It cannot be retrieved again.
   sendJson(res, {
-    connection: serializeConnection(data),
-    apiKey, // show once
+    connection: serializeConnection(connection),
+    apiKey,
   }, 201);
 }
 
 async function handleRotateKey(req, res, user, ip, connectionId) {
-  const supabase = getServiceClient();
-  const { data: existing, error: findErr } = await supabase
-    .from('mt5_connections')
-    .select('*')
-    .eq('id', connectionId)
-    .eq('user_id', user.id)
-    .maybeSingle();
-  if (findErr) return sendError(res, findErr, 500);
+  const prisma = getPrisma();
+  const existing = await prisma.mt5Connection.findFirst({
+    where: { id: connectionId, userId: user.sub },
+  });
   if (!existing) return sendError(res, new Error('Connection not found'), 404);
 
   const apiKey = generateApiKey();
-  const { data, error } = await supabase
-    .from('mt5_connections')
-    .update({ api_key_hash: hashApiKey(apiKey), key_hint: keyHint(apiKey), status: 'active' })
-    .eq('id', connectionId)
-    .eq('user_id', user.id)
-    .select()
-    .single();
-  if (error) return sendError(res, error, 500);
+  const updated = await prisma.mt5Connection.update({
+    where: { id: connectionId },
+    data: {
+      apiKeyHash: hashApiKey(apiKey),
+      keyHint: keyHint(apiKey),
+      status: 'active',
+    },
+  });
 
-  await auditLog({ userId: user.id, action: 'key_rotated', detail: { connection_id: existing.connection_id }, ip });
+  await auditLog({
+    userId: user.sub,
+    action: 'key_rotated',
+    detail: { connection_id: existing.connectionId },
+    ip,
+  });
 
-  sendJson(res, { connection: serializeConnection(data), apiKey });
+  sendJson(res, { connection: serializeConnection(updated), apiKey });
 }
 
 async function handleUpdateConnection(req, res, user, connectionId) {
-  const supabase = getServiceClient();
+  const prisma = getPrisma();
   let body = {};
   try {
     body = await readBody(req);
@@ -268,42 +506,40 @@ async function handleUpdateConnection(req, res, user, connectionId) {
     allowed.status = s;
   }
 
-  const { data, error } = await supabase
-    .from('mt5_connections')
-    .update(allowed)
-    .eq('id', connectionId)
-    .eq('user_id', user.id)
-    .select()
-    .single();
-  if (error) return sendError(res, error, 500);
-  if (!data) return sendError(res, new Error('Connection not found'), 404);
+  const updated = await prisma.mt5Connection.updateMany({
+    where: { id: connectionId, userId: user.sub },
+    data: allowed,
+  });
+
+  if (updated.count === 0) return sendError(res, new Error('Connection not found'), 404);
+
+  const connection = await prisma.mt5Connection.findUnique({ where: { id: connectionId } });
 
   if (allowed.status === 'revoked') {
-    await auditLog({ userId: user.id, action: 'connection_revoked', detail: { connection_id: data.connection_id } });
+    await auditLog({
+      userId: user.sub,
+      action: 'connection_revoked',
+      detail: { connection_id: connection.connectionId },
+    });
   }
 
-  sendJson(res, { connection: serializeConnection(data) });
+  sendJson(res, { connection: serializeConnection(connection) });
 }
 
 async function handleDeleteConnection(req, res, user, connectionId) {
-  const supabase = getServiceClient();
-  const { data: existing, error: findErr } = await supabase
-    .from('mt5_connections')
-    .select('connection_id')
-    .eq('id', connectionId)
-    .eq('user_id', user.id)
-    .maybeSingle();
-  if (findErr) return sendError(res, findErr, 500);
+  const prisma = getPrisma();
+  const existing = await prisma.mt5Connection.findFirst({
+    where: { id: connectionId, userId: user.sub },
+  });
   if (!existing) return sendError(res, new Error('Connection not found'), 404);
 
-  const { error } = await supabase
-    .from('mt5_connections')
-    .delete()
-    .eq('id', connectionId)
-    .eq('user_id', user.id);
-  if (error) return sendError(res, error, 500);
+  await prisma.mt5Connection.delete({ where: { id: connectionId } });
 
-  await auditLog({ userId: user.id, action: 'connection_deleted', detail: { connection_id: existing.connection_id } });
+  await auditLog({
+    userId: user.sub,
+    action: 'connection_deleted',
+    detail: { connection_id: existing.connectionId },
+  });
   sendJson(res, { ok: true });
 }
 
@@ -316,7 +552,18 @@ async function handleDeals(req, res, user) {
     const symbol = req.query.symbol || null;
     const magic = toIntOrNull(req.query.magic);
     const connectionId = req.query.connectionId || null;
-    const deals = await fetchUserDeals(user.id, { from, to, symbol, magic, connectionId });
+    const page = req.query.page || req.query.limit ? req.query : null;
+    if (page) {
+      const { deals, total, page: p, limit } = await fetchDealsPage(user.sub, {
+        from, to, symbol, magic, connectionId,
+        page: req.query.page, limit: req.query.limit,
+      });
+      res.setHeader('X-Total-Count', String(total));
+      res.setHeader('X-Page', String(p));
+      res.setHeader('X-Limit', String(limit));
+      return sendJson(res, deals);
+    }
+    const deals = await fetchUserDeals(user.sub, { from, to, symbol, magic, connectionId });
     sendJson(res, deals);
   } catch (err) {
     sendError(res, err, 500);
@@ -330,7 +577,7 @@ async function handleSummary(req, res, user) {
     const symbol = req.query.symbol || null;
     const magic = toIntOrNull(req.query.magic);
     const connectionId = req.query.connectionId || null;
-    const deals = await fetchUserDeals(user.id, { from, to, symbol, magic, connectionId });
+    const deals = await fetchUserDeals(user.sub, { from, to, symbol, magic, connectionId });
     const filtered = applyDealFilters(deals, { from, to, symbol, magic });
     const trades = buildTrades(filtered);
     sendJson(res, buildSummary(trades));
@@ -346,7 +593,7 @@ async function handleAdvancedStats(req, res, user) {
     const symbol = req.query.symbol || null;
     const magic = toIntOrNull(req.query.magic);
     const connectionId = req.query.connectionId || null;
-    const deals = await fetchUserDeals(user.id, { from, to, symbol, magic, connectionId });
+    const deals = await fetchUserDeals(user.sub, { from, to, symbol, magic, connectionId });
     const filtered = applyDealFilters(deals, { from, to, symbol, magic });
     const trades = buildTrades(filtered);
     sendJson(res, buildAdvancedStats(trades));
@@ -362,7 +609,7 @@ async function handleTimeAnalysis(req, res, user) {
     const symbol = req.query.symbol || null;
     const magic = toIntOrNull(req.query.magic);
     const connectionId = req.query.connectionId || null;
-    const deals = await fetchUserDeals(user.id, { from, to, symbol, magic, connectionId });
+    const deals = await fetchUserDeals(user.sub, { from, to, symbol, magic, connectionId });
     const filtered = applyDealFilters(deals, { from, to, symbol, magic });
     const trades = buildTrades(filtered);
     sendJson(res, buildTimeAnalysis(trades));
@@ -378,7 +625,7 @@ async function handleSymbolAnalysis(req, res, user) {
     const symbol = req.query.symbol || null;
     const magic = toIntOrNull(req.query.magic);
     const connectionId = req.query.connectionId || null;
-    const deals = await fetchUserDeals(user.id, { from, to, symbol, magic, connectionId });
+    const deals = await fetchUserDeals(user.sub, { from, to, symbol, magic, connectionId });
     const filtered = applyDealFilters(deals, { from, to, symbol, magic });
     const trades = buildTrades(filtered);
     sendJson(res, buildSymbolAnalysis(trades));
@@ -394,7 +641,7 @@ async function handleRiskMetrics(req, res, user) {
     const symbol = req.query.symbol || null;
     const magic = toIntOrNull(req.query.magic);
     const connectionId = req.query.connectionId || null;
-    const deals = await fetchUserDeals(user.id, { from, to, symbol, magic, connectionId });
+    const deals = await fetchUserDeals(user.sub, { from, to, symbol, magic, connectionId });
     const filtered = applyDealFilters(deals, { from, to, symbol, magic });
     const trades = buildTrades(filtered);
     sendJson(res, buildRiskMetrics(trades));
@@ -404,30 +651,28 @@ async function handleRiskMetrics(req, res, user) {
 }
 
 async function handleLiveStatus(req, res, user) {
-  const supabase = getServiceClient();
-  const { data: connections, error } = await supabase
-    .from('mt5_connections')
-    .select('*')
-    .eq('user_id', user.id);
-  if (error) return sendError(res, error, 500);
+  const prisma = getPrisma();
+  const connections = await prisma.mt5Connection.findMany({
+    where: { userId: user.sub },
+  });
 
   const now = Math.floor(Date.now() / 1000);
   const list = (connections || []).map((c) => {
-    const lastHeartbeat = c.last_heartbeat
-      ? Math.floor(new Date(c.last_heartbeat).getTime() / 1000)
+    const lastHeartbeat = c.lastHeartbeat
+      ? Math.floor(new Date(c.lastHeartbeat).getTime() / 1000)
       : null;
     return {
-      connection_id: c.connection_id,
+      connection_id: c.connectionId,
       name: c.name,
       connected: Boolean(lastHeartbeat && now - lastHeartbeat < 90),
       lastHeartbeat,
       verified: c.verified,
-      account_login: c.account_login,
-      account_server: c.account_server,
-      account_currency: c.account_currency,
-      ea_version: c.ea_version,
-      terminal_version: c.terminal_version,
-      synced_deals: c.synced_deals,
+      account_login: c.accountLogin,
+      account_server: c.accountServer,
+      account_currency: c.accountCurrency,
+      ea_version: c.eaVersion,
+      terminal_version: c.terminalVersion,
+      synced_deals: Number(c.syncedDeals),
     };
   });
 
@@ -439,27 +684,24 @@ async function handleLiveStatus(req, res, user) {
 }
 
 async function handleAccountInfo(req, res, user) {
-  const supabase = getServiceClient();
-  const { data: connections, error } = await supabase
-    .from('mt5_connections')
-    .select('*')
-    .eq('user_id', user.id);
-  if (error) return sendError(res, error, 500);
-
-  const deals = await fetchUserDeals(user.id, {});
+  const prisma = getPrisma();
+  const connections = await prisma.mt5Connection.findMany({
+    where: { userId: user.sub },
+  });
+  const deals = await fetchUserDeals(user.sub, {});
   const openPositions = deals.filter((d) => d.entry === 'IN' || d.entry === 'INOUT');
   const pendingOrders = deals.filter((d) => d.type === 'PENDING');
 
   sendJson(res, {
     connections: (connections || []).map((c) => ({
-      connection_id: c.connection_id,
+      connection_id: c.connectionId,
       name: c.name,
       verified: c.verified,
-      account_login: c.account_login,
-      account_server: c.account_server,
-      account_company: c.account_company,
-      account_currency: c.account_currency,
-      account_leverage: c.account_leverage,
+      account_login: c.accountLogin,
+      account_server: c.accountServer,
+      account_company: c.accountCompany,
+      account_currency: c.accountCurrency,
+      account_leverage: c.accountLeverage,
       balance: null,
       equity: null,
       marginFree: null,
@@ -478,7 +720,7 @@ async function handleExportCsv(req, res, user) {
     const symbol = req.query.symbol || null;
     const magic = toIntOrNull(req.query.magic);
     const connectionId = req.query.connectionId || null;
-    const deals = await fetchUserDeals(user.id, { from, to, symbol, magic, connectionId });
+    const deals = await fetchUserDeals(user.sub, { from, to, symbol, magic, connectionId });
 
     const cols = ['ticket', 'time', 'symbol', 'type', 'entry', 'volume', 'price', 'profit', 'swap', 'commission', 'reason', 'comment', 'magic', 'position_id'];
     const lines = [cols.join(',')];
@@ -486,7 +728,7 @@ async function handleExportCsv(req, res, user) {
       lines.push(
         cols
           .map((c) => {
-            let v = r[c];
+            let v = r[c] === undefined ? r[c === 'position_id' ? 'positionId' : c] : r[c];
             if (v === null || v === undefined) v = '';
             v = String(v).replace(/"/g, '""');
             return /[,"\n]/.test(v) ? `"${v}"` : v;
@@ -495,7 +737,7 @@ async function handleExportCsv(req, res, user) {
       );
     }
 
-    await auditLog({ userId: user.id, action: 'export', detail: { from, to, symbol, magic } });
+    await auditLog({ userId: user.sub, action: 'export', detail: { from, to, symbol, magic } });
     const body = Buffer.from(lines.join('\n'));
     res.statusCode = 200;
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
@@ -510,45 +752,59 @@ async function handleExportCsv(req, res, user) {
 // --- Notifications (JWT auth) ---
 
 async function handleListNotifications(req, res, user) {
-  const supabase = getServiceClient();
-  const limit = Math.min(parseInt(req.query.limit || '50', 10) || 50, 200);
-  const { data, error } = await supabase
-    .from('notifications')
-    .select('*')
-    .eq('user_id', user.id)
-    .order('created_at', { ascending: false })
-    .limit(limit);
-  if (error) return sendError(res, error, 500);
-  sendJson(res, { notifications: data || [] });
+  const prisma = getPrisma();
+  const page = Math.max(parseInt(req.query.page || '1', 10) || 1, 1);
+  const limit = Math.min(Math.max(parseInt(req.query.limit || '50', 10) || 50, 1), 200);
+
+  const [notifications, total] = await Promise.all([
+    prisma.notification.findMany({
+      where: { userId: user.sub },
+      orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+    prisma.notification.count({ where: { userId: user.sub } }),
+  ]);
+
+  res.setHeader('X-Total-Count', String(total || 0));
+  res.setHeader('X-Page', String(page));
+  res.setHeader('X-Limit', String(limit));
+  sendJson(res, { notifications: notifications || [] });
 }
 
 async function handleMarkNotificationsRead(req, res, user) {
-  const supabase = getServiceClient();
+  const prisma = getPrisma();
   let body = {};
   try {
     body = await readBody(req);
   } catch (err) {
     return sendError(res, err);
   }
-  let query = supabase.from('notifications').update({ read: true }).eq('user_id', user.id);
+
+  const where = { userId: user.sub };
   if (Array.isArray(body.ids) && body.ids.length) {
-    query = query.in('id', body.ids);
+    where.id = { in: body.ids };
   }
-  const { error } = await query;
-  if (error) return sendError(res, error, 500);
+
+  await prisma.notification.updateMany({
+    where,
+    data: { read: true },
+  });
   sendJson(res, { ok: true });
 }
 
 // --- Settings & profile (JWT auth) ---
 
 async function handleGetSettings(req, res, user) {
-  const supabase = getServiceClient();
-  const { data } = await supabase.from('settings').select('*').eq('user_id', user.id).maybeSingle();
-  sendJson(res, { settings: data || null });
+  const prisma = getPrisma();
+  const settings = await prisma.settings.findUnique({
+    where: { userId: user.sub },
+  });
+  sendJson(res, { settings: settings ? serializeSettings(settings) : null });
 }
 
 async function handleUpdateSettings(req, res, user) {
-  const supabase = getServiceClient();
+  const prisma = getPrisma();
   let body = {};
   try {
     body = await readBody(req);
@@ -558,35 +814,72 @@ async function handleUpdateSettings(req, res, user) {
   const validation = validateSettingsPayload(body);
   if (!validation.ok) return sendError(res, new Error(validation.error));
 
-  const { data, error } = await supabase
-    .from('settings')
-    .upsert({ user_id: user.id, ...validation.settings })
-    .select()
-    .single();
-  if (error) return sendError(res, error, 500);
-  sendJson(res, { settings: data });
+  // Map camelCase fields from frontend to snake_case database
+  const data = {};
+  const fieldMap = {
+    daily_loss_limit: 'dailyLossLimit',
+    weekly_loss_limit: 'weeklyLossLimit',
+    daily_profit_alert: 'dailyProfitAlert',
+    equity_drop_pct: 'equityDropPct',
+    big_trade_threshold: 'bigTradeThreshold',
+    daily_loss_pct: 'dailyLossPct',
+    margin_warning_pct: 'marginWarningPct',
+    quiet_hours_enabled: 'quietHoursEnabled',
+    quiet_hours_start: 'quietHoursStart',
+    quiet_hours_end: 'quietHoursEnd',
+    notify_email: 'notifyEmail',
+    notify_telegram: 'notifyTelegram',
+    notify_push: 'notifyPush',
+    notify_new_trade: 'notifyNewTrade',
+    notify_closed_trade: 'notifyClosedTrade',
+    notify_tp_sl: 'notifyTpSl',
+    notify_large_loss: 'notifyLargeLoss',
+    notify_daily_loss: 'notifyDailyLoss',
+    notify_drawdown: 'notifyDrawdown',
+    notify_disconnect: 'notifyDisconnect',
+    notify_margin: 'notifyMargin',
+    notify_goal_completed: 'notifyGoalCompleted',
+    email: 'email',
+    telegram_chat_id: 'telegramChatId',
+    telegram_bot_token: 'telegramBotToken',
+    pushbullet_api_key: 'pushbulletApiKey',
+  };
+
+  for (const [snake, camel] of Object.entries(fieldMap)) {
+    if (body[snake] !== undefined) {
+      data[camel] = body[snake];
+    }
+  }
+
+  const settings = await prisma.settings.upsert({
+    where: { userId: user.sub },
+    create: { userId: user.sub, ...data },
+    update: data,
+  });
+
+  sendJson(res, { settings: serializeSettings(settings) });
 }
 
 async function handleUpdateProfile(req, res, user) {
-  const supabase = getServiceClient();
+  const prisma = getPrisma();
   let body = {};
   try {
     body = await readBody(req);
   } catch (err) {
     return sendError(res, err);
   }
-  const allowed = {};
-  if (body.display_name !== undefined) allowed.display_name = String(body.display_name).slice(0, 100).trim() || 'Trader';
-  if (body.timezone !== undefined) allowed.timezone = String(body.timezone).slice(0, 64).trim() || 'UTC';
 
-  const { data, error } = await supabase
-    .from('profiles')
-    .update(allowed)
-    .eq('id', user.id)
-    .select()
-    .single();
-  if (error) return sendError(res, error, 500);
-  sendJson(res, { profile: data });
+  const data = {};
+  if (body.display_name !== undefined) data.displayName = String(body.display_name).slice(0, 100).trim() || 'Trader';
+  if (body.timezone !== undefined) data.timezone = String(body.timezone).slice(0, 64).trim() || 'UTC';
+  if (body.accent_color !== undefined) data.accentColor = String(body.accent_color).slice(0, 32).trim() || null;
+
+  const profile = await prisma.profile.update({
+    where: { id: user.sub },
+    data,
+  });
+
+  sendJson(res, { profile: serializeProfile(profile) });
 }
 
 // ---------------------------------------------------------------------
@@ -615,29 +908,32 @@ async function handleMt5Deal(req, res) {
   const validation = validateDealPayload(body);
   if (!validation.ok) return sendError(res, new Error(validation.error), 422);
 
-  const supabase = getServiceClient();
-  const { error } = await supabase.from('deals').insert({
-    user_id: auth.user.id,
-    connection_id: auth.connection.connection_id,
-    ...validation.deal,
-  });
+  const prisma = getPrisma();
 
-  // Unique violation (connection_id, ticket) => idempotent, ignore
-  if (error) {
-    if (error.code === '23505') {
+  try {
+    await prisma.deal.create({
+      data: {
+        userId: auth.user.id,
+        connectionId: auth.connection.connectionId,
+        ...validation.deal,
+      },
+    });
+  } catch (err) {
+    // Unique violation (connection_id, ticket) => idempotent
+    if (err.code === 'P2002') {
       return sendJson(res, { ok: true, duplicate: true });
     }
-    return sendError(res, error, 500);
+    return sendError(res, err, 500);
   }
 
   // Update connection's synced_deals count + last activity
-  await supabase
-    .from('mt5_connections')
-    .update({
-      synced_deals: (auth.connection.synced_deals || 0) + 1,
-      ip_address: ip || auth.connection.ip_address,
-    })
-    .eq('id', auth.connection.id);
+  await prisma.mt5Connection.update({
+    where: { id: auth.connection.id },
+    data: {
+      syncedDeals: { increment: 1 },
+      ipAddress: ip || auth.connection.ipAddress,
+    },
+  });
 
   // Notify on new trade / closed position
   const settings = await getSettings(auth.user.id);
@@ -645,7 +941,7 @@ async function handleMt5Deal(req, res) {
   if (settings) {
     if (deal.type === 'BUY' || deal.type === 'SELL') {
       const closed = ['OUT', 'INOUT', 'OUT_BY'].includes(deal.entry);
-      if (closed && settings.notify_closed_trade) {
+      if (closed && settings.notifyClosedTrade) {
         await pushNotification({
           userId: auth.user.id,
           type: 'trade_closed',
@@ -654,7 +950,7 @@ async function handleMt5Deal(req, res) {
           severity: (deal.profit || 0) >= 0 ? 'info' : 'warning',
           data: deal,
         });
-      } else if (settings.notify_new_trade) {
+      } else if (settings.notifyNewTrade) {
         await pushNotification({
           userId: auth.user.id,
           type: 'new_trade',
@@ -694,81 +990,80 @@ async function handleMt5Heartbeat(req, res) {
 
   const hb = validation.heartbeat;
   const acc = hb.account;
-  const supabase = getServiceClient();
+  const prisma = getPrisma();
   const now = new Date().toISOString();
   const nowSec = Math.floor(Date.now() / 1000);
 
-  // --- Account verification & binding ---
+  // Account verification & binding
   const accountLogin = acc.login ?? null;
   let verifyNote = null;
-  let updateFields = {
-    ea_version: hb.ea_version || auth.connection.ea_version,
-    terminal_version: hb.terminal_version || auth.connection.terminal_version,
-    last_heartbeat: now,
-    synced_deals: hb.synced_deals ?? auth.connection.synced_deals,
-    ip_address: ip || auth.connection.ip_address,
-  };
+  const updateFields = {};
+
+  updateFields.eaVersion = hb.ea_version || auth.connection.eaVersion;
+  updateFields.terminalVersion = hb.terminal_version || auth.connection.terminalVersion;
+  updateFields.lastHeartbeat = new Date(now);
+  updateFields.syncedDeals = hb.synced_deals ?? auth.connection.syncedDeals;
+  updateFields.ipAddress = ip || auth.connection.ipAddress;
 
   if (accountLogin != null) {
-    if (!auth.connection.verified || auth.connection.account_login == null) {
-      // First verified heartbeat: bind this account to the connection
-      updateFields.account_login = accountLogin;
-      updateFields.account_server = acc.server || auth.connection.account_server;
-      updateFields.account_company = acc.company || auth.connection.account_company;
-      updateFields.account_currency = acc.currency || auth.connection.account_currency;
-      updateFields.account_leverage = acc.leverage || auth.connection.account_leverage;
+    if (!auth.connection.verified || auth.connection.accountLogin == null) {
+      updateFields.accountLogin = accountLogin;
+      updateFields.accountServer = acc.server || auth.connection.accountServer;
+      updateFields.accountCompany = acc.company || auth.connection.accountCompany;
+      updateFields.accountCurrency = acc.currency || auth.connection.accountCurrency;
+      updateFields.accountLeverage = acc.leverage || auth.connection.accountLeverage;
       updateFields.verified = true;
-      updateFields.verified_at = now;
+      updateFields.verifiedAt = new Date(now);
       verifyNote = 'bound';
-    } else if (auth.connection.account_login !== accountLogin) {
-      // A different account is trying to use this connection key
-      updateFields.verified = false;
-      updateFields.status = 'disabled';
+    } else if (Number(auth.connection.accountLogin) !== accountLogin) {
+      await prisma.mt5Connection.update({
+        where: { id: auth.connection.id },
+        data: { verified: false, status: 'disabled' },
+      });
       await auditLog({
         userId: auth.user.id,
         action: 'account_mismatch',
-        detail: { connection_id: auth.connection.connection_id, expected: auth.connection.account_login, received: accountLogin },
+        detail: { connection_id: auth.connection.connectionId, expected: Number(auth.connection.accountLogin), received: accountLogin },
         ip,
       });
       return sendError(res, new Error('Account mismatch: this connection key is bound to a different MT5 account'), 409);
     } else {
-      updateFields.account_server = acc.server || auth.connection.account_server;
-      updateFields.account_company = acc.company || auth.connection.account_company;
-      updateFields.account_currency = acc.currency || auth.connection.account_currency;
-      updateFields.account_leverage = acc.leverage || auth.connection.account_leverage;
+      updateFields.accountServer = acc.server || auth.connection.accountServer;
+      updateFields.accountCompany = acc.company || auth.connection.accountCompany;
+      updateFields.accountCurrency = acc.currency || auth.connection.accountCurrency;
+      updateFields.accountLeverage = acc.leverage || auth.connection.accountLeverage;
     }
   }
 
-  const { data: updated, error: updateErr } = await supabase
-    .from('mt5_connections')
-    .update(updateFields)
-    .eq('id', auth.connection.id)
-    .select()
-    .single();
-  if (updateErr) return sendError(res, updateErr, 500);
-
-  // --- Record heartbeat row ---
-  await supabase.from('heartbeats').insert({
-    user_id: auth.user.id,
-    connection_id: auth.connection.connection_id,
-    time: nowSec,
-    terminal: hb.terminal,
-    ea_version: hb.ea_version,
-    terminal_version: hb.terminal_version,
-    account_login: acc.login,
-    account_server: acc.server,
-    account_company: acc.company,
-    account_currency: acc.currency,
-    balance: acc.balance,
-    equity: acc.equity,
-    margin: acc.margin,
-    margin_free: acc.marginFree,
-    margin_level: acc.marginLevel,
-    leverage: acc.leverage,
-    synced_deals: hb.synced_deals,
+  const updated = await prisma.mt5Connection.update({
+    where: { id: auth.connection.id },
+    data: updateFields,
   });
 
-  // --- Evaluate alert conditions ---
+  // Record heartbeat row
+  await prisma.heartbeat.create({
+    data: {
+      userId: auth.user.id,
+      connectionId: auth.connection.connectionId,
+      time: nowSec,
+      terminal: hb.terminal,
+      eaVersion: hb.ea_version,
+      terminalVersion: hb.terminal_version,
+      accountLogin: acc.login,
+      accountServer: acc.server,
+      accountCompany: acc.company,
+      accountCurrency: acc.currency,
+      balance: acc.balance,
+      equity: acc.equity,
+      margin: acc.margin,
+      marginFree: acc.marginFree,
+      marginLevel: acc.marginLevel,
+      leverage: acc.leverage,
+      syncedDeals: hb.synced_deals,
+    },
+  });
+
+  // Evaluate alert conditions
   const settings = await getSettings(auth.user.id);
   if (settings) {
     const alerts = await evaluateAlerts({ connection: updated, user: auth.user, heartbeat: hb, settings });
@@ -806,13 +1101,16 @@ module.exports = async function handler(req, res) {
     return;
   }
 
-  // If Supabase isn't configured, fail fast with a clear message
-  if (!isSupabaseConfigured()) {
-    return sendJson(res, { ok: false, error: 'Server is not configured. Set VITE_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.' }, 500);
+  // If database isn't configured, fail fast
+  if (!isDbConfigured()) {
+    return sendJson(res, { ok: false, error: 'Server is not configured. Set DATABASE_URL.' }, 500);
   }
 
   const url = new URL(req.url, `https://${req.headers.host || 'localhost'}`);
   const p = url.pathname;
+  // Vercel supplies a raw Node request rather than Express's `req.query`.
+  // Populate it here so the shared handlers work in both environments.
+  if (!req.query) req.query = Object.fromEntries(url.searchParams.entries());
 
   // Rate limit (per-IP)
   const ip = clientIp(req);
@@ -825,16 +1123,11 @@ module.exports = async function handler(req, res) {
 
   // ---- Public endpoints ----
   if (req.method === 'GET' && p === '/api/health') {
-    const supabase = getServiceClient();
-    let dbOk = false;
-    try {
-      const { error } = await supabase.from('profiles').select('id').limit(1);
-      dbOk = !error;
-    } catch { dbOk = false; }
+    const dbOk = await healthCheck();
     return sendJson(res, { ok: true, db: dbOk, ts: Math.floor(Date.now() / 1000) });
   }
 
-  // Public contact form (no auth needed — validated + rate-limited)
+  // Public contact form
   if (req.method === 'POST' && p === '/api/contact') {
     let body = {};
     try {
@@ -853,16 +1146,19 @@ module.exports = async function handler(req, res) {
       return sendError(res, new Error('Invalid email address'), 422);
     }
     try {
-      const supabase = getServiceClient();
-      const { error } = await supabase.from('contact_messages').insert({
-        name, email, subject, message, ip: ip || null,
+      const prisma = getPrisma();
+      await prisma.contactMessage.create({
+        data: { name, email, subject, message, ip: ip || null },
       });
-      if (error) throw error;
     } catch (err) {
       return sendError(res, err, 500);
     }
     return sendJson(res, { ok: true });
   }
+
+  // Username-only authentication with bcrypt + JWT
+  if (req.method === 'POST' && p === '/api/auth/signup') return handleSignup(req, res, ip);
+  if (req.method === 'POST' && p === '/api/auth/login') return handleLogin(req, res, ip);
 
   // ---- MT5 endpoints (connection-key auth) ----
   if (req.method === 'POST' && p === '/api/deal') return handleMt5Deal(req, res);
@@ -907,4 +1203,3 @@ module.exports = async function handler(req, res) {
   res.statusCode = 404;
   res.end('Not found');
 };
-

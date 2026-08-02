@@ -1,4 +1,5 @@
-import { supabase } from './supabaseClient';
+import { getToken } from './auth';
+import { apiUrl } from './config';
 import type {
   AdvancedStats,
   Deal,
@@ -13,33 +14,18 @@ import type {
   TimeAnalysis,
 } from './types';
 
-async function getToken(): Promise<string | null> {
-  const { data } = await supabase!.auth.getSession();
-  return data.session?.access_token ?? null;
+async function getBearerToken(): Promise<string | null> {
+  return getToken();
 }
 
 async function authFetch(path: string, options: RequestInit = {}): Promise<Response> {
-  const token = await getToken();
+  const token = await getBearerToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(options.headers as Record<string, string> | undefined),
   };
   if (token) headers.Authorization = `Bearer ${token}`;
-  const res = await fetch(path, { ...options, headers });
-  if (res.status === 401) {
-    // Attempt refresh once
-    const { error } = await supabase!.auth.refreshSession();
-    if (!error) {
-      const token2 = await getToken();
-      if (token2) {
-        const res2 = await fetch(path, {
-          ...options,
-          headers: { ...headers, Authorization: `Bearer ${token2}` },
-        });
-        return res2;
-      }
-    }
-  }
+  const res = await fetch(apiUrl(path), { ...options, headers });
   return res;
 }
 
@@ -145,4 +131,3 @@ const api = {
 };
 
 export default api;
-
