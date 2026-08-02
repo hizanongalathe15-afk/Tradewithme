@@ -1101,16 +1101,17 @@ module.exports = async function handler(req, res) {
     return;
   }
 
-  // If database isn't configured, fail fast
-  if (!isDbConfigured()) {
-    return sendJson(res, { ok: false, error: 'Server is not configured. Set DATABASE_URL.' }, 500);
-  }
-
   const url = new URL(req.url, `https://${req.headers.host || 'localhost'}`);
   const p = url.pathname;
   // Vercel supplies a raw Node request rather than Express's `req.query`.
   // Populate it here so the shared handlers work in both environments.
   if (!req.query) req.query = Object.fromEntries(url.searchParams.entries());
+
+  // If database isn't configured, allow health checks to respond and fail
+  // other API routes cleanly until the database is wired up.
+  if (!isDbConfigured() && !(req.method === 'GET' && p === '/api/health')) {
+    return sendJson(res, { ok: false, error: 'Server is not configured. Set DATABASE_URL.' }, 500);
+  }
 
   // Rate limit (per-IP)
   const ip = clientIp(req);

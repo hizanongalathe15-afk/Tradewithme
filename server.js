@@ -6,31 +6,51 @@
  */
 
 const express = require('express');
+const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { PrismaClient } = require('@prisma/client');
 
-// Ensure DATABASE_URL is set
-if (!process.env.DATABASE_URL) {
-  console.error('FATAL: DATABASE_URL environment variable is required.');
-  process.exit(1);
+function loadEnvFile() {
+  const envFilePath = path.join(__dirname, '.env');
+  if (!fs.existsSync(envFilePath)) return;
+
+  const lines = fs.readFileSync(envFilePath, 'utf8').split(/\r?\n/);
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+
+    const separatorIndex = trimmed.indexOf('=');
+    if (separatorIndex === -1) continue;
+
+    const key = trimmed.slice(0, separatorIndex).trim();
+    const value = trimmed.slice(separatorIndex + 1).trim();
+    if (!process.env[key]) {
+      process.env[key] = value.replace(/^['"]|['"]$/g, '');
+    }
+  }
 }
 
-// Ensure JWT_SECRET is set
+loadEnvFile();
+
+if (!process.env.DATABASE_URL) {
+  console.warn('WARN: DATABASE_URL is not set. Database-backed API routes will be unavailable until it is configured.');
+}
+
 if (!process.env.JWT_SECRET) {
-  console.error('FATAL: JWT_SECRET environment variable is required.');
-  process.exit(1);
+  process.env.JWT_SECRET = crypto.randomBytes(32).toString('hex');
+  console.warn('WARN: JWT_SECRET is not set. A temporary secret was generated for this process.');
 }
 
 const app = express();
 const PORT = parseInt(process.env.PORT || '3000', 10);
 
 // Prisma client for health check
-let prisma;
+let prisma = null;
 try {
-  prisma = new PrismaClient({ log: ['error'] });
+  prisma = process.env.DATABASE_URL ? new PrismaClient({ log: ['error'] }) : null;
 } catch (err) {
-  console.error('Failed to initialize Prisma:', err.message);
-  process.exit(1);
+  console.warn('Prisma client initialization failed:', err.message);
 }
 
 // API routes — delegate to the Vercel-compatible handler
@@ -61,12 +81,12 @@ app.listen(PORT, '0.0.0.0', () => {
 // Graceful shutdown
 process.on('SIGTERM', async () => {
   console.log('SIGTERM received, shutting down...');
-  await prisma.$disconnect();
+  if (prisma) await prisma.$disconnect();
   process.exit(0);
 });
 
 process.on('SIGINT', async () => {
   console.log('SIGINT received, shutting down...');
-  await prisma.$disconnect();
+  if (prisma) await prisma.$disconnect();
   process.exit(0);
 });
