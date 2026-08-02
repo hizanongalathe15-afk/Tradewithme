@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TradeLogger Dashboard</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="bg-blob blob-a"></div>
+  <div class="bg-blob blob-b"></div>
+  <div class="bg-blob blob-c"></div>
+
+  <div class="app">
+
+    <header class="topbar glass">
+      <div class="brand">
+        <span class="dot-logo"></span>
+        <div>
+          <h1>TradeLogger</h1>
+          <div class="status-line" id="statusLine">
+            <span class="pulse" id="pulseDot"></span>
+            <span id="statusText">connecting…</span>
+          </div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="btnTheme" title="Toggle light / dark" type="button" aria-label="Toggle theme">
+          <svg id="iconSun" viewBox="0 0 24 24" width="18" height="18"><path d="M12 4V2M12 22v-2M4 12H2M22 12h-2M5 5l-1.4-1.4M20.4 20.4L19 19M19 5l1.4-1.4M3.6 20.4L5 19" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="4.5" stroke="currentColor" stroke-width="2"/></svg>
+          <svg id="iconMoon" viewBox="0 0 24 24" width="18" height="18" style="display:none"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="icon-btn" id="btnExport" title="Export visible trades as CSV" type="button" aria-label="Export CSV">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <section class="filters glass">
+      <div class="field">
+        <label for="fFrom">From</label>
+        <input type="datetime-local" id="fFrom">
+      </div>
+      <div class="field">
+        <label for="fTo">To</label>
+        <input type="datetime-local" id="fTo">
+      </div>
+      <div class="field">
+        <label for="fSymbol">Symbol</label>
+        <input type="text" id="fSymbol" placeholder="All symbols">
+      </div>
+      <div class="field">
+        <label for="fMagic">Magic</label>
+        <input type="number" id="fMagic" placeholder="All">
+      </div>
+      <div class="field-buttons">
+        <button class="chip-btn" id="btnToday" type="button">Today</button>
+        <button class="chip-btn" id="btnWeek" type="button">7 days</button>
+        <button class="chip-btn" id="btnAll" type="button">All time</button>
+        <button class="chip-btn primary" id="btnRefresh" type="button">
+          <svg viewBox="0 0 24 24" width="14" height="14"><path d="M4 4v5h5M20 20v-5h-5M4.5 9A8 8 0 0 1 19 8m0.5 7A8 8 0 0 1 5 16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg>
+          Refresh
+        </button>
+      </div>
+      <div class="field toggle-field">
+        <label class="switch">
+          <input type="checkbox" id="fAuto" checked>
+          <span class="slider"></span>
+        </label>
+        <span class="switch-label">Auto-sync</span>
+        <select id="fInterval" class="interval-select" title="Auto-sync interval">
+          <option value="3000">3s</option>
+          <option value="5000" selected>5s</option>
+          <option value="10000">10s</option>
+          <option value="30000">30s</option>
+        </select>
+      </div>
+    </section>
+
+    <section class="cards" id="cards"></section>
+
+    <section class="panels">
+      <div class="panel glass equity-panel">
+        <div class="panel-head">
+          <h2>Equity curve</h2>
+          <span class="panel-sub" id="equitySub">closed trades, cumulative net</span>
+        </div>
+        <svg id="equityChart" viewBox="0 0 600 200" preserveAspectRatio="none"></svg>
+      </div>
+      <div class="panel glass symbols-panel">
+        <div class="panel-head">
+          <h2>By symbol</h2>
+          <span class="panel-sub">net P/L this period</span>
+        </div>
+        <div id="symbolList" class="symbol-list"></div>
+      </div>
+    </section>
+
+    <section class="panel glass table-panel">
+      <div class="panel-head">
+        <h2>Deals</h2>
+        <input type="text" id="fSearch" class="search-box" placeholder="Search symbol, comment, reason…">
+      </div>
+      <div class="tablewrap">
+        <table id="dealsTable">
+          <thead>
+            <tr>
+              <th data-key="time">Time</th>
+              <th data-key="symbol">Symbol</th>
+              <th data-key="type">Type</th>
+              <th data-key="entry">Entry</th>
+              <th data-key="volume">Vol</th>
+              <th data-key="price">Price</th>
+              <th data-key="profit">Profit</th>
+              <th data-key="swap">Swap</th>
+              <th data-key="commission">Comm</th>
+              <th data-key="reason">Reason</th>
+              <th data-key="comment">Comment</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+        <div class="empty-state" id="emptyState" style="display:none">
+          <p>No deals in this window yet.</p>
+          <p class="empty-sub">Attach the TradeLogger EA in MT5 and trades will land here live.</p>
+        </div>
+      </div>
+    </section>
+
+    <footer class="foot">
+      TradeLogger · Node.js dashboard · no Python required
+    </footer>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

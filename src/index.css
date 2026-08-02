@@ -1,0 +1,81 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+  font-family: 'Inter', system-ui, sans-serif;
+  background-color: #0a0a0a;
+  color: #ffffff;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background: rgba(255,255,255,0.2);
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  background: #0a0a0a;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animate-pulse {
+    animation-duration: 2.4s;
+  }
+}
+
+/* ---- Animated TradeLogger brand mark ---- */
+.tl-brand-mark {
+  position: relative;
+  isolation: isolate;
+}
+
+.tl-brand-mark::before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: inherit;
+  background: radial-gradient(circle at 30% 20%, rgba(34, 211, 238, 0.35), transparent 52%),
+              linear-gradient(135deg, rgba(34, 211, 238, 0.18), rgba(129, 140, 248, 0.12));
+  filter: blur(10px);
+  animation: tlLogoPulse 2.8s ease-in-out infinite;
+  z-index: -1;
+}
+
+.tl-brand-mark img {
+  animation: tlLogoHeartbeat 2.8s ease-in-out infinite;
+  transform-origin: center;
+}
+
+@keyframes tlLogoPulse {
+  0%, 100% { transform: scale(0.95); opacity: 0.7; }
+  50%      { transform: scale(1.05); opacity: 1; }
+}
+
+@keyframes tlLogoHeartbeat {
+  0%, 100% { transform: scale(0.96) rotate(0deg); }
+  20%      { transform: scale(1.02) rotate(-4deg); }
+  45%      { transform: scale(1.06) rotate(5deg); }
+  70%      { transform: scale(1.01) rotate(-2deg); }
+  85%      { transform: scale(1.04) rotate(3deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tl-brand-mark::before,
+  .tl-brand-mark img {
+    animation: none;
+  }
+}
+
