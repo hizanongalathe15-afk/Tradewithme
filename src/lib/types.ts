@@ -188,3 +188,27 @@ export interface LiveStatus {
   }[];
   connected: boolean;
 }
+
+export interface AccountConnectionInfo {
+  connection_id: string;
+  name: string;
+  verified: boolean;
+  account_login: number | null;
+  account_server: string | null;
+  account_company: string | null;
+  account_currency: string | null;
+  account_leverage: number | null;
+  balance: number | null;
+  equity: number | null;
+  margin: number | null;
+  marginFree: number | null;
+  marginLevel: number | null;
+  lastUpdate: number | null;
+}
+
+export interface AccountInfo {
+  connections: AccountConnectionInfo[];
+  openPositions: number;
+  pendingOrders: number;
+  lastUpdate: number;
+}

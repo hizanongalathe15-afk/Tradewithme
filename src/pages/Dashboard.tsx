@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import api from '../lib/api';
 import { apiUrl } from '../lib/config';
-import type { Deal, LiveStatus, Mt5Connection, RiskMetrics, Summary } from '../lib/types';
+import type { AccountInfo, Deal, LiveStatus, Mt5Connection, RiskMetrics, Summary } from '../lib/types';
 import { useAuth } from '../lib/AuthContext';
 import { useNotifications } from '../lib/NotificationContext';
 import Logo from '../components/Logo';
@@ -45,6 +45,7 @@ export default function Dashboard() {
   const { unreadCount: unread } = useNotifications();
   const [profileTimezone, setProfileTimezone] = useState<string | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
+  const [account, setAccount] = useState<AccountInfo | null>(null);
   const [deals, setDeals] = useState<Deal[]>([]);
   const [status, setStatus] = useState<LiveStatus | null>(null);
   const [connections, setConnections] = useState<Mt5Connection[]>([]);
@@ -56,12 +57,13 @@ export default function Dashboard() {
    const refresh = useCallback(async (silent = false) => {
      if (!silent) setLoading(true);
      try {
-       const [summaryRes, dealsRes, statusRes, riskRes, connectionsRes, unreadRes] = await Promise.all([
+       const [summaryRes, dealsRes, statusRes, riskRes, connectionsRes, accountRes, unreadRes] = await Promise.all([
          api.summary(),
          api.deals({ from: 0, to: 9999999999 }),
          api.liveStatus(),
          api.riskMetrics(),
          api.listConnections(),
+         api.accountInfo(),
          api.me(),
        ]);
        const nextTimezone = unreadRes.profile?.timezone || null;
@@ -70,8 +72,9 @@ export default function Dashboard() {
        setSummary(summaryRes);
        setDeals(dealsRes);
        setStatus(statusRes);
-       setRisk(riskRes);
-       setConnections(connectionsRes.connections);
+        setRisk(riskRes);
+        setConnections(connectionsRes.connections);
+        setAccount(accountRes);
        setLastRefresh(new Date());
        setNotice(
         statusRes.connected
@@ -163,6 +166,65 @@ export default function Dashboard() {
           </button>
         </div>
       </header>
+
+      {/* Live account — real balance & equity from MT5 heartbeats */}
+      <section className="mb-6 rounded-2xl border border-white/10 bg-slate-950/60 p-5 shadow-2xl shadow-black/20 backdrop-blur-xl">
+        <div className="mb-5 flex items-center justify-between">
+          <div>
+            <h2 className="font-semibold">Live account</h2>
+            <p className="mt-1 text-xs text-slate-400">Real-time balance and equity reported by your MT5 terminal every 30 seconds</p>
+          </div>
+          <span
+            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium ${
+              connected
+                ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300'
+                : 'border-amber-400/30 bg-amber-400/10 text-amber-200'
+            }`}
+          >
+            <span className={`h-2 w-2 rounded-full ${connected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-300'}`} />
+            {connected ? 'Live' : 'Awaiting MT5'}
+          </span>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <AccountCard
+            icon={Wallet}
+            label="Balance"
+            value={account?.connections?.[0]?.balance ?? null}
+            currency={account?.connections?.[0]?.account_currency || 'USD'}
+            detail={
+              account?.connections?.[0]?.lastUpdate
+                ? `Updated ${clock(account.connections[0].lastUpdate, profileTimezone)}`
+                : 'Waiting for first MT5 heartbeat'
+            }
+          />
+          <AccountCard
+            icon={Activity}
+            label="Equity"
+            value={account?.connections?.[0]?.equity ?? null}
+            currency={account?.connections?.[0]?.account_currency || 'USD'}
+            detail={`${account?.openPositions ?? 0} open positions`}
+          />
+          <AccountCard
+            icon={CircleDollarSign}
+            label="Free margin"
+            value={account?.connections?.[0]?.marginFree ?? null}
+            currency={account?.connections?.[0]?.account_currency || 'USD'}
+            detail={
+              account?.connections?.[0]?.margin != null
+                ? `${money(account.connections[0].margin)} in use`
+                : 'Waiting for MT5'
+            }
+          />
+          <AccountCard
+            icon={ShieldAlert}
+            label="Margin level"
+            value={account?.connections?.[0]?.marginLevel ?? null}
+            currency={account?.connections?.[0]?.account_currency || 'USD'}
+            suffix="%"
+            detail={connected ? 'Live from MT5' : 'Awaiting MT5 heartbeat'}
+          />
+        </div>
+      </section>
 
       <section className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
@@ -359,6 +421,41 @@ export default function Dashboard() {
           </div>
         </div>
       </section>
+    </div>
+  );
+}
+
+function AccountCard({
+  icon: Icon,
+  label,
+  value,
+  currency,
+  detail,
+  suffix,
+}: {
+  icon: typeof Activity;
+  label: string;
+  value: number | null;
+  currency: string;
+  detail: string;
+  suffix?: string;
+}) {
+  return (
+    <div className="rounded-xl border border-white/10 bg-white/[.03] p-4">
+      <div className="mb-4 flex items-center justify-between">
+        <span className="text-xs text-slate-400">{label}</span>
+        <Icon className="h-4 w-4 text-cyan-300" />
+      </div>
+      <div className="text-2xl font-semibold tracking-tight">
+        {value != null
+          ? new Intl.NumberFormat('en-US', {
+              style: 'currency',
+              currency: currency || 'USD',
+              maximumFractionDigits: 2,
+            }).format(Number(value)) + (suffix || '')
+          : '—'}
+      </div>
+      <div className="mt-2 text-xs text-slate-500">{detail}</div>
     </div>
   );
 }

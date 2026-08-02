@@ -730,21 +730,43 @@ async function handleAccountInfo(req, res, user) {
     const openPositions = deals.filter((d) => d.entry === 'IN' || d.entry === 'INOUT');
     const pendingOrders = deals.filter((d) => d.type === 'PENDING');
 
+    // Fetch the most recent heartbeat for each connection to get real
+    // account balance / equity / margin reported by the MT5 expert.
+    const connectionIds = (connections || []).map((c) => c.connectionId);
+    const heartbeats = connectionIds.length
+      ? await prisma.heartbeat.findMany({
+          where: { userId: user.sub, connectionId: { in: connectionIds } },
+          orderBy: { time: 'desc' },
+          take: connectionIds.length,
+        })
+      : [];
+
+    const byConnection = new Map();
+    for (const hb of heartbeats) {
+      if (!byConnection.has(hb.connectionId)) byConnection.set(hb.connectionId, hb);
+    }
+
     sendJson(res, {
-      connections: (connections || []).map((c) => ({
-        connection_id: c.connectionId,
-        name: c.name,
-        verified: c.verified,
-        account_login: c.accountLogin,
-        account_server: c.accountServer,
-        account_company: c.accountCompany,
-        account_currency: c.accountCurrency,
-        account_leverage: c.accountLeverage,
-        balance: null,
-        equity: null,
-        marginFree: null,
-        marginLevel: null,
-      })),
+      connections: (connections || []).map((c) => {
+        const latestHeartbeat = byConnection.get(c.connectionId);
+        const lastUpdate = latestHeartbeat ? Number(latestHeartbeat.time) : null;
+        return {
+          connection_id: c.connectionId,
+          name: c.name,
+          verified: c.verified,
+          account_login: c.accountLogin,
+          account_server: c.accountServer,
+          account_company: c.accountCompany,
+          account_currency: c.accountCurrency,
+          account_leverage: c.accountLeverage,
+          balance: latestHeartbeat?.balance ?? null,
+          equity: latestHeartbeat?.equity ?? null,
+          margin: latestHeartbeat?.margin ?? null,
+          marginFree: latestHeartbeat?.marginFree ?? null,
+          marginLevel: latestHeartbeat?.marginLevel ?? null,
+          lastUpdate,
+        };
+      }),
       openPositions: openPositions.length,
       pendingOrders: pendingOrders.length,
       lastUpdate: Math.floor(Date.now() / 1000),

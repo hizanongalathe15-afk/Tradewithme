@@ -1,6 +1,7 @@
 import { getToken } from './auth';
 import { apiUrl } from './config';
 import type {
+  AccountInfo,
   AdvancedStats,
   Deal,
   LiveStatus,
@@ -115,6 +116,7 @@ const api = {
   riskMetrics: (filters: DealFilters = {}) =>
     getJson<RiskMetrics>(`/api/risk-metrics${filterParams({ ...filters, from: filters.from ?? 0, to: filters.to ?? 9999999999 })}`),
   liveStatus: () => getJson<LiveStatus>('/api/live-status'),
+  accountInfo: () => getJson<AccountInfo>('/api/account-info'),
 
   // Notifications
   notifications: (limit = 50) =>
