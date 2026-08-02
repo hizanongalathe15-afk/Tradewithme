@@ -11,7 +11,6 @@ import {
   User as UserIcon,
   X,
 } from 'lucide-react';
-import { applySession } from '../lib/auth';
 import { apiUrl } from '../lib/config';
 import { useAuth } from '../lib/AuthContext';
 import {
@@ -121,7 +120,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   const [info, setInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
-  const { recoveryMode, user, loading: authLoading } = useAuth();
+   const { recoveryMode, user, loading: authLoading, login } = useAuth();
 
   const isLogin = mode === 'login';
   const isSignup = mode === 'signup';
@@ -182,7 +181,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
         throw new Error('Server did not return a login session.');
       }
 
-      applySession(body);
+       login(body);
 
       if (isSignup) {
         markWelcomePending('Account created successfully. Welcome to TradeLogger!');

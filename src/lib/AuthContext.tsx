@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { getToken, clearSession, getStoredUser, setStoredUser } from './auth';
+import { getToken, clearSession, getStoredUser, applySession, type AuthTokens } from './auth';
 import type { User } from './types';
 
 interface AuthContextValue {
@@ -7,6 +7,7 @@ interface AuthContextValue {
   loading: boolean;
   recoveryMode: boolean;
   clearRecoveryMode: () => void;
+  login: (tokens: AuthTokens) => void;
   signOut: () => Promise<void>;
 }
 
@@ -15,6 +16,7 @@ const AuthContext = createContext<AuthContextValue>({
   loading: true,
   recoveryMode: false,
   clearRecoveryMode: () => {},
+  login: () => {},
   signOut: async () => {},
 });
 
@@ -46,6 +48,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const clearRecoveryMode = () => setRecoveryMode(false);
 
+  const login = (tokens: AuthTokens) => {
+    applySession(tokens);
+    if (tokens.user) {
+      setUser(toAppUser(tokens.user));
+    }
+  };
+
   const signOut = async () => {
     clearSession();
     setUser(null);
@@ -53,7 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, recoveryMode, clearRecoveryMode, signOut }}>
+    <AuthContext.Provider value={{ user, loading, recoveryMode, clearRecoveryMode, login, signOut }}>
       {children}
     </AuthContext.Provider>
   );
