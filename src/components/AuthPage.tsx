@@ -118,7 +118,8 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   const [showConfirm, setShowConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
+   const [loading, setLoading] = useState(false);
+  const [loadingStage, setLoadingStage] = useState<'connecting' | 'verifying' | 'redirecting'>('connecting');
   const navigate = useNavigate();
    const { recoveryMode, user, loading: authLoading, login } = useAuth();
 
@@ -162,10 +163,18 @@ export default function AuthPage({ mode }: { mode: Mode }) {
     }
 
     setLoading(true);
+    setLoadingStage('connecting');
     try {
       const path = apiUrl(isSignup ? '/api/auth/signup' : '/api/auth/login');
+
+      // Vercel serverless can cold-start after 15min of inactivity —
+      // give it up to 15s before showing a timeout error.
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 15000);
+
       const res = await fetch(path, {
         method: 'POST',
+        signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           username: uname,
@@ -173,6 +182,9 @@ export default function AuthPage({ mode }: { mode: Mode }) {
           displayName: displayName.trim() || uname,
         }),
       });
+      clearTimeout(timeoutId);
+
+      setLoadingStage('verifying');
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
         throw new Error(body.error || `Request failed (${res.status})`);
@@ -186,9 +198,14 @@ export default function AuthPage({ mode }: { mode: Mode }) {
       if (isSignup) {
         markWelcomePending('Account created successfully. Welcome to TradeLogger!');
       }
+      setLoadingStage('redirecting');
       navigate('/dashboard', { replace: true });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Authentication failed.');
+      if (err instanceof Error && err.name === 'AbortError') {
+        setError('Request timed out. Vercel may be cold-starting — try again in a few seconds.');
+      } else {
+        setError(err instanceof Error ? err.message : 'Authentication failed.');
+      }
     } finally {
       setLoading(false);
     }
@@ -414,21 +431,25 @@ export default function AuthPage({ mode }: { mode: Mode }) {
               className="anim-stagger group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-white px-4 py-3 text-sm font-semibold text-black transition hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-50"
               style={{ animationDelay: '200ms', borderRadius: '0.75rem' }}
             >
-              {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-              <span>
-                {loading
-                  ? isLogin
-                    ? 'Signing in…'
-                    : isSignup
-                      ? 'Creating account…'
-                      : 'Please wait…'
-                  : isLogin
-                    ? 'Sign in'
-                    : isSignup
-                      ? 'Create account'
-                      : isReset
-                        ? 'Continue'
-                        : 'Update password'}
+               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+               <span>
+                 {loading
+                   ? isLogin
+                     ? loadingStage === 'redirecting'
+                       ? 'Welcome — redirecting…'
+                       : 'Signing in…'
+                     : isSignup
+                       ? loadingStage === 'redirecting'
+                         ? 'Account created — redirecting…'
+                         : 'Creating account…'
+                       : 'Please wait…'
+                   : isLogin
+                     ? 'Sign in'
+                     : isSignup
+                       ? 'Create account'
+                       : isReset
+                         ? 'Continue'
+                         : 'Update password'}
               </span>
             </button>
           </form>
