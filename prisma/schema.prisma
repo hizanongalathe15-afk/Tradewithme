@@ -1,8 +1,3 @@
-// ============================================================
-// TRADELOGGER — PRISMA SCHEMA
-// PostgreSQL backend for multi-user MT5 trade journal
-// ============================================================
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -12,142 +7,125 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ============================================================
-// 1. USERS — local auth (replaces auth.users)
-// ============================================================
 model User {
-  id            String        @id @default(uuid()) @db.Uuid
-  username      String        @unique @db.VarChar(32)
-  displayName   String        @default("Trader") @map("display_name") @db.VarChar(100)
-  passwordHash  String        @map("password_hash") @db.Text
-  email         String?       @unique @db.VarChar(255)
-  timezone      String        @default("UTC") @db.VarChar(64)
-  accentColor   String?       @map("accent_color") @db.VarChar(32)
-  avatarUrl     String?       @map("avatar_url") @db.Text
-  bio           String?       @db.Text
-  tradingExperience String?   @map("trading_experience") @db.VarChar(32)
-  riskTolerance String?       @map("risk_tolerance") @db.VarChar(32)
-  createdAt     DateTime      @default(now()) @map("created_at")
-  updatedAt     DateTime      @updatedAt @map("updated_at")
-
-  connections      Mt5Connection[]
-  deals            Deal[]
-  heartbeats       Heartbeat[]
-  strategies       Strategy[]
-  tags             Tag[]
-  tradeNotes       TradeNote[]
-  propChallenges   PropChallenge[]
-  dailySummaries   DailySummary[]
-  weeklySummaries  WeeklySummary[]
-  monthlySummaries MonthlySummary[]
-  goals            Goal[]
-  notifications    Notification[]
-  settings         Settings?
-  exports          Export[]
-  backups          Backup[]
-  auditLogs        AuditLog[]
-dailyJournals    DailyJournal[]
-  watchlists       Watchlist[]
-  profile          Profile?
+  id                String           @id @default(uuid()) @db.Uuid
+  username          String           @unique @db.VarChar(32)
+  displayName       String           @default("Trader") @map("display_name") @db.VarChar(100)
+  passwordHash      String           @map("password_hash")
+  email             String?          @unique @db.VarChar(255)
+  timezone          String           @default("UTC") @db.VarChar(64)
+  accentColor       String?          @map("accent_color") @db.VarChar(32)
+  avatarUrl         String?          @map("avatar_url")
+  bio               String?
+  tradingExperience String?          @map("trading_experience") @db.VarChar(32)
+  riskTolerance     String?          @map("risk_tolerance") @db.VarChar(32)
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+  auditLogs         AuditLog[]
+  backups           Backup[]
+  dailyJournals     DailyJournal[]
+  dailySummaries    DailySummary[]
+  deals             Deal[]
+  exports           Export[]
+  goals             Goal[]
+  heartbeats        Heartbeat[]
+  monthlySummaries  MonthlySummary[]
+  connections       Mt5Connection[]
+  notifications     Notification[]
+  profile           Profile?
+  propChallenges    PropChallenge[]
+  settings          Settings?
+  strategies        Strategy[]
+  tags              Tag[]
+  tradeNotes        TradeNote[]
+  watchlists        Watchlist[]
+  weeklySummaries   WeeklySummary[]
 
   @@map("users")
 }
 
-// ============================================================
-// 2. PROFILES
-// Kept for backward compatibility; can be removed after migration
-// ============================================================
 model Profile {
-  id              String   @id @db.Uuid
-  displayName     String   @default("Trader") @map("display_name") @db.VarChar(100)
-  avatarUrl       String?  @map("avatar_url") @db.Text
-  timezone        String   @default("UTC") @db.VarChar(64)
-  accentColor     String?  @map("accent_color") @db.VarChar(32)
-  bio             String?  @db.Text
-  tradingExperience String? @map("trading_experience") @db.VarChar(32)
-  riskTolerance   String?  @map("risk_tolerance") @db.VarChar(32)
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
-
-  user User @relation(fields: [id], references: [id], onDelete: Cascade)
+  id                String   @id @db.Uuid
+  displayName       String   @default("Trader") @map("display_name") @db.VarChar(100)
+  avatarUrl         String?  @map("avatar_url")
+  timezone          String   @default("UTC") @db.VarChar(64)
+  accentColor       String?  @map("accent_color") @db.VarChar(32)
+  bio               String?
+  tradingExperience String?  @map("trading_experience") @db.VarChar(32)
+  riskTolerance     String?  @map("risk_tolerance") @db.VarChar(32)
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+  user              User     @relation(fields: [id], references: [id], onDelete: Cascade)
 
   @@map("profiles")
 }
 
-// ============================================================
-// 3. MT5 CONNECTIONS
-// ============================================================
 model Mt5Connection {
-  id              String    @id @default(uuid()) @db.Uuid
-  userId          String    @map("user_id") @db.Uuid
-  connectionId    String    @unique @map("connection_id") @db.VarChar(64)
-  apiKeyHash      String    @map("api_key_hash") @db.Text
-  keyHint         String    @map("key_hint") @db.VarChar(24)
-  name            String    @default("MT5 Terminal") @db.VarChar(100)
-  status          String    @default("active") @db.VarChar(16)
-  expiresAt       DateTime? @map("expires_at")
-  accountLogin    BigInt?   @map("account_login")
-  accountServer   String?   @map("account_server") @db.VarChar(100)
-  accountCompany  String?   @map("account_company") @db.VarChar(150)
-  accountCurrency String?   @default("USD") @map("account_currency") @db.VarChar(10)
-  accountLeverage BigInt?   @default(100) @map("account_leverage")
-  verified        Boolean   @default(false)
-  verifiedAt      DateTime? @map("verified_at")
-  eaVersion       String?   @map("ea_version") @db.VarChar(50)
-  terminalVersion String?   @map("terminal_version") @db.VarChar(50)
-  lastHeartbeat   DateTime? @map("last_heartbeat")
-  syncedDeals     BigInt    @default(0) @map("synced_deals")
-  ipAddress       String?   @map("ip_address") @db.Inet
-  createdAt       DateTime  @default(now()) @map("created_at")
-  updatedAt       DateTime  @updatedAt @map("updated_at")
-
-  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
-  deals     Deal[]
-  heartbeats Heartbeat[]
+  id              String      @id @default(uuid()) @db.Uuid
+  userId          String      @map("user_id") @db.Uuid
+  connectionId    String      @unique @map("connection_id") @db.VarChar(64)
+  apiKeyHash      String      @map("api_key_hash")
+  keyHint         String      @map("key_hint") @db.VarChar(24)
+  name            String      @default("MT5 Terminal") @db.VarChar(100)
+  status          String      @default("active") @db.VarChar(16)
+  expiresAt       DateTime?   @map("expires_at")
+  accountLogin    BigInt?     @map("account_login")
+  accountServer   String?     @map("account_server") @db.VarChar(100)
+  accountCompany  String?     @map("account_company") @db.VarChar(150)
+  accountCurrency String?     @default("USD") @map("account_currency") @db.VarChar(10)
+  accountLeverage BigInt?     @default(100) @map("account_leverage")
+  verified        Boolean     @default(false)
+  verifiedAt      DateTime?   @map("verified_at")
+  eaVersion       String?     @map("ea_version") @db.VarChar(50)
+  terminalVersion String?     @map("terminal_version") @db.VarChar(50)
+  lastHeartbeat   DateTime?   @map("last_heartbeat")
+  syncedDeals     BigInt      @default(0) @map("synced_deals")
+  ipAddress       String?     @map("ip_address") @db.Inet
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+  deals           Deal[]
+  heartbeats      Heartbeat[]
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@index([status])
   @@map("mt5_connections")
 }
 
-// ============================================================
-// 4. DEALS
-// ============================================================
 model Deal {
-  id            BigInt    @id @default(autoincrement())
-  userId        String    @map("user_id") @db.Uuid
-  connectionId  String    @map("connection_id") @db.VarChar(64)
-  strategyId    String?   @map("strategy_id") @db.Uuid
-  ticket        BigInt
-  time          BigInt
-  orderId       BigInt?   @map("order_id")
-  positionId    BigInt?   @map("position_id")
-  symbol        String?   @db.VarChar(20)
-  magic         BigInt?
-  type          String?   @db.VarChar(20)
-  entry         String?   @db.VarChar(20)
-  volume        Float?
-  price         Float?
-  sl            Float?
-  tp            Float?
-  profit        Float?
-  commission    Float?
-  swap          Float?
-  fee           Float?
-  comment       String?   @db.VarChar(500)
-  reason        String?   @db.VarChar(50)
-  entryTime     DateTime? @map("entry_time")
-  exitTime      DateTime? @map("exit_time")
-  durationSeconds Int?    @map("duration_seconds")
-  grade         String?   @db.VarChar(4)
-  gradeNotes    String?   @map("grade_notes") @db.Text
-  receivedAt    BigInt    @default(autoincrement()) @map("received_at")
-  createdAt     DateTime  @default(now()) @map("created_at")
-
-  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  connection Mt5Connection @relation(fields: [connectionId], references: [connectionId], onDelete: Cascade)
-  tags       DealTag[]
-  tradeNotes TradeNote[]
+  id              BigInt        @id @default(autoincrement())
+  userId          String        @map("user_id") @db.Uuid
+  connectionId    String        @map("connection_id") @db.VarChar(64)
+  strategyId      String?       @map("strategy_id") @db.Uuid
+  ticket          BigInt
+  time            BigInt
+  orderId         BigInt?       @map("order_id")
+  positionId      BigInt?       @map("position_id")
+  symbol          String?       @db.VarChar(20)
+  magic           BigInt?
+  type            String?       @db.VarChar(20)
+  entry           String?       @db.VarChar(20)
+  volume          Float?
+  price           Float?
+  sl              Float?
+  tp              Float?
+  profit          Float?
+  commission      Float?
+  swap            Float?
+  fee             Float?
+  comment         String?       @db.VarChar(500)
+  reason          String?       @db.VarChar(50)
+  entryTime       DateTime?     @map("entry_time")
+  exitTime        DateTime?     @map("exit_time")
+  durationSeconds Int?          @map("duration_seconds")
+  grade           String?       @db.VarChar(4)
+  gradeNotes      String?       @map("grade_notes")
+  receivedAt      BigInt        @default(autoincrement()) @map("received_at")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  tags            DealTag[]
+  connection      Mt5Connection @relation(fields: [connectionId], references: [connectionId], onDelete: Cascade)
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tradeNotes      TradeNote?
 
   @@unique([connectionId, ticket])
   @@index([userId, time(sort: Desc)])
@@ -159,48 +137,41 @@ model Deal {
   @@map("deals")
 }
 
-// ============================================================
-// 5. HEARTBEATS
-// ============================================================
 model Heartbeat {
-  id              BigInt   @id @default(autoincrement())
-  userId          String   @map("user_id") @db.Uuid
-  connectionId    String   @map("connection_id") @db.VarChar(64)
+  id              BigInt        @id @default(autoincrement())
+  userId          String        @map("user_id") @db.Uuid
+  connectionId    String        @map("connection_id") @db.VarChar(64)
   time            BigInt
-  terminal        String?  @db.VarChar(100)
-  eaVersion       String?  @map("ea_version") @db.VarChar(50)
-  terminalVersion String?  @map("terminal_version") @db.VarChar(50)
-  accountLogin    BigInt?  @map("account_login")
-  accountServer   String?  @map("account_server") @db.VarChar(100)
-  accountCompany  String?  @map("account_company") @db.VarChar(150)
-  accountCurrency String?  @map("account_currency") @db.VarChar(10)
+  terminal        String?       @db.VarChar(100)
+  eaVersion       String?       @map("ea_version") @db.VarChar(50)
+  terminalVersion String?       @map("terminal_version") @db.VarChar(50)
+  accountLogin    BigInt?       @map("account_login")
+  accountServer   String?       @map("account_server") @db.VarChar(100)
+  accountCompany  String?       @map("account_company") @db.VarChar(150)
+  accountCurrency String?       @map("account_currency") @db.VarChar(10)
   balance         Float?
   equity          Float?
   margin          Float?
-  marginFree      Float?   @map("margin_free")
-  marginLevel     Float?   @map("margin_level")
+  marginFree      Float?        @map("margin_free")
+  marginLevel     Float?        @map("margin_level")
   leverage        BigInt?
-  syncedDeals     BigInt?  @map("synced_deals")
-  openPositions   Int      @default(0) @map("open_positions")
-  floatingPl      Float    @default(0) @map("floating_pl")
-  createdAt       DateTime @default(now()) @map("created_at")
-
-  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  connection Mt5Connection @relation(fields: [connectionId], references: [connectionId], onDelete: Cascade)
+  syncedDeals     BigInt?       @map("synced_deals")
+  openPositions   Int           @default(0) @map("open_positions")
+  floatingPl      Float         @default(0) @map("floating_pl")
+  createdAt       DateTime      @default(now()) @map("created_at")
+  connection      Mt5Connection @relation(fields: [connectionId], references: [connectionId], onDelete: Cascade)
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, time(sort: Desc)])
   @@index([connectionId, time(sort: Desc)])
   @@map("heartbeats")
 }
 
-// ============================================================
-// 6. STRATEGIES
-// ============================================================
 model Strategy {
   id           String   @id @default(uuid()) @db.Uuid
   userId       String?  @map("user_id") @db.Uuid
   name         String   @db.VarChar(100)
-  description  String?  @db.Text
+  description  String?
   riskPerTrade Decimal? @default(1.0) @map("risk_per_trade")
   maxDailyLoss Decimal? @map("max_daily_loss")
   isActive     Boolean  @default(true) @map("is_active")
@@ -209,113 +180,92 @@ model Strategy {
   icon         String?  @db.VarChar(32)
   createdAt    DateTime @default(now()) @map("created_at")
   updatedAt    DateTime @updatedAt @map("updated_at")
-
-  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user         User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@map("strategies")
 }
 
-// ============================================================
-// 7. TAGS
-// ============================================================
 model Tag {
-  id        String   @id @default(uuid()) @db.Uuid
-  userId    String?  @map("user_id") @db.Uuid
-  name      String   @db.VarChar(50)
-  color     String   @default("#6366f1") @db.VarChar(16)
-  type      String   @default("custom") @db.VarChar(32)
-  icon      String?  @db.VarChar(32)
-  isPreset  Boolean  @default(false) @map("is_preset")
-  createdAt DateTime @default(now()) @map("created_at")
-
-  user  User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  deals DealTag[]
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String?   @map("user_id") @db.Uuid
+  name      String    @db.VarChar(50)
+  color     String    @default("#6366f1") @db.VarChar(16)
+  type      String    @default("custom") @db.VarChar(32)
+  icon      String?   @db.VarChar(32)
+  isPreset  Boolean   @default(false) @map("is_preset")
+  createdAt DateTime  @default(now()) @map("created_at")
+  deals     DealTag[]
+  user      User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, name, type])
   @@map("tags")
 }
 
-// ============================================================
-// 8. DEAL TAGS (many-to-many)
-// ============================================================
 model DealTag {
   dealId BigInt @map("deal_id")
   tagId  String @map("tag_id") @db.Uuid
-
-  deal Deal @relation(fields: [dealId], references: [id], onDelete: Cascade)
-  tag  Tag  @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  deal   Deal   @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  tag    Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
 
   @@id([dealId, tagId])
   @@map("deal_tags")
 }
 
-// ============================================================
-// 9. TRADE NOTES
-// ============================================================
 model TradeNote {
   id              String   @id @default(uuid()) @db.Uuid
   userId          String   @map("user_id") @db.Uuid
-  dealId          BigInt   @map("deal_id")
-  content         String?  @db.Text
-  contentRich     Json?    @map("content_rich") @db.JsonB
+  dealId          BigInt   @unique @map("deal_id")
+  content         String?
+  contentRich     Json?    @map("content_rich")
   emotionPre      String?  @map("emotion_pre") @db.VarChar(16)
   emotionPost     String?  @map("emotion_post") @db.VarChar(16)
   confidenceLevel Int?     @map("confidence_level")
   stressLevel     Int?     @map("stress_level")
   sleepQuality    Int?     @map("sleep_quality")
-  mistakes        String[] @db.Text
-  lessonsLearned  String?  @map("lessons_learned") @db.Text
+  mistakes        String[]
+  lessonsLearned  String?  @map("lessons_learned")
   tradeGrade      String?  @map("trade_grade") @db.VarChar(4)
-  screenshots     String[] @db.Text
-  attachments     Json?    @db.JsonB
+  screenshots     String[]
+  attachments     Json?
   createdAt       DateTime @default(now()) @map("created_at")
   updatedAt       DateTime @updatedAt @map("updated_at")
+  deal            Deal     @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-  deal Deal @relation(fields: [dealId], references: [id], onDelete: Cascade)
-
-  @@unique([dealId])
   @@index([userId, dealId])
   @@map("trade_notes")
 }
 
-// ============================================================
-// 10. PROP FIRM CHALLENGES
-// ============================================================
 model PropChallenge {
-  id              String   @id @default(uuid()) @db.Uuid
-  userId          String   @map("user_id") @db.Uuid
-  firmName        String   @map("firm_name") @db.VarChar(32)
-  accountSize     Decimal  @map("account_size")
-  profitTarget    Decimal  @map("profit_target")
-  maxDrawdown     Decimal  @map("max_drawdown")
-  dailyLossLimit  Decimal  @map("daily_loss_limit")
-  minTradingDays  Int      @map("min_trading_days")
-  timeLimitDays   Int      @map("time_limit_days")
-  startDate       DateTime @map("start_date") @db.Date
-  endDate         DateTime? @map("end_date") @db.Date
-  status          String   @default("active") @db.VarChar(16)
-  currentBalance  Decimal? @map("current_balance")
-  currentEquity   Decimal? @map("current_equity")
-  maxDrawdownHit  Decimal? @map("max_drawdown_hit")
-  bestDay         Decimal? @map("best_day")
-  worstDay        Decimal? @map("worst_day")
-  daysTraded      Int      @default(0) @map("days_traded")
-  phase           String?  @db.VarChar(16)
-  notes           String?  @db.Text
-  createdAt       DateTime @default(now()) @map("created_at")
-  updatedAt       DateTime @updatedAt @map("updated_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  firmName       String    @map("firm_name") @db.VarChar(32)
+  accountSize    Decimal   @map("account_size")
+  profitTarget   Decimal   @map("profit_target")
+  maxDrawdown    Decimal   @map("max_drawdown")
+  dailyLossLimit Decimal   @map("daily_loss_limit")
+  minTradingDays Int       @map("min_trading_days")
+  timeLimitDays  Int       @map("time_limit_days")
+  startDate      DateTime  @map("start_date") @db.Date
+  endDate        DateTime? @map("end_date") @db.Date
+  status         String    @default("active") @db.VarChar(16)
+  currentBalance Decimal?  @map("current_balance")
+  currentEquity  Decimal?  @map("current_equity")
+  maxDrawdownHit Decimal?  @map("max_drawdown_hit")
+  bestDay        Decimal?  @map("best_day")
+  worstDay       Decimal?  @map("worst_day")
+  daysTraded     Int       @default(0) @map("days_traded")
+  phase          String?   @db.VarChar(16)
+  notes          String?
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@map("prop_challenges")
 }
 
-// ============================================================
-// 11. DAILY SUMMARIES
-// ============================================================
 model DailySummary {
   id            BigInt   @id @default(autoincrement())
   userId        String   @map("user_id") @db.Uuid
@@ -338,116 +288,96 @@ model DailySummary {
   worstSymbol   String?  @map("worst_symbol") @db.VarChar(20)
   createdAt     DateTime @default(now()) @map("created_at")
   updatedAt     DateTime @updatedAt @map("updated_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, date])
   @@index([userId, date(sort: Desc)])
   @@map("daily_summaries")
 }
 
-// ============================================================
-// 12. WEEKLY SUMMARIES
-// ============================================================
 model WeeklySummary {
-  id             BigInt   @id @default(autoincrement())
-  userId         String   @map("user_id") @db.Uuid
-  weekStart      DateTime @map("week_start") @db.Date
-  weekEnd        DateTime @map("week_end") @db.Date
-  totalTrades    Int      @default(0) @map("total_trades")
-  winningTrades  Int      @default(0) @map("winning_trades")
-  losingTrades   Int      @default(0) @map("losing_trades")
-  netProfit      Decimal  @default(0) @map("net_profit")
-  profitFactor   Decimal? @map("profit_factor")
-  winRate        Decimal? @map("win_rate")
-  maxDrawdown    Decimal? @map("max_drawdown")
-  avgDailyProfit Decimal? @map("avg_daily_profit")
+  id             BigInt    @id @default(autoincrement())
+  userId         String    @map("user_id") @db.Uuid
+  weekStart      DateTime  @map("week_start") @db.Date
+  weekEnd        DateTime  @map("week_end") @db.Date
+  totalTrades    Int       @default(0) @map("total_trades")
+  winningTrades  Int       @default(0) @map("winning_trades")
+  losingTrades   Int       @default(0) @map("losing_trades")
+  netProfit      Decimal   @default(0) @map("net_profit")
+  profitFactor   Decimal?  @map("profit_factor")
+  winRate        Decimal?  @map("win_rate")
+  maxDrawdown    Decimal?  @map("max_drawdown")
+  avgDailyProfit Decimal?  @map("avg_daily_profit")
   bestDay        DateTime? @map("best_day") @db.Date
   worstDay       DateTime? @map("worst_day") @db.Date
-  createdAt      DateTime @default(now()) @map("created_at")
-  updatedAt      DateTime @updatedAt @map("updated_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, weekStart])
   @@map("weekly_summaries")
 }
 
-// ============================================================
-// 13. MONTHLY SUMMARIES
-// ============================================================
 model MonthlySummary {
-  id             BigInt   @id @default(autoincrement())
-  userId         String   @map("user_id") @db.Uuid
-  month          DateTime @map("month") @db.Date
-  totalTrades    Int      @default(0) @map("total_trades")
-  winningTrades  Int      @default(0) @map("winning_trades")
-  losingTrades   Int      @default(0) @map("losing_trades")
-  netProfit      Decimal  @default(0) @map("net_profit")
-  profitFactor   Decimal? @map("profit_factor")
-  winRate        Decimal? @map("win_rate")
-  maxDrawdown    Decimal? @map("max_drawdown")
-  avgDailyProfit Decimal? @map("avg_daily_profit")
+  id             BigInt    @id @default(autoincrement())
+  userId         String    @map("user_id") @db.Uuid
+  month          DateTime  @map("month") @db.Date
+  totalTrades    Int       @default(0) @map("total_trades")
+  winningTrades  Int       @default(0) @map("winning_trades")
+  losingTrades   Int       @default(0) @map("losing_trades")
+  netProfit      Decimal   @default(0) @map("net_profit")
+  profitFactor   Decimal?  @map("profit_factor")
+  winRate        Decimal?  @map("win_rate")
+  maxDrawdown    Decimal?  @map("max_drawdown")
+  avgDailyProfit Decimal?  @map("avg_daily_profit")
   bestDay        DateTime? @map("best_day") @db.Date
   worstDay       DateTime? @map("worst_day") @db.Date
-  growthRate     Decimal? @map("growth_rate")
-  createdAt      DateTime @default(now()) @map("created_at")
-  updatedAt      DateTime @updatedAt @map("updated_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  growthRate     Decimal?  @map("growth_rate")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, month])
   @@map("monthly_summaries")
 }
 
-// ============================================================
-// 14. GOALS
-// ============================================================
 model Goal {
-  id           String   @id @default(uuid()) @db.Uuid
-  userId       String   @map("user_id") @db.Uuid
-  title        String   @db.VarChar(200)
-  description  String?  @db.Text
-  targetValue  Decimal  @map("target_value")
-  currentValue Decimal  @default(0) @map("current_value")
-  unit         String   @default("$") @db.VarChar(8)
-  type         String   @db.VarChar(32)
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  title        String    @db.VarChar(200)
+  description  String?
+  targetValue  Decimal   @map("target_value")
+  currentValue Decimal   @default(0) @map("current_value")
+  unit         String    @default("$") @db.VarChar(8)
+  type         String    @db.VarChar(32)
   deadline     DateTime? @db.Date
-  status       String   @default("active") @db.VarChar(16)
-  progress     Decimal  @default(0)
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status       String    @default("active") @db.VarChar(16)
+  progress     Decimal   @default(0)
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
   @@map("goals")
 }
 
-// ============================================================
-// 15. NOTIFICATIONS
-// ============================================================
 model Notification {
   id        String   @id @default(uuid()) @db.Uuid
   userId    String   @map("user_id") @db.Uuid
   type      String   @db.VarChar(32)
   title     String   @db.VarChar(200)
-  body      String   @db.Text
+  body      String
   severity  String   @default("info") @db.VarChar(16)
-  data      Json?    @db.JsonB
+  data      Json?
   read      Boolean  @default(false)
   createdAt DateTime @default(now()) @map("created_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt(sort: Desc)])
   @@index([userId, read])
   @@map("notifications")
 }
 
-// ============================================================
-// 16. SETTINGS
-// ============================================================
 model Settings {
   userId              String   @id @map("user_id") @db.Uuid
   dailyLossLimit      Decimal  @default(250) @map("daily_loss_limit")
@@ -474,82 +404,66 @@ model Settings {
   notifyGoalCompleted Boolean  @default(true) @map("notify_goal_completed")
   email               String?  @db.VarChar(255)
   telegramChatId      String?  @map("telegram_chat_id") @db.VarChar(64)
-  telegramBotToken    String?  @map("telegram_bot_token") @db.Text
-  pushbulletApiKey    String?  @map("pushbullet_api_key") @db.Text
-  dashboardLayout     Json?    @map("dashboard_layout") @db.JsonB
+  telegramBotToken    String?  @map("telegram_bot_token")
+  pushbulletApiKey    String?  @map("pushbullet_api_key")
+  dashboardLayout     Json?    @map("dashboard_layout")
   defaultStrategyId   String?  @map("default_strategy_id") @db.Uuid
   updatedAt           DateTime @updatedAt @map("updated_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("settings")
 }
 
-// ============================================================
-// 17. EXPORTS
-// ============================================================
 model Export {
-  id         String   @id @default(uuid()) @db.Uuid
-  userId     String   @map("user_id") @db.Uuid
-  exportType String   @map("export_type") @db.VarChar(16)
-  filters    Json?    @db.JsonB
-  fileUrl    String?  @map("file_url") @db.Text
-  fileSize   BigInt?  @map("file_size")
-  status     String   @default("processing") @db.VarChar(16)
-  createdAt  DateTime @default(now()) @map("created_at")
+  id          String    @id @default(uuid()) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  exportType  String    @map("export_type") @db.VarChar(16)
+  filters     Json?
+  fileUrl     String?   @map("file_url")
+  fileSize    BigInt?   @map("file_size")
+  status      String    @default("processing") @db.VarChar(16)
+  createdAt   DateTime  @default(now()) @map("created_at")
   completedAt DateTime? @map("completed_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, createdAt(sort: Desc)])
   @@map("exports")
 }
 
-// ============================================================
-// 18. BACKUPS
-// ============================================================
 model Backup {
   id              String   @id @default(uuid()) @db.Uuid
   userId          String   @map("user_id") @db.Uuid
   backupType      String   @map("backup_type") @db.VarChar(16)
-  storageLocation String?  @map("storage_location") @db.Text
-  fileUrl         String?  @map("file_url") @db.Text
+  storageLocation String?  @map("storage_location")
+  fileUrl         String?  @map("file_url")
   fileSize        BigInt?  @map("file_size")
   status          String   @default("processing") @db.VarChar(16)
   createdAt       DateTime @default(now()) @map("created_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("backups")
 }
 
-// ============================================================
-// 19. AUDIT LOGS
-// ============================================================
 model AuditLog {
   id        BigInt   @id @default(autoincrement())
   userId    String?  @map("user_id") @db.Uuid
   action    String   @db.VarChar(32)
-  detail    Json?    @db.JsonB
+  detail    Json?
   ip        String?  @db.Inet
-  userAgent String?  @map("user_agent") @db.Text
+  userAgent String?  @map("user_agent")
   createdAt DateTime @default(now()) @map("created_at")
-
-  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user      User?    @relation(fields: [userId], references: [id])
 
   @@index([userId, createdAt(sort: Desc)])
   @@map("audit_logs")
 }
 
-// ============================================================
-// 20. CONTACT MESSAGES
-// ============================================================
 model ContactMessage {
   id        BigInt   @id @default(autoincrement())
   name      String   @db.VarChar(120)
   email     String   @db.VarChar(255)
   subject   String   @default("TradeLogger enquiry") @db.VarChar(150)
-  message   String   @db.Text
+  message   String
   ip        String?  @db.Inet
   read      Boolean  @default(false)
   createdAt DateTime @default(now()) @map("created_at")
@@ -558,41 +472,33 @@ model ContactMessage {
   @@map("contact_messages")
 }
 
-// ============================================================
-// 21. DAILY JOURNALS
-// ============================================================
 model DailyJournal {
-  id                String   @id @default(uuid()) @db.Uuid
-  userId            String   @map("user_id") @db.Uuid
-  date              DateTime @db.Date
-  mood              String?  @db.VarChar(16)
-  stressLevel       Int?     @map("stress_level")
-  sleepQuality      Int?     @map("sleep_quality")
-  notes             String?  @db.Text
-  lessonsLearned    String?  @map("lessons_learned") @db.Text
-  goalsForTomorrow  String?  @map("goals_for_tomorrow") @db.Text
+  id                 String   @id @default(uuid()) @db.Uuid
+  userId             String   @map("user_id") @db.Uuid
+  date               DateTime @db.Date
+  mood               String?  @db.VarChar(16)
+  stressLevel        Int?     @map("stress_level")
+  sleepQuality       Int?     @map("sleep_quality")
+  notes              String?
+  lessonsLearned     String?  @map("lessons_learned")
+  goalsForTomorrow   String?  @map("goals_for_tomorrow")
   tradingPlanAdhered Boolean? @map("trading_plan_adhered")
-  createdAt         DateTime @default(now()) @map("created_at")
-  updatedAt         DateTime @updatedAt @map("updated_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, date])
   @@index([userId, date(sort: Desc)])
   @@map("daily_journals")
 }
 
-// ============================================================
-// 22. WATCHLISTS
-// ============================================================
 model Watchlist {
-  id       String   @id @default(uuid()) @db.Uuid
-  userId   String   @map("user_id") @db.Uuid
-  symbol   String   @db.VarChar(20)
-  notes    String?  @db.Text
-  addedAt  DateTime @default(now()) @map("added_at")
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id      String   @id @default(uuid()) @db.Uuid
+  userId  String   @map("user_id") @db.Uuid
+  symbol  String   @db.VarChar(20)
+  notes   String?
+  addedAt DateTime @default(now()) @map("added_at")
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, symbol])
   @@map("watchlists")
