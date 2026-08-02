@@ -22,12 +22,10 @@ const hidePreloader = () => {
   const loader = document.getElementById('tl-loader');
   if (!loader) return;
 
-  window.setTimeout(() => {
-    loader.classList.add('tl-hidden');
-    window.setTimeout(() => {
-      loader.remove();
-    }, 700);
-  }, 1200);
+  loader.classList.add('tl-hidden');
+  setTimeout(() => {
+    loader.remove();
+  }, 300);
 };
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

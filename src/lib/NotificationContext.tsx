@@ -49,9 +49,9 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
         newUnread.forEach((n) => {
           seenIds.current.add(n.id);
           saveSeenIds(seenIds.current);
-          new Notification(n.title, {
+            new Notification(n.title, {
             body: n.body,
-            icon: '/favicon-32.png',
+            icon: '/favicons/favicon-32x32.png',
             tag: n.type,
           });
         });
