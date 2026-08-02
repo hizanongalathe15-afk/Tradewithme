@@ -27,6 +27,7 @@ import SiteFooter from './SiteFooter';
 type Mode = 'login' | 'signup' | 'reset' | 'update-password';
 
 const USERNAME_RE = /^[a-z0-9_]{1,32}$/;
+const AUTH_REQUEST_TIMEOUT_MS = 15_000;
 
 function normalizeUsername(raw: string) {
   return raw
@@ -164,15 +165,25 @@ export default function AuthPage({ mode }: { mode: Mode }) {
 
     setLoading(true);
     setLoadingStage('connecting');
+    let timedOut = false;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
     try {
       const path = apiUrl(isSignup ? '/api/auth/signup' : '/api/auth/login');
 
-      // Vercel serverless can cold-start after 15min of inactivity —
-      // give it up to 15s before showing a timeout error.
+      // Keep the deadline active until both the response and its JSON body
+      // arrive. Clearing it as soon as fetch() resolves can leave the button
+      // loading forever when a proxy returns headers but never completes.
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 15000);
+      const timeout = new Promise<never>((_, reject) => {
+        timeoutId = setTimeout(() => {
+          timedOut = true;
+          controller.abort();
+          reject(new Error('AUTH_REQUEST_TIMED_OUT'));
+        }, AUTH_REQUEST_TIMEOUT_MS);
+      });
+      const beforeDeadline = <T,>(request: Promise<T>) => Promise.race([request, timeout]);
 
-      const res = await fetch(path, {
+      const res = await beforeDeadline(fetch(path, {
         method: 'POST',
         signal: controller.signal,
         headers: { 'Content-Type': 'application/json' },
@@ -181,11 +192,10 @@ export default function AuthPage({ mode }: { mode: Mode }) {
           password,
           displayName: displayName.trim() || uname,
         }),
-      });
-      clearTimeout(timeoutId);
+      }));
 
       setLoadingStage('verifying');
-      const body = await res.json().catch(() => ({}));
+      const body = await beforeDeadline(res.json().catch(() => ({})));
       if (!res.ok) {
         throw new Error(body.error || `Request failed (${res.status})`);
       }
@@ -201,12 +211,13 @@ export default function AuthPage({ mode }: { mode: Mode }) {
       setLoadingStage('redirecting');
       navigate('/dashboard', { replace: true });
     } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') {
-        setError('Request timed out. Vercel may be cold-starting — try again in a few seconds.');
+      if (timedOut || (err instanceof Error && err.name === 'AbortError')) {
+        setError('The server took too long to respond. Please try again in a few seconds.');
       } else {
         setError(err instanceof Error ? err.message : 'Authentication failed.');
       }
     } finally {
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
       setLoading(false);
     }
   }
