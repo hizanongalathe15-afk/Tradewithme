@@ -514,10 +514,14 @@ export default function Dashboard() {
                       <td className="px-4 py-3">
                         <span
                           className={`text-xs font-mono px-1.5 py-0.5 border ${
-                            deal.type === 'BUY' ? 'border-[color:var(--profit)] text-[color:var(--profit)]' : 'border-[color:var(--loss)] text-[color:var(--loss)]'
+                            deal.type?.startsWith('BUY')
+                              ? 'border-[color:var(--profit)] text-[color:var(--profit)]'
+                              : deal.type?.startsWith('SELL')
+                              ? 'border-[color:var(--loss)] text-[color:var(--loss)]'
+                              : 'border-[color:var(--muted-foreground)] text-[color:var(--muted-foreground)]'
                           }`}
                         >
-                          {deal.type}
+                          {deal.type || 'UNKNOWN'}
                         </span>
                       </td>
                       <td className="px-4 py-3 font-mono text-[color:var(--foreground)]">{deal.volume}</td>
