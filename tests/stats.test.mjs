@@ -11,16 +11,16 @@ import {
 
 // Sample deal rows (the shape stored in the DB)
 const sampleDeals = [
-  { connection_id: 'conn_a', ticket: 1, time: 1000, position_id: 100, symbol: 'EURUSD', type: 'BUY', entry: 'IN', volume: 0.1, price: 1.1, profit: 0, commission: -1, swap: 0 },
-  { connection_id: 'conn_a', ticket: 2, time: 2000, position_id: 100, symbol: 'EURUSD', type: 'SELL', entry: 'OUT', volume: 0.1, price: 1.12, profit: 20, commission: -1, swap: 0 },
-  { connection_id: 'conn_a', ticket: 3, time: 3000, position_id: 101, symbol: 'GOLD', type: 'BUY', entry: 'IN', volume: 0.05, price: 1800, profit: 0, commission: -0.5, swap: 0 },
-  { connection_id: 'conn_a', ticket: 4, time: 4000, position_id: 101, symbol: 'GOLD', type: 'SELL', entry: 'OUT', volume: 0.05, price: 1780, profit: -10, commission: -0.5, swap: 0 },
-  { connection_id: 'conn_b', ticket: 5, time: 5000, position_id: 102, symbol: 'BTCUSD', type: 'BUY', entry: 'IN', volume: 0.01, price: 40000, profit: 0, commission: -2, swap: 0 },
-  { connection_id: 'conn_b', ticket: 6, time: 6000, position_id: 102, symbol: 'BTCUSD', type: 'SELL', entry: 'OUT', volume: 0.01, price: 41000, profit: 10, commission: -2, swap: 0 },
+  { connectionId: 'conn_a', ticket: 1, time: 1000, positionId: 100, symbol: 'EURUSD', type: 'BUY', entry: 'IN', volume: 0.1, price: 1.1, profit: 0, commission: -1, swap: 0 },
+  { connectionId: 'conn_a', ticket: 2, time: 2000, positionId: 100, symbol: 'EURUSD', type: 'SELL', entry: 'OUT', volume: 0.1, price: 1.12, profit: 20, commission: -1, swap: 0 },
+  { connectionId: 'conn_a', ticket: 3, time: 3000, positionId: 101, symbol: 'GOLD', type: 'BUY', entry: 'IN', volume: 0.05, price: 1800, profit: 0, commission: -0.5, swap: 0 },
+  { connectionId: 'conn_a', ticket: 4, time: 4000, positionId: 101, symbol: 'GOLD', type: 'SELL', entry: 'OUT', volume: 0.05, price: 1780, profit: -10, commission: -0.5, swap: 0 },
+  { connectionId: 'conn_b', ticket: 5, time: 5000, positionId: 102, symbol: 'BTCUSD', type: 'BUY', entry: 'IN', volume: 0.01, price: 40000, profit: 0, commission: -2, swap: 0 },
+  { connectionId: 'conn_b', ticket: 6, time: 6000, positionId: 102, symbol: 'BTCUSD', type: 'SELL', entry: 'OUT', volume: 0.01, price: 41000, profit: 10, commission: -2, swap: 0 },
 ];
 
 describe('stats.buildTrades', () => {
-  it('groups deals into closed round-trip trades by position_id', () => {
+  it('groups deals into closed round-trip trades by positionId', () => {
     const trades = buildTrades(sampleDeals);
     expect(trades).toHaveLength(3);
     expect(trades[0].symbol).toBe('EURUSD');
