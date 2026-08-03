@@ -12,6 +12,7 @@ import {
   ResponsiveContainer,
   Scatter,
   ScatterChart,
+  ReferenceLine,
   Tooltip,
   XAxis,
   YAxis,
@@ -19,7 +20,7 @@ import {
 import { Activity, CalendarDays, Clock, Gauge, TrendingDown, TrendingUp } from 'lucide-react';
 import api from '../lib/api';
 import { useCurrency } from '../lib/CurrencyContext';
-import type { AdvancedStats, RiskMetrics, SymbolAnalysis, TimeAnalysis } from '../lib/types';
+import type { AccountInfo, AdvancedStats, RiskMetrics, SymbolAnalysis, TimeAnalysis } from '../lib/types';
 
 const pct = (value = 0) => `${value.toFixed(1)}%`;
 
@@ -46,32 +47,40 @@ export default function Analytics() {
   const [time, setTime] = useState<TimeAnalysis | null>(null);
   const [symbols, setSymbols] = useState<SymbolAnalysis | null>(null);
   const [risk, setRisk] = useState<RiskMetrics | null>(null);
+  const [account, setAccount] = useState<AccountInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
-    (async () => {
+    const load = async () => {
       try {
-        const [a, t, s, r] = await Promise.all([
+        const [a, t, s, r, accountInfo] = await Promise.all([
           api.advancedStats(),
           api.timeAnalysis(),
           api.symbolAnalysis(),
           api.riskMetrics(),
+          api.accountInfo(),
         ]);
         if (!mounted) return;
         setAdvanced(a);
         setTime(t);
         setSymbols(s);
         setRisk(r);
+        setAccount(accountInfo);
       } catch (err) {
         if (mounted) setError(err instanceof Error ? err.message : 'Could not load analytics');
       } finally {
         if (mounted) setLoading(false);
       }
-    })();
+    };
+    load();
+    // Keep visualisations aligned with new deals and the current MT5 snapshot
+    // without requiring the trader to reload the analytics page.
+    const interval = window.setInterval(load, 15000);
     return () => {
       mounted = false;
+      window.clearInterval(interval);
     };
   }, []);
 
@@ -109,10 +118,13 @@ export default function Analytics() {
     [symbols]
   );
   const distributionData = useMemo(() => buildDistributionBins(dailyData.map((day) => day.profit)), [dailyData]);
-  const initialDeposit = useMemo(() => Math.max(0, Number(advanced?.netProfit || 0) * -1 + Number(risk?.totalRisk || 0) + 1000), [advanced, risk]);
-  const currentBalance = useMemo(() => Math.max(0, initialDeposit + Number(advanced?.netProfit || 0)), [advanced, initialDeposit]);
+  const liveAccount = account?.connections?.[0];
+  const accountCurrency = liveAccount?.account_currency || 'USD';
+  const initialDeposit = Number(liveAccount?.initialBalance || 0);
+  const currentBalance = Number(liveAccount?.balance || 0);
   const balanceDelta = useMemo(() => currentBalance - initialDeposit, [currentBalance, initialDeposit]);
   const fmtDollar = (n: number) => `${n >= 0 ? '+' : ''}${money(Math.abs(n))}`;
+  const fmtAccountPnl = (n: number) => `${n >= 0 ? '+' : '-'}${money(Math.abs(n), { fromCurrency: accountCurrency })}`;
 
   if (loading) {
     return <div className="grid min-h-[60vh] place-items-center font-mono text-[color:var(--muted-foreground)]">Loading analytics…</div>;
@@ -135,17 +147,17 @@ export default function Analytics() {
       <section className="mb-6 grid gap-3 lg:grid-cols-3">
         <div className="border border-[color:var(--border)] bg-[color:var(--card)] p-5">
           <div className="text-xs font-mono uppercase tracking-widest text-[color:var(--muted-foreground)]">Initial deposit</div>
-          <div className="mt-2 text-2xl font-semibold tracking-tight font-mono text-[color:var(--foreground)]">{money(initialDeposit)}</div>
-          <div className="mt-1 text-xs text-[color:var(--muted-foreground)]">First funding amount recorded for the account</div>
+          <div className="mt-2 text-2xl font-semibold tracking-tight font-mono text-[color:var(--foreground)]">{money(initialDeposit, { fromCurrency: accountCurrency })}</div>
+          <div className="mt-1 text-xs text-[color:var(--muted-foreground)]">First funding amount captured from MT5</div>
         </div>
         <div className="border border-[color:var(--border)] bg-[color:var(--card)] p-5">
           <div className="text-xs font-mono uppercase tracking-widest text-[color:var(--muted-foreground)]">Current balance</div>
-          <div className="mt-2 text-2xl font-semibold tracking-tight font-mono text-[color:var(--profit)]">{money(currentBalance)}</div>
-          <div className="mt-1 text-xs text-[color:var(--muted-foreground)]">Live equity-style balance from your realized performance</div>
+          <div className="mt-2 text-2xl font-semibold tracking-tight font-mono text-[color:var(--profit)]">{money(currentBalance, { fromCurrency: accountCurrency })}</div>
+          <div className="mt-1 text-xs text-[color:var(--muted-foreground)]">Current balance reported by MT5</div>
         </div>
         <div className="border border-[color:var(--border)] bg-[color:var(--card)] p-5">
           <div className="text-xs font-mono uppercase tracking-widest text-[color:var(--muted-foreground)]">Net change</div>
-          <div className={`mt-2 text-2xl font-semibold tracking-tight font-mono ${balanceDelta >= 0 ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`}>{fmtDollar(balanceDelta)}</div>
+          <div className={`mt-2 text-2xl font-semibold tracking-tight font-mono ${balanceDelta >= 0 ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`}>{fmtAccountPnl(balanceDelta)}</div>
           <div className="mt-1 text-xs text-[color:var(--muted-foreground)]">Difference between your deposit and current balance</div>
         </div>
       </section>
@@ -166,6 +178,7 @@ export default function Analytics() {
               <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
               <XAxis dataKey="date" tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} minTickGap={30} />
               <YAxis tickFormatter={(v) => `$${v}`} tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} width={60} />
+              <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.65} />
               <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(v) => money(Number(v))} />
               <Bar dataKey="profit" radius={[1, 1, 0, 0]}>
                 {dailyData.map((d, i) => (
@@ -183,6 +196,7 @@ export default function Analytics() {
               <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
               <XAxis dataKey="month" tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} minTickGap={20} />
               <YAxis tickFormatter={(v) => `$${v}`} tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} width={60} />
+              <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.65} />
               <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(v) => money(Number(v))} />
               <Bar dataKey="profit" radius={[1, 1, 0, 0]}>
                 {monthlyData.map((d, i) => (
@@ -200,6 +214,7 @@ export default function Analytics() {
               <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
               <XAxis dataKey="hour" tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
               <YAxis tickFormatter={(v) => `$${v}`} tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} width={60} />
+              <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.65} />
               <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(v) => money(Number(v))} />
               <Bar dataKey="profit" radius={[1, 1, 0, 0]}>
                 {hourlyData.map((d, i) => (
@@ -217,6 +232,7 @@ export default function Analytics() {
               <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
               <XAxis dataKey="day" tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
               <YAxis tickFormatter={(v) => `$${v}`} tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} width={60} />
+              <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.65} />
               <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(v) => money(Number(v))} />
               <Bar dataKey="profit" radius={[1, 1, 0, 0]}>
                 {dayOfWeek.map((d, i) => (
@@ -277,6 +293,7 @@ export default function Analytics() {
                 <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
                 <XAxis dataKey="date" tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} minTickGap={20} />
                 <YAxis tickFormatter={(v) => `$${v}`} tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} width={60} />
+                <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.65} />
                 <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(v) => money(Number(v))} />
                 <Line type="monotone" dataKey="cumulative" stroke="var(--primary)" strokeWidth={2} dot={false} />
               </LineChart>
@@ -291,6 +308,7 @@ export default function Analytics() {
                 <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
                 <XAxis dataKey="month" tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} minTickGap={20} />
                 <YAxis tickFormatter={(v) => `$${v}`} tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} width={60} />
+                <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.65} />
                 <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(v) => money(Number(v))} />
                 <Bar dataKey="delta" radius={[1, 1, 0, 0]}>
                   {monthlyContribution.map((item, index) => (

@@ -173,6 +173,18 @@ export default function Dashboard() {
 
   const liveAccount = account?.connections?.[0];
   const activePositions = liveAccount?.positions ?? [];
+  const mt5Currency = liveAccount?.account_currency || 'USD';
+  // MT5 trade rows must show the terminal's native account amount exactly.
+  // They must not be converted into the dashboard's display currency.
+  const fmtMt5Pnl = (value = 0) => {
+    const amount = Number(value) || 0;
+    const formatted = new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: mt5Currency,
+      maximumFractionDigits: 2,
+    }).format(Math.abs(amount));
+    return `${amount >= 0 ? '+' : '-'}${formatted}`;
+  };
   const floatingPl = useMemo(() => {
     const fb = liveAccount?.floatingPl;
     const bal = liveAccount?.balance;
@@ -328,7 +340,7 @@ export default function Dashboard() {
             value={account?.connections?.[0]?.equity ?? null}
             currency={displayCurrency}
             fromCurrency={account?.connections?.[0]?.account_currency || 'USD'}
-            detail={`${openPositionCount} open positions${floatingPl != null ? ` · Floating P&L ${fmtDollar(floatingPl)}` : ''}`}
+            detail={`${openPositionCount} open positions${floatingPl != null ? ` · Floating P&L ${fmtMt5Pnl(floatingPl)}` : ''}`}
             onClick={() => goToDetail('equity')}
           />
           <AccountCard
@@ -724,7 +736,7 @@ export default function Dashboard() {
                       </td>
                       <td className="px-4 py-3 font-mono text-[color:var(--foreground)]">{position.volume}</td>
                       <td className="px-4 py-3 text-xs font-mono text-[color:var(--muted-foreground)]">{position.time ? date(position.time, profileTimezone) : '—'}</td>
-                      <td className={`px-4 py-3 text-right font-mono font-semibold ${position.profit >= 0 ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`}>{fmtDollar(position.profit)}</td>
+                      <td className={`px-4 py-3 text-right font-mono font-semibold ${position.profit >= 0 ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`}>{fmtMt5Pnl(position.profit)}</td>
                     </tr>
                   );
                 }) : filteredDeals.filter((deal) => !isDealOpen(deal)).map((deal) => {
@@ -736,7 +748,7 @@ export default function Dashboard() {
                       <td className="px-4 py-3"><span className={`text-xs font-mono px-1.5 py-0.5 border ${deal.type?.startsWith('BUY') ? 'border-[color:var(--profit)] text-[color:var(--profit)]' : 'border-[color:var(--loss)] text-[color:var(--loss)]'}`}>{deal.type || 'UNKNOWN'}</span></td>
                       <td className="px-4 py-3 font-mono text-[color:var(--foreground)]">{deal.volume}</td>
                       <td className="px-4 py-3 text-xs font-mono text-[color:var(--muted-foreground)]">{date(deal.time, profileTimezone)}</td>
-                      <td className={`px-4 py-3 text-right font-mono font-semibold ${displayProfit >= 0 ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`}>{fmtDollar(displayProfit)}</td>
+                      <td className={`px-4 py-3 text-right font-mono font-semibold ${displayProfit >= 0 ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`}>{fmtMt5Pnl(displayProfit)}</td>
                     </tr>
                   );
                 })}
