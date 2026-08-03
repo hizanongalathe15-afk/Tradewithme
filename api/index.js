@@ -746,6 +746,8 @@ async function handleAccountInfo(req, res, user) {
       if (!byConnection.has(hb.connectionId)) byConnection.set(hb.connectionId, hb);
     }
 
+    const latestHeartbeat = heartbeats.length > 0 ? heartbeats[0] : null;
+
     sendJson(res, {
       connections: (connections || []).map((c) => {
         const latestHeartbeat = byConnection.get(c.connectionId);
@@ -764,10 +766,11 @@ async function handleAccountInfo(req, res, user) {
           margin: latestHeartbeat?.margin ?? null,
           marginFree: latestHeartbeat?.marginFree ?? null,
           marginLevel: latestHeartbeat?.marginLevel ?? null,
+          floatingPl: latestHeartbeat?.floatingPl ?? null,
           lastUpdate,
         };
       }),
-      openPositions: openPositions.length,
+      openPositions: latestHeartbeat?.openPositions ?? openPositions.length,
       pendingOrders: pendingOrders.length,
       lastUpdate: Math.floor(Date.now() / 1000),
     });

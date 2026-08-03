@@ -203,6 +203,7 @@ export interface AccountConnectionInfo {
   margin: number | null;
   marginFree: number | null;
   marginLevel: number | null;
+  floatingPl: number | null;
   lastUpdate: number | null;
 }
 

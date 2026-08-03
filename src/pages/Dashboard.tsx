@@ -135,8 +135,28 @@ export default function Dashboard() {
       })),
     [summary]
   );
-  const pnlPositive = (summary?.netProfit || 0) >= 0;
-  const connected = status?.connected ?? false;
+  const openPositionIds = useMemo(() => {
+    const closingEntries = new Set(['OUT', 'INOUT', 'OUT_BY']);
+    const positionGroups = new Map<number | null, boolean>();
+    for (const d of deals) {
+      if (d.position_id == null) continue;
+      if (!positionGroups.has(d.position_id)) {
+        positionGroups.set(d.position_id, false);
+      }
+      if (closingEntries.has(d.entry || '')) {
+        positionGroups.set(d.position_id, true);
+      }
+    }
+    const openIds = new Set<number>();
+    for (const [posId, isClosed] of positionGroups.entries()) {
+      if (!isClosed && posId != null) openIds.add(posId);
+    }
+    return openIds;
+  }, [deals]);
+
+  const floatingPl = account?.connections?.[0]?.floatingPl ?? null;
+  const isDealOpen = (d: Deal) =>
+    d.entry === 'IN' && d.position_id != null && openPositionIds.has(d.position_id);
 
   // Build daily P&L from deals for the bar chart
   const dailyPnl = useMemo(() => {
@@ -264,7 +284,7 @@ export default function Dashboard() {
             label="Equity"
             value={account?.connections?.[0]?.equity ?? null}
             currency={account?.connections?.[0]?.account_currency || 'USD'}
-            detail={`${account?.openPositions ?? 0} open positions`}
+            detail={`${account?.openPositions ?? 0} open positions${floatingPl != null ? ` · Floating P&L ${fmtDollar(floatingPl)}` : ''}`}
           />
           <AccountCard
             icon={CircleDollarSign}
@@ -523,6 +543,7 @@ export default function Dashboard() {
               <tbody>
                 {filteredDeals.map((deal) => {
                   const net = (deal.profit || 0) + (deal.commission || 0) + (deal.swap || 0);
+                  const displayNet = isDealOpen(deal) && floatingPl != null ? floatingPl : net;
                   return (
                     <tr key={`${deal.ticket}-${deal.time}`} className="border-b border-[color:var(--border)] hover:bg-[color:var(--secondary)] transition-colors">
                       <td className="px-4 py-3 font-mono text-[color:var(--foreground)]">{deal.symbol}</td>
@@ -541,7 +562,7 @@ export default function Dashboard() {
                       </td>
                       <td className="px-4 py-3 font-mono text-[color:var(--foreground)]">{deal.volume}</td>
                       <td className="px-4 py-3 text-xs font-mono text-[color:var(--muted-foreground)]">{date(deal.time)}</td>
-                      <td className={`px-4 py-3 text-right font-mono font-semibold ${net >= 0 ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`}>{fmtDollar(net)}</td>
+                      <td className={`px-4 py-3 text-right font-mono font-semibold ${displayNet >= 0 ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`}>{fmtDollar(displayNet)}</td>
                     </tr>
                   );
                 })}
