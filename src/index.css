@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -7,7 +7,24 @@
 :root {
   color-scheme: dark;
   --accent-color: #22d3ee;
-  font-family: 'Inter', system-ui, sans-serif;
+  --background: #0d1117;
+  --foreground: #e6edf3;
+  --card: #161b22;
+  --card-foreground: #e6edf3;
+  --primary: #4c8ef7;
+  --primary-foreground: #ffffff;
+  --secondary: #21262d;
+  --secondary-foreground: #c9d1d9;
+  --muted: #1c2128;
+  --muted-foreground: #8b949e;
+  --accent: #4c8ef7;
+  --accent-foreground: #ffffff;
+  --border: #30363d;
+  --ring: #4c8ef7;
+  --profit: #3fb950;
+  --loss: #f85149;
+  --radius: 4px;
+  font-family: 'DM Sans', system-ui, sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -16,6 +33,23 @@
 
 html.light {
   color-scheme: light;
+  --background: #ffffff;
+  --foreground: #0d1117;
+  --card: #f6f8fa;
+  --card-foreground: #0d1117;
+  --primary: #1a56db;
+  --primary-foreground: #ffffff;
+  --secondary: #eef2f7;
+  --secondary-foreground: #374151;
+  --muted: #e5e9ef;
+  --muted-foreground: #6b7280;
+  --accent: #1a56db;
+  --accent-foreground: #ffffff;
+  --border: #d1d5db;
+  --ring: #1a56db;
+  --profit: #10b981;
+  --loss: #ef4444;
+  --radius: 4px;
 }
 
 ::selection {
@@ -26,7 +60,10 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-  font-family: 'Inter', system-ui, sans-serif;
+  font-family: 'DM Sans', system-ui, sans-serif;
+  background-color: var(--background);
+  color: var(--foreground);
+  transition: background-color 0.2s, color 0.2s;
 }
 
 button, [role='button'], .capsule-btn {
@@ -240,6 +277,15 @@ html.theme-anim *::after {
   animation: authCardIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+/* ---- Scrollbar ---- */
+::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+::-webkit-scrollbar-thumb:hover { background: var(--muted-foreground); }
+
 @media (prefers-reduced-motion: reduce) {
   .entropy-orb,
   .entropy-grid,
@@ -255,4 +301,3 @@ html.theme-anim *::after {
     opacity: 1 !important;
   }
 }
-

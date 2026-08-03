@@ -114,12 +114,12 @@ export default function Settings() {
   }
 
   if (loading) {
-    return <div className="grid min-h-[60vh] place-items-center text-slate-400">Loading settings…</div>;
+    return <div className="grid min-h-[60vh] place-items-center font-mono text-[color:var(--muted-foreground)]">Loading settings…</div>;
   }
 
   if (!settings) {
     return (
-      <div className="grid min-h-[60vh] place-items-center text-slate-400">
+      <div className="grid min-h-[60vh] place-items-center font-mono text-[color:var(--muted-foreground)]">
         Settings not available. Ensure your profile was created (try re-running the schema trigger).
       </div>
     );
@@ -130,38 +130,38 @@ export default function Settings() {
   return (
     <div>
       <header className="mb-7">
-        <p className="mb-1 text-xs font-semibold uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-300">Settings</p>
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Your preferences</h1>
-        <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+        <p className="mb-1 text-xs font-mono uppercase tracking-[.2em] text-[color:var(--primary)]">Settings</p>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl text-[color:var(--foreground)]">Your preferences</h1>
+        <p className="mt-2 text-sm text-[color:var(--muted-foreground)]">
           Profile, alert thresholds, quiet hours, and notification channels.
         </p>
       </header>
 
       {error && (
-        <div className="mb-5 rounded-xl border border-rose-400/30 bg-rose-400/10 px-4 py-3 text-sm text-rose-200">
+        <div className="mb-5 border border-[color:var(--loss)]/30 bg-[color:var(--loss)]/10 px-4 py-3 text-sm text-[color:var(--loss)]">
           {error}
         </div>
       )}
 
       <form onSubmit={handleSave} className="space-y-6">
         {/* Profile */}
-        <section className="rounded-2xl border border-white/10 bg-slate-950/60 p-6 backdrop-blur-xl">
-          <h2 className="mb-4 flex items-center gap-2 font-semibold">
-            <User className="h-4 w-4 text-cyan-300" />
+        <section className="border border-[color:var(--border)] bg-[color:var(--card)] p-6">
+          <h2 className="mb-4 flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">
+            <User className="h-4 w-4 text-[color:var(--primary)]" />
             Profile
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-sm text-slate-400">Display name</label>
+              <label className="mb-1 block text-sm text-[color:var(--muted-foreground)]">Display name</label>
               <input
                 type="text"
                 value={profile?.display_name || ''}
                 onChange={(e) => setProfile((p) => (p ? { ...p, display_name: e.target.value } : p))}
-                className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-slate-100 outline-none focus:border-cyan-300/50"
+                className="w-full border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-2.5 text-sm text-[color:var(--foreground)] outline-none focus:border-[color:var(--primary)]"
               />
             </div>
             <div>
-              <label className="mb-1 block text-sm text-slate-400">Timezone</label>
+              <label className="mb-1 block text-sm text-[color:var(--muted-foreground)]">Timezone</label>
               <select
                 value={profile?.timezone || 'UTC'}
                 onChange={(e) => {
@@ -169,46 +169,46 @@ export default function Settings() {
                   setProfile((p) => (p ? { ...p, timezone: value } : p));
                   setPreferredTimeZone(value);
                 }}
-                className="w-full rounded-full border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-slate-100 outline-none focus:border-cyan-300/50"
+                className="w-full border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-2.5 text-sm text-[color:var(--foreground)] outline-none focus:border-[color:var(--primary)]"
               >
                 {getTimeZoneOptions().map((tz) => (
-                  <option key={tz} value={tz} className="text-slate-900">
+                  <option key={tz} value={tz} className="text-[color:var(--foreground)]">
                     {tz}
                   </option>
                 ))}
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-sm text-slate-400">Accent color</label>
+              <label className="mb-1 block text-sm text-[color:var(--muted-foreground)]">Accent color</label>
               <div className="flex items-center gap-3">
                 <input
                   type="color"
                   value={accentColor}
                   onChange={(e) => setAccentColor(e.target.value)}
-                  className="h-10 w-14 cursor-pointer rounded-full border border-white/10 bg-transparent p-1"
+                  className="h-10 w-14 cursor-pointer border border-[color:var(--border)] bg-transparent p-1"
                 />
-                <span className="text-sm text-slate-400">Used for buttons, highlights, and mobile accents.</span>
+                <span className="text-sm text-[color:var(--muted-foreground)]">Used for buttons, highlights, and mobile accents.</span>
               </div>
             </div>
             <div className="sm:col-span-2">
-              <label className="mb-1 block text-sm text-slate-400">Account email</label>
+              <label className="mb-1 block text-sm text-[color:var(--muted-foreground)]">Account email</label>
               <input
                 type="email"
                 value={user?.email || ''}
                 disabled
-                className="w-full cursor-not-allowed rounded-lg border border-white/10 bg-white/[.02] px-4 py-2.5 text-sm text-slate-500 outline-none"
+                className="w-full cursor-not-allowed border border-[color:var(--border)] bg-[color:var(--secondary)] px-4 py-2.5 text-sm text-[color:var(--muted-foreground)] outline-none"
               />
             </div>
           </div>
         </section>
 
         {/* Public share */}
-        <section className="rounded-2xl border border-white/10 bg-slate-950/60 p-6 backdrop-blur-xl">
-          <h2 className="mb-4 flex items-center gap-2 font-semibold">
-            <Link2 className="h-4 w-4 text-cyan-300" />
+        <section className="border border-[color:var(--border)] bg-[color:var(--card)] p-6">
+          <h2 className="mb-4 flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">
+            <Link2 className="h-4 w-4 text-[color:var(--primary)]" />
             Public share link
           </h2>
-          <p className="mb-4 text-sm text-slate-400">
+          <p className="mb-4 text-sm text-[color:var(--muted-foreground)]">
             Generate a read-only link to share your trading journey. Anyone with the link can view your stats and trades — no login or password needed. You can revoke it anytime.
           </p>
 
@@ -216,7 +216,7 @@ export default function Settings() {
             <button
               onClick={() => setConfirmCreate(true)}
               disabled={shareBusy}
-              className="inline-flex items-center gap-2 rounded-lg bg-cyan-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-cyan-400 disabled:opacity-50"
+              className="inline-flex items-center gap-2 bg-[color:var(--primary)] px-4 py-2.5 text-sm font-mono text-[color:var(--primary-foreground)] hover:opacity-90 disabled:opacity-50"
             >
               <Link2 className="h-4 w-4" />
               {shareBusy ? 'Generating…' : 'Generate share link'}
@@ -227,24 +227,24 @@ export default function Settings() {
                 <input
                   readOnly
                   value={`${window.location.origin}/share/${shareToken}`}
-                  className="w-full flex-1 rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 font-mono text-xs text-slate-200 outline-none"
+                  className="w-full flex-1 border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-2.5 font-mono text-xs text-[color:var(--foreground)] outline-none"
                 />
                 <button
                   onClick={copyShareLink}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-white/10 px-4 py-2.5 text-sm text-slate-300 hover:bg-white/10"
+                  className="inline-flex items-center justify-center gap-2 border border-[color:var(--border)] px-4 py-2.5 text-sm font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]"
                 >
-                  {copied ? <Check className="h-4 w-4 text-emerald-300" /> : <Copy className="h-4 w-4" />}
+                  {copied ? <Check className="h-4 w-4 text-[color:var(--profit)]" /> : <Copy className="h-4 w-4" />}
                   {copied ? 'Copied' : 'Copy'}
                 </button>
               </div>
-              <div className="flex items-center gap-2 text-xs text-emerald-300">
-                <span className="h-2 w-2 rounded-full bg-emerald-400" />
+              <div className="flex items-center gap-2 text-xs font-mono text-[color:var(--profit)]">
+                <span className="h-2 w-2 rounded-full bg-[color:var(--profit)]" />
                 Share link is active
               </div>
               <button
                 onClick={() => setConfirmRevoke(true)}
                 disabled={shareBusy}
-                className="inline-flex items-center gap-2 rounded-lg border border-rose-400/30 bg-rose-400/10 px-4 py-2.5 text-sm font-semibold text-rose-300 hover:bg-rose-400/20 disabled:opacity-50"
+                className="inline-flex items-center gap-2 border border-[color:var(--loss)]/30 bg-[color:var(--loss)]/10 px-4 py-2.5 text-sm font-mono text-[color:var(--loss)] hover:bg-[color:var(--loss)]/20 disabled:opacity-50"
               >
                 <Trash2 className="h-4 w-4" />
                 {shareBusy ? 'Revoking…' : 'Revoke share link'}
@@ -254,9 +254,9 @@ export default function Settings() {
         </section>
 
         {/* Alert thresholds */}
-        <section className="rounded-2xl border border-white/10 bg-slate-950/60 p-6 backdrop-blur-xl">
-          <h2 className="mb-4 flex items-center gap-2 font-semibold">
-            <ShieldAlert className="h-4 w-4 text-amber-300" />
+        <section className="border border-[color:var(--border)] bg-[color:var(--card)] p-6">
+          <h2 className="mb-4 flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">
+            <ShieldAlert className="h-4 w-4 text-[color:var(--loss)]" />
             Alert thresholds
           </h2>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -270,18 +270,18 @@ export default function Settings() {
         </section>
 
         {/* Quiet hours */}
-        <section className="rounded-2xl border border-white/10 bg-slate-950/60 p-6 backdrop-blur-xl">
-          <h2 className="mb-4 flex items-center gap-2 font-semibold">
-            <SettingsIcon className="h-4 w-4 text-cyan-300" />
+        <section className="border border-[color:var(--border)] bg-[color:var(--card)] p-6">
+          <h2 className="mb-4 flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">
+            <SettingsIcon className="h-4 w-4 text-[color:var(--primary)]" />
             Quiet hours
           </h2>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            <label className="flex items-center gap-2 text-sm text-slate-300">
+            <label className="flex items-center gap-2 text-sm text-[color:var(--foreground)]">
               <input
                 type="checkbox"
                 checked={settings.quiet_hours_enabled}
                 onChange={(e) => set({ quiet_hours_enabled: e.target.checked })}
-                className="h-4 w-4 accent-cyan-400"
+                className="h-4 w-4 accent-[color:var(--primary)]"
               />
               Enable quiet hours
             </label>
@@ -291,57 +291,57 @@ export default function Settings() {
                 value={settings.quiet_hours_start}
                 onChange={(e) => set({ quiet_hours_start: e.target.value })}
                 disabled={!settings.quiet_hours_enabled}
-                className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-100 outline-none focus:border-cyan-300/50 disabled:opacity-40"
+                className="border border-[color:var(--border)] bg-[color:var(--background)] px-3 py-2 text-sm text-[color:var(--foreground)] outline-none focus:border-[color:var(--primary)] disabled:opacity-40"
               />
-              <span className="text-slate-500">to</span>
+              <span className="text-[color:var(--muted-foreground)]">to</span>
               <input
                 type="time"
                 value={settings.quiet_hours_end}
                 onChange={(e) => set({ quiet_hours_end: e.target.value })}
                 disabled={!settings.quiet_hours_enabled}
-                className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-100 outline-none focus:border-cyan-300/50 disabled:opacity-40"
+                className="border border-[color:var(--border)] bg-[color:var(--background)] px-3 py-2 text-sm text-[color:var(--foreground)] outline-none focus:border-[color:var(--primary)] disabled:opacity-40"
               />
             </div>
           </div>
         </section>
 
         {/* Notification channels */}
-        <section className="rounded-2xl border border-white/10 bg-slate-950/60 p-6 backdrop-blur-xl">
-          <h2 className="mb-4 flex items-center gap-2 font-semibold">
-            <ShieldAlert className="h-4 w-4 text-cyan-300" />
+        <section className="border border-[color:var(--border)] bg-[color:var(--card)] p-6">
+          <h2 className="mb-4 flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">
+            <ShieldAlert className="h-4 w-4 text-[color:var(--primary)]" />
             Notification channels
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <ToggleRow label="In-app / push" description="Show alerts in the dashboard" checked={settings.notify_push} onChange={(v) => set({ notify_push: v })} />
             <ToggleRow label="Email" description="Send alert emails" checked={settings.notify_email} onChange={(v) => set({ notify_email: v })} />
             <ToggleRow label="Telegram" description="Send alerts to Telegram" checked={settings.notify_telegram} onChange={(v) => set({ notify_telegram: v })} />
-            <div className="rounded-xl border border-white/10 bg-white/[.03] p-4">
-              <label className="mb-1 block text-sm text-slate-400">Email address</label>
+            <div className="border border-[color:var(--border)] bg-[color:var(--background)] p-4">
+              <label className="mb-1 block text-sm text-[color:var(--muted-foreground)]">Email address</label>
               <input
                 type="email"
                 value={settings.email || ''}
                 onChange={(e) => set({ email: e.target.value })}
                 placeholder="you@example.com"
-                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-100 outline-none focus:border-cyan-300/50"
+                className="w-full border border-[color:var(--border)] bg-[color:var(--background)] px-3 py-2 text-sm text-[color:var(--foreground)] outline-none focus:border-[color:var(--primary)]"
               />
             </div>
-            <div className="rounded-xl border border-white/10 bg-white/[.03] p-4">
-              <label className="mb-1 block text-sm text-slate-400">Telegram chat ID</label>
+            <div className="border border-[color:var(--border)] bg-[color:var(--background)] p-4">
+              <label className="mb-1 block text-sm text-[color:var(--muted-foreground)]">Telegram chat ID</label>
               <input
                 type="text"
                 value={settings.telegram_chat_id || ''}
                 onChange={(e) => set({ telegram_chat_id: e.target.value })}
                 placeholder="123456789"
-                className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-100 outline-none focus:border-cyan-300/50"
+                className="w-full border border-[color:var(--border)] bg-[color:var(--background)] px-3 py-2 text-sm text-[color:var(--foreground)] outline-none focus:border-[color:var(--primary)]"
               />
             </div>
           </div>
         </section>
 
         {/* Event types */}
-        <section className="rounded-2xl border border-white/10 bg-slate-950/60 p-6 backdrop-blur-xl">
-          <h2 className="mb-4 flex items-center gap-2 font-semibold">
-            <ShieldAlert className="h-4 w-4 text-cyan-300" />
+        <section className="border border-[color:var(--border)] bg-[color:var(--card)] p-6">
+          <h2 className="mb-4 flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">
+            <ShieldAlert className="h-4 w-4 text-[color:var(--primary)]" />
             Alert events
           </h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -360,13 +360,13 @@ export default function Settings() {
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 rounded-lg bg-white px-5 py-2.5 text-sm font-semibold text-slate-950 hover:bg-cyan-100 disabled:opacity-50"
+            className="inline-flex items-center gap-2 bg-[color:var(--primary)] px-5 py-2.5 text-sm font-mono text-[color:var(--primary-foreground)] hover:opacity-90 disabled:opacity-50"
           >
             {saving ? 'Saving…' : <Save className="h-4 w-4" />}
             Save settings
           </button>
           {saved && (
-            <span className="inline-flex items-center gap-1.5 text-sm text-emerald-300">
+            <span className="inline-flex items-center gap-1.5 text-sm font-mono text-[color:var(--profit)]">
               <Check className="h-4 w-4" />
               Saved
             </span>
@@ -406,13 +406,13 @@ export default function Settings() {
 function NumberField({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
   return (
     <div>
-      <label className="mb-1 block text-sm text-slate-400">{label}</label>
+      <label className="mb-1 block text-sm text-[color:var(--muted-foreground)]">{label}</label>
       <input
         type="number"
         step="any"
         value={value}
         onChange={(e) => onChange(parseFloat(e.target.value) || 0)}
-        className="w-full rounded-lg border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-slate-100 outline-none focus:border-cyan-300/50"
+        className="w-full border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-2.5 text-sm text-[color:var(--foreground)] outline-none focus:border-[color:var(--primary)]"
       />
     </div>
   );
@@ -430,16 +430,16 @@ function ToggleRow({
   onChange: (v: boolean) => void;
 }) {
   return (
-    <label className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[.03] p-4">
+    <label className="flex items-center justify-between border border-[color:var(--border)] bg-[color:var(--background)] p-4">
       <div>
-        <div className="text-sm text-slate-200">{label}</div>
-        {description && <div className="mt-0.5 text-xs text-slate-500">{description}</div>}
+        <div className="text-sm text-[color:var(--foreground)]">{label}</div>
+        {description && <div className="mt-0.5 text-xs text-[color:var(--muted-foreground)]">{description}</div>}
       </div>
       <input
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
-        className="h-4 w-4 accent-cyan-400"
+        className="h-4 w-4 accent-[color:var(--primary)]"
       />
     </label>
   );

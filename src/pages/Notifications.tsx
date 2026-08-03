@@ -5,7 +5,6 @@ import {
   BellOff,
   CheckCheck,
   ChevronRight,
-  CircleAlert,
   Info,
   ShieldAlert,
 } from 'lucide-react';
@@ -15,9 +14,9 @@ import { formatWithTimezone } from '../lib/timezone';
 import ConfirmDialog from '../components/ConfirmDialog';
 
 const severityStyles: Record<Notification['severity'], string> = {
-  info: 'border-cyan-300/20 bg-cyan-300/5 text-cyan-700 dark:text-cyan-200',
-  warning: 'border-amber-300/20 bg-amber-300/5 text-amber-700 dark:text-amber-200',
-  critical: 'border-rose-400/20 bg-rose-400/5 text-rose-700 dark:text-rose-200',
+  info: 'border-[color:var(--primary)]/30 bg-[color:var(--primary)]/5 text-[color:var(--primary)]',
+  warning: 'border-[color:var(--loss)]/30 bg-[color:var(--loss)]/5 text-[color:var(--loss)]',
+  critical: 'border-[color:var(--loss)]/30 bg-[color:var(--loss)]/5 text-[color:var(--loss)]',
 };
 
 const severityIcon: Record<Notification['severity'], typeof Info> = {
@@ -55,7 +54,7 @@ export default function Notifications() {
   }, []);
 
   useEffect(() => {
-load();
+    load();
     setDesktopEnabled('Notification' in window && Notification.permission === 'granted');
   }, [load]);
 
@@ -85,9 +84,9 @@ load();
   return (
     <div>
       <header className="mb-7">
-        <p className="mb-1 text-xs font-semibold uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-300">Alerts</p>
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Notifications</h1>
-        <p className="mt-2 text-sm text-slate-500">
+        <p className="mb-1 text-xs font-mono uppercase tracking-[.2em] text-[color:var(--primary)]">Alerts</p>
+        <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl text-[color:var(--foreground)]">Notifications</h1>
+        <p className="mt-2 text-sm text-[color:var(--muted-foreground)]">
           In-app alert history for your trades, connection status, and risk events — updates in real time.
         </p>
       </header>
@@ -95,19 +94,19 @@ load();
       <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <button
           onClick={requestDesktopPermission}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/10"
+          className="inline-flex items-center gap-2 border border-[color:var(--border)] px-4 py-2.5 text-sm font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]"
         >
-          {desktopEnabled ? <Bell className="h-4 w-4 text-emerald-500 dark:text-emerald-300" /> : <BellOff className="h-4 w-4 text-slate-400" />}
+          {desktopEnabled ? <Bell className="h-4 w-4 text-[color:var(--profit)]" /> : <BellOff className="h-4 w-4 text-[color:var(--muted-foreground)]" />}
           {desktopEnabled ? 'Desktop notifications enabled' : 'Enable desktop notifications'}
         </button>
         <div className="flex items-center gap-3">
-          <span className="text-sm text-slate-500">
+          <span className="text-sm font-mono text-[color:var(--muted-foreground)]">
             {unread} unread · {notifications.length} total
           </span>
           <button
             onClick={() => setConfirmMarkAll(true)}
             disabled={unread === 0}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-600 hover:bg-slate-100 disabled:opacity-40 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/10"
+            className="inline-flex items-center gap-1.5 border border-[color:var(--border)] px-3 py-2 text-xs font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)] disabled:opacity-40"
           >
             <CheckCheck className="h-3.5 w-3.5" />
             Mark all read
@@ -116,17 +115,17 @@ load();
       </div>
 
       {error && (
-        <div className="mb-5 rounded-xl border border-rose-400/30 bg-rose-400/10 px-4 py-3 text-sm text-rose-700 dark:text-rose-200">
+        <div className="mb-5 border border-[color:var(--loss)]/30 bg-[color:var(--loss)]/10 px-4 py-3 text-sm text-[color:var(--loss)]">
           {error}
         </div>
       )}
 
       {loading ? (
-        <div className="grid min-h-32 place-items-center text-sm text-slate-500">Loading…</div>
+        <div className="grid min-h-32 place-items-center font-mono text-sm text-[color:var(--muted-foreground)]">Loading…</div>
       ) : notifications.length === 0 ? (
-        <div className="grid min-h-40 place-items-center rounded-2xl border border-dashed border-slate-300 bg-white/60 text-center text-sm text-slate-500 dark:border-white/10 dark:bg-slate-950/40">
+        <div className="grid min-h-40 place-items-center border border-dashed border-[color:var(--border)] bg-[color:var(--card)] text-center text-sm text-[color:var(--muted-foreground)]">
           <div>
-            <Bell className="mx-auto mb-3 h-8 w-8 text-slate-400" />
+            <Bell className="mx-auto mb-3 h-8 w-8 text-[color:var(--muted-foreground)]" />
             No notifications yet. Alerts will appear here when trades close, risk limits are hit, or your MT5 disconnects.
           </div>
         </div>
@@ -138,24 +137,24 @@ load();
               <button
                 key={n.id}
                 onClick={() => !n.read && markOneRead(n.id)}
-                className={`w-full rounded-xl border p-4 text-left transition hover:bg-black/[.03] dark:hover:bg-white/[.04] ${severityStyles[n.severity]} ${n.read ? 'opacity-60' : ''}`}
+                className={`w-full border p-4 text-left transition hover:bg-[color:var(--secondary)] ${severityStyles[n.severity]} ${n.read ? 'opacity-60' : ''}`}
               >
                 <div className="flex items-start gap-3">
                   <Icon className="mt-0.5 h-4 w-4 shrink-0" />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-medium text-slate-800 dark:text-slate-100">{n.title}</span>
-                      <span className="rounded-full bg-slate-900/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                      <span className="font-medium text-[color:var(--foreground)]">{n.title}</span>
+                      <span className="border border-[color:var(--border)] bg-[color:var(--background)] px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider text-[color:var(--muted-foreground)]">
                         {typeLabels[n.type] || n.type}
                       </span>
-                      {!n.read && <span className="h-1.5 w-1.5 rounded-full bg-cyan-500 dark:bg-cyan-300" />}
+                      {!n.read && <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--primary)]" />}
                     </div>
-                    <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">{n.body}</p>
-                    <p className="mt-2 text-xs text-slate-500">
+                    <p className="mt-1 text-sm text-[color:var(--muted-foreground)]">{n.body}</p>
+                    <p className="mt-2 text-xs font-mono text-[color:var(--muted-foreground)]">
                       {formatWithTimezone(n.created_at, { dateStyle: 'medium', timeStyle: 'short' })}
                     </p>
                   </div>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-slate-500" />
+                  <ChevronRight className="h-4 w-4 shrink-0 text-[color:var(--muted-foreground)]" />
                 </div>
               </button>
             );
@@ -174,4 +173,3 @@ load();
     </div>
   );
 }
-
