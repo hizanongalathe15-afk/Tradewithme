@@ -412,10 +412,14 @@ export default function Dashboard() {
                       <td className="py-3.5">
                         <span
                           className={`rounded-md px-2 py-1 text-[11px] font-medium ${
-                            deal.type === 'BUY' ? 'bg-emerald-400/10 text-emerald-300' : 'bg-rose-400/10 text-rose-300'
+                            deal.type?.startsWith('BUY')
+                              ? 'bg-emerald-400/10 text-emerald-300'
+                              : deal.type?.startsWith('SELL')
+                              ? 'bg-rose-400/10 text-rose-300'
+                              : 'bg-slate-700/10 text-slate-300'
                           }`}
                         >
-                          {deal.type}
+                          {deal.type || 'UNKNOWN'}
                         </span>
                       </td>
                       <td className="py-3.5 text-slate-300">{deal.volume}</td>

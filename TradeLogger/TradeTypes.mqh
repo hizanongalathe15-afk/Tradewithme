@@ -56,6 +56,12 @@ string DealTypeToStr(ENUM_DEAL_TYPE t)
    {
       case DEAL_TYPE_BUY:                     return "BUY";
       case DEAL_TYPE_SELL:                    return "SELL";
+      case DEAL_TYPE_BUY_LIMIT:               return "BUY_LIMIT";
+      case DEAL_TYPE_SELL_LIMIT:              return "SELL_LIMIT";
+      case DEAL_TYPE_BUY_STOP:                return "BUY_STOP";
+      case DEAL_TYPE_SELL_STOP:               return "SELL_STOP";
+      case DEAL_TYPE_BUY_STOP_LIMIT:          return "BUY_STOP_LIMIT";
+      case DEAL_TYPE_SELL_STOP_LIMIT:         return "SELL_STOP_LIMIT";
       case DEAL_TYPE_BALANCE:                 return "BALANCE";
       case DEAL_TYPE_CREDIT:                  return "CREDIT";
       case DEAL_TYPE_CHARGE:                  return "CHARGE";
