@@ -90,7 +90,7 @@ export interface DealFilters {
 }
 
 const api = {
-  me: () => getJson<{ user: { id: string; email?: string; created_at?: string }; profile: Profile; connections: Mt5Connection[]; unreadNotifications: number }>('/api/me'),
+  me: () => getJson<{ user: { id: string; email?: string; created_at?: string; avatar_url?: string | null }; profile: Profile; connections: Mt5Connection[]; unreadNotifications: number }>('/api/me'),
 
   // Public service health is intentionally limited to API/database availability.
   health: async () => {
@@ -136,6 +136,12 @@ const api = {
     getJson<{ notifications: Notification[] }>(`/api/notifications?limit=${limit}`),
   markNotificationsRead: (ids?: string[]) =>
     postJson<{ ok: boolean }>('/api/notifications/read', { ids }),
+  deleteNotification: (id: string) => deleteReq<{ ok: boolean }>(`/api/notifications/${id}`),
+
+  // QR auth
+  createQrChallenge: () => postJson<{ challengeId: string; expiresAt: string; approveUrl: string; approvePath: string }>('/api/auth/qr', {}),
+  qrChallengeStatus: (id: string) => getJson<{ status: string; access_token?: string; user?: any }>(`/api/auth/qr/${id}`),
+  approveQrChallenge: (id: string) => postJson<{ ok: boolean; status: string }>(`/api/auth/qr/${id}/approve`, {}),
 
   // Public share
   getShare: () => getJson<{ shareToken: string | null; shareEnabled: boolean }>('/api/share'),

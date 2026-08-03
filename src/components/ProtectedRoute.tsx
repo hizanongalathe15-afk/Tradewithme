@@ -5,12 +5,12 @@ import { useAuth } from '../lib/AuthContext';
 export default function ProtectedRoute({ children }: { children: ReactNode }) {
   const { user, loading, recoveryMode } = useAuth();
 
-  if (loading) {
+  if (loading && !user) {
     return (
-      <div className="grid min-h-screen place-items-center bg-[#060b16] text-slate-400">
-        <div className="flex items-center gap-3">
-          <span className="h-5 w-5 animate-spin rounded-full border-2 border-slate-600 border-t-cyan-300" />
-          Loading your workspace…
+      <div className="grid min-h-screen place-items-center bg-[color:var(--background)] text-[color:var(--muted-foreground)]">
+        <div className="flex flex-col items-center gap-4">
+          <span className="h-12 w-12 animate-spin rounded-full border-[3px] border-[color:var(--border)] border-t-[color:var(--primary)]" />
+          <span className="text-sm">Loading your workspace…</span>
         </div>
       </div>
     );
@@ -20,11 +20,9 @@ export default function ProtectedRoute({ children }: { children: ReactNode }) {
     return <Navigate to="/login" replace />;
   }
 
-  // Password-recovery sessions should finish resetting before using the app
   if (recoveryMode) {
     return <Navigate to="/auth/update-password" replace />;
   }
 
   return <>{children}</>;
 }
-

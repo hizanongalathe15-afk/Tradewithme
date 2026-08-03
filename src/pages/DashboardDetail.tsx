@@ -3,6 +3,8 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, BarChart3, CircleDollarSign, DollarSign, RefreshCw, ShieldAlert, TrendingUp, Wallet } from 'lucide-react';
 import api from '../lib/api';
 import { formatCurrencyWithConversion, getStoredDisplayCurrency, setStoredDisplayCurrency, normalizeCurrencyCode } from '../lib/currency';
+import { useCurrency } from '../lib/CurrencyContext';
+import CurrencyPicker from '../components/CurrencyPicker';
 import type { AccountInfo, Deal, LiveStatus, RiskMetrics, Summary } from '../lib/types';
 import { formatWithTimezone, getPreferredTimeZone } from '../lib/timezone';
 
@@ -26,6 +28,10 @@ export default function DashboardDetail() {
   const [loading, setLoading] = useState(true);
   const [profileTimezone, setProfileTimezone] = useState<string | null>(null);
   const [displayCurrency, setDisplayCurrency] = useState(getStoredDisplayCurrency('USD'));
+  const { currency: ctxCurrency, setCurrency } = useCurrency();
+  useEffect(() => {
+    setDisplayCurrency(ctxCurrency);
+  }, [ctxCurrency]);
 
   useEffect(() => {
     let mounted = true;
@@ -170,6 +176,7 @@ export default function DashboardDetail() {
   const handleCurrencyChange = (currency: string) => {
     setDisplayCurrency(currency);
     setStoredDisplayCurrency(currency);
+    setCurrency(currency);
   };
 
   return (
@@ -187,7 +194,8 @@ export default function DashboardDetail() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <select value={displayCurrency} onChange={(event) => handleCurrencyChange(event.target.value)} className="border border-[color:var(--border)] bg-[color:var(--background)] px-3 py-2 text-sm text-[color:var(--foreground)]">
+            <CurrencyPicker />
+            <select value={displayCurrency} onChange={(event) => handleCurrencyChange(event.target.value)} className="border border-[color:var(--border)] bg-[color:var(--background)] px-3 py-2 text-sm text-[color:var(--foreground)] sr-only" aria-hidden>
               <option value="USD">USD</option>
               <option value="EUR">EUR</option>
               <option value="GBP">GBP</option>

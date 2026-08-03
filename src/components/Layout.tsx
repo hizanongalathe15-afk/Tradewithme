@@ -22,6 +22,7 @@ import Logo from './Logo';
 import ThemeToggle from './ThemeToggle';
 import SearchDialog, { useSearchShortcut } from './SearchDialog';
 import SiteFooter from './SiteFooter';
+import CurrencyPicker from './CurrencyPicker';
 
 const navItems = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -100,7 +101,9 @@ export default function Layout({ children }: { children: ReactNode }) {
           title={compact ? 'Account settings' : undefined}
           className={({ isActive }) => `workspace-nav-item ${compact ? 'justify-center px-2' : 'gap-3 px-3'} ${isActive ? 'workspace-nav-item-active' : ''}`}
         >
-          <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[color:var(--primary)] text-xs font-bold text-[color:var(--primary-foreground)]">{initial}</div>
+          <div className="grid h-7 w-7 shrink-0 place-items-center overflow-hidden rounded-full bg-[color:var(--primary)] text-xs font-bold text-[color:var(--primary-foreground)]">
+            {user?.avatar_url ? <img src={user.avatar_url} alt="" className="h-full w-full object-cover" /> : initial}
+          </div>
           {!compact && <span className="min-w-0 truncate">{userName}</span>}
         </NavLink>
       </div>
@@ -137,6 +140,7 @@ export default function Layout({ children }: { children: ReactNode }) {
               <kbd>⌘ K</kbd>
             </button>
             <button onClick={() => setSearchOpen(true)} className="workspace-icon-button ml-auto grid md:hidden" aria-label="Search"><Search className="h-5 w-5" /></button>
+            <CurrencyPicker compact className="hidden sm:block" />
             <ThemeToggle />
             <div className="relative" ref={accountRef}>
               <button type="button" onClick={() => setAccountOpen((open) => !open)} className="workspace-account-trigger" aria-expanded={accountOpen}>

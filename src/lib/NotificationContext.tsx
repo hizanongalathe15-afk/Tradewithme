@@ -44,16 +44,19 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       const unread = notifications.filter((n) => !n.read);
       setUnreadCount(unread.length);
 
-      if ('Notification' in window && Notification.permission === 'granted') {
+      if ('Notification' in window && Notification.permission === 'granted' && localStorage.getItem('tradelogger:desktop-notifications') !== '0') {
         const newUnread = unread.filter((n) => !seenIds.current.has(n.id));
         newUnread.forEach((n) => {
           seenIds.current.add(n.id);
           saveSeenIds(seenIds.current);
-            new Notification(n.title, {
+          new Notification(n.title, {
             body: n.body,
             icon: '/favicons/favicon-32x32.png',
             tag: n.type,
           });
+          if (localStorage.getItem('tradelogger:notify-vibration') !== '0' && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+            navigator.vibrate?.(35);
+          }
         });
       }
     } catch {

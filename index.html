@@ -68,16 +68,24 @@
       }
       .tl-loader__icon {
         position: relative;
-        width: 220px;
-        height: 220px;
+        width: 160px;
+        height: 160px;
         display: grid;
         place-items: center;
+        border-radius: 9999px;
+        border: 3px solid rgba(148, 163, 184, 0.25);
+        border-top-color: #22d3ee;
+        animation: tlSpin 1s linear infinite;
       }
       .tl-loader__icon img {
-        width: 180px;
-        height: 180px;
+        width: 96px;
+        height: 96px;
         object-fit: contain;
+        border-radius: 9999px;
         animation: tlLogoHeartbeat 2.4s ease-in-out 0.2s infinite;
+      }
+      @keyframes tlSpin {
+        to { transform: rotate(360deg); }
       }
       .tl-loader__bar--1 { animation: tlBarDraw 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
       .tl-loader__bar   { transform-origin: bottom center; }

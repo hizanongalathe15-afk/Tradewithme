@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { getToken, clearSession, getStoredUser, applySession, type AuthTokens } from './auth';
+import { getToken, clearSession, getStoredUser, applySession, setStoredUser, type AuthTokens } from './auth';
 import type { User } from './types';
+import api from './api';
 
 interface AuthContextValue {
   user: User | null;
@@ -9,6 +10,8 @@ interface AuthContextValue {
   clearRecoveryMode: () => void;
   login: (tokens: AuthTokens) => void;
   signOut: () => Promise<void>;
+  updateUser: (patch: Partial<User>) => void;
+  refreshUser: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue>({
@@ -18,6 +21,8 @@ const AuthContext = createContext<AuthContextValue>({
   clearRecoveryMode: () => {},
   login: () => {},
   signOut: async () => {},
+  updateUser: () => {},
+  refreshUser: async () => {},
 });
 
 function toAppUser(userData: { id: string; username?: string; display_name?: string; created_at?: string; avatar_url?: string | null } | null): User | null {
@@ -31,12 +36,6 @@ function toAppUser(userData: { id: string; username?: string; display_name?: str
   };
 }
 
-/**
- * The server includes the user's identity in its signed JWT. This fallback
- * keeps a successful sign-in usable if localStorage cannot persist the
- * optional user record (or an older API response omits its `user` field).
- * The API still verifies the token for every protected request.
- */
 function userFromToken(token: string | null): User | null {
   if (!token) return null;
 
@@ -44,7 +43,13 @@ function userFromToken(token: string | null): User | null {
     const payload = token.split('.')[1];
     if (!payload) return null;
     const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
-    const json = JSON.parse(atob(base64 + '='.repeat((4 - (base64.length % 4)) % 4))) as { sub?: unknown; username?: unknown; displayName?: unknown; iat?: unknown; avatar_url?: unknown };
+    const json = JSON.parse(atob(base64 + '='.repeat((4 - (base64.length % 4)) % 4))) as {
+      sub?: unknown;
+      username?: unknown;
+      displayName?: unknown;
+      iat?: unknown;
+      avatar_url?: unknown;
+    };
     if (typeof json.sub !== 'string' || !json.sub) return null;
 
     const username = typeof json.username === 'string' ? json.username : undefined;
@@ -61,18 +66,60 @@ function userFromToken(token: string | null): User | null {
   }
 }
 
+function readInitialUser(): User | null {
+  try {
+    const token = getToken();
+    if (!token) return null;
+    return toAppUser(getStoredUser()) || userFromToken(token);
+  } catch {
+    return null;
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [user, setUser] = useState<User | null>(() => readInitialUser());
+  const [loading, setLoading] = useState(() => Boolean(getToken()));
   const [recoveryMode, setRecoveryMode] = useState(false);
 
-  useEffect(() => {
+  const refreshUser = async () => {
     const token = getToken();
-    if (token) {
-      const storedUser = getStoredUser();
-      setUser(toAppUser(storedUser) || userFromToken(token));
+    if (!token) {
+      setUser(null);
+      setLoading(false);
+      return;
     }
-    setLoading(false);
+    try {
+      const me = await api.me();
+      const next: User = {
+        id: me.user.id,
+        email: me.user.email,
+        username: me.profile?.display_name || (me.user as { username?: string }).username,
+        created_at: me.user.created_at,
+        avatar_url: me.profile?.avatar_url || (me.user as { avatar_url?: string | null }).avatar_url || null,
+      };
+      setUser(next);
+      setStoredUser({
+        id: next.id,
+        username: next.username || 'trader',
+        display_name: next.username || 'Trader',
+        created_at: next.created_at,
+        avatar_url: next.avatar_url,
+      } as AuthTokens['user']);
+    } catch {
+      // Keep local session if the network blips; only clear on explicit sign-out.
+      if (!user) setUser(toAppUser(getStoredUser()) || userFromToken(token));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!getToken()) {
+      setLoading(false);
+      return;
+    }
+    refreshUser();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const clearRecoveryMode = () => setRecoveryMode(false);
@@ -80,9 +127,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = (tokens: AuthTokens) => {
     applySession(tokens);
     const sessionUser = toAppUser(tokens.user || null) || userFromToken(tokens.access_token);
-    if (sessionUser) {
-      setUser(sessionUser);
-    }
+    if (sessionUser) setUser(sessionUser);
+    setLoading(false);
+  };
+
+  const updateUser = (patch: Partial<User>) => {
+    setUser((prev) => {
+      if (!prev) return prev;
+      const next = { ...prev, ...patch };
+      setStoredUser({
+        id: next.id,
+        username: next.username || 'trader',
+        display_name: next.username || 'Trader',
+        created_at: next.created_at,
+        avatar_url: next.avatar_url,
+      } as AuthTokens['user']);
+      return next;
+    });
   };
 
   const signOut = async () => {
@@ -92,7 +153,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, recoveryMode, clearRecoveryMode, login, signOut }}>
+    <AuthContext.Provider
+      value={{ user, loading, recoveryMode, clearRecoveryMode, login, signOut, updateUser, refreshUser }}
+    >
       {children}
     </AuthContext.Provider>
   );

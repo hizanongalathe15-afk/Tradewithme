@@ -16,6 +16,7 @@ export interface Profile {
   bio?: string | null;
   trading_experience?: string | null;
   risk_tolerance?: string | null;
+  display_currency?: string | null;
   updated_at?: string;
 }
 
@@ -176,6 +177,10 @@ export interface Settings {
   notify_margin: boolean;
   email: string | null;
   telegram_chat_id: string | null;
+  display_currency?: string;
+  notify_vibration?: boolean;
+  high_contrast?: boolean;
+  reduce_motion?: boolean;
 }
 
 export interface LiveStatus {

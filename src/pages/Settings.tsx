@@ -1,15 +1,24 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Activity, Check, Copy, Link2, Save, Settings as SettingsIcon, ShieldAlert, Trash2, User, Camera, Lock, Monitor, RefreshCw } from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Activity, Check, Copy, Link2, Save, Settings as SettingsIcon, ShieldAlert, Trash2, User, Camera, Lock, Monitor, RefreshCw, Plus, Accessibility, UserPlus, Pencil } from 'lucide-react';
 import api from '../lib/api';
 import type { Profile, Settings as SettingsType } from '../lib/types';
 import { useAuth } from '../lib/AuthContext';
 import { useTheme } from '../lib/ThemeContext';
+import { useCurrency } from '../lib/CurrencyContext';
 import { getTimeZoneOptions, setPreferredTimeZone } from '../lib/timezone';
 import ConfirmDialog from '../components/ConfirmDialog';
+import CurrencyPicker from '../components/CurrencyPicker';
+
+const PRESET_COLORS = [
+  '#22d3ee', '#4c8ef7', '#2f6b4f', '#10b981', '#f59e0b', '#ef4444',
+  '#8b5cf6', '#ec4899', '#14b8a6', '#f97316', '#06b6d4', '#84cc16',
+];
+
 
 export default function Settings() {
-  const { user } = useAuth();
-  const { accentColor, setAccentColor } = useTheme();
+  const { user, updateUser } = useAuth();
+  const { accentColor, setAccentColor, blendColors, setBlendColors, highContrast, setHighContrast, reduceMotion, setReduceMotion } = useTheme();
+  const { currency, setCurrency } = useCurrency();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [settings, setSettings] = useState<SettingsType | null>(null);
   const [loading, setLoading] = useState(true);
@@ -23,10 +32,12 @@ export default function Settings() {
   const [confirmRevoke, setConfirmRevoke] = useState(false);
   const [shareBusy, setShareBusy] = useState(false);
   const [confirmSave, setConfirmSave] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteCopied, setInviteCopied] = useState(false);
 
-  const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [passwordBusy, setPasswordBusy] = useState(false);
@@ -44,6 +55,14 @@ export default function Settings() {
         if (!mounted) return;
         setProfile(me.profile);
         setSettings(settingsRes.settings);
+        if (settingsRes.settings?.display_currency) setCurrency(settingsRes.settings.display_currency);
+        if (settingsRes.settings?.high_contrast != null) setHighContrast(Boolean(settingsRes.settings.high_contrast));
+        if (settingsRes.settings?.reduce_motion != null) setReduceMotion(Boolean(settingsRes.settings.reduce_motion));
+        if (me.profile?.accent_color) setAccentColor(me.profile.accent_color);
+        const avatarUrl = me.profile?.avatar_url || (me.user as { avatar_url?: string | null } | undefined)?.avatar_url || null;
+        if (avatarUrl) {
+          updateUser({ avatar_url: avatarUrl });
+        }
         setShareToken(shareRes.shareToken);
         setShareEnabled(shareRes.shareEnabled);
       } catch (err) {
@@ -71,9 +90,16 @@ export default function Settings() {
     try {
       await Promise.all([
         api.updateProfile({ display_name: profile?.display_name, timezone: profile?.timezone, accent_color: accentColor }),
-        api.updateSettings(settings),
+        api.updateSettings({
+          ...settings,
+          display_currency: currency,
+          high_contrast: highContrast,
+          reduce_motion: reduceMotion,
+          notify_vibration: settings.notify_vibration !== false,
+        }),
       ]);
       setPreferredTimeZone(profile?.timezone || 'UTC');
+      setCurrency(currency);
       setSaved(true);
       setTimeout(() => setSaved(false), 2500);
     } catch (err) {
@@ -125,7 +151,7 @@ export default function Settings() {
     }
   }
 
-  async function handleAvatarUpload(e: React.ChangeEvent<HTMLInputElement>) {
+  async function handleAvatarUpload(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
     setAvatarBusy(true);
@@ -133,7 +159,8 @@ export default function Settings() {
     try {
       const res = await api.uploadAvatar(file);
       setProfile((p) => (p ? { ...p, avatar_url: res.avatarUrl } : p));
-      setAvatarFile(null);
+      updateUser({ avatar_url: res.avatarUrl });
+      setAvatarError(null);
     } catch (err) {
       setAvatarError(err instanceof Error ? err.message : 'Failed to upload avatar');
     } finally {
@@ -147,6 +174,7 @@ export default function Settings() {
     try {
       await api.deleteAvatar();
       setProfile((p) => (p ? { ...p, avatar_url: null } : p));
+      updateUser({ avatar_url: null });
     } catch (err) {
       setAvatarError(err instanceof Error ? err.message : 'Failed to delete avatar');
     } finally {
@@ -274,14 +302,49 @@ export default function Settings() {
             </div>
             <div>
               <label className="mb-1 block text-sm text-[color:var(--muted-foreground)]">Accent color</label>
-              <div className="flex items-center gap-3">
-                <input
-                  type="color"
-                  value={accentColor}
-                  onChange={(e) => setAccentColor(e.target.value)}
-                  className="h-10 w-14 cursor-pointer border border-[color:var(--border)] bg-transparent p-1"
-                />
-                <span className="text-sm text-[color:var(--muted-foreground)]">Used for buttons, highlights, and mobile accents.</span>
+              <div className="space-y-3">
+                <div className="flex flex-wrap gap-2">
+                  {PRESET_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setAccentColor(c)}
+                      className={`h-8 w-8 rounded-full border-2 ${accentColor === c ? 'border-[color:var(--foreground)]' : 'border-transparent'}`}
+                      style={{ background: c }}
+                      aria-label={`Use ${c}`}
+                    />
+                  ))}
+                  <input
+                    type="color"
+                    value={accentColor}
+                    onChange={(e) => setAccentColor(e.target.value)}
+                    className="h-8 w-10 cursor-pointer border border-[color:var(--border)] bg-transparent p-0.5"
+                  />
+                </div>
+                <div>
+                  <p className="mb-2 text-xs text-[color:var(--muted-foreground)]">Blend extra colors (mixed into your accent)</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {blendColors.map((c, idx) => (
+                      <button
+                        key={`${c}-${idx}`}
+                        type="button"
+                        onClick={() => setBlendColors(blendColors.filter((_, i) => i !== idx))}
+                        className="h-7 w-7 rounded-full border border-[color:var(--border)]"
+                        style={{ background: c }}
+                        title="Remove blend color"
+                      />
+                    ))}
+                    <label className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-dashed border-[color:var(--border)] px-3 py-1 text-xs">
+                      <Plus className="h-3 w-3" />
+                      Add
+                      <input
+                        type="color"
+                        className="sr-only"
+                        onChange={(e) => setBlendColors([...blendColors, e.target.value])}
+                      />
+                    </label>
+                  </div>
+                </div>
               </div>
             </div>
             <div className="sm:col-span-2">
@@ -295,18 +358,8 @@ export default function Settings() {
             </div>
             <div>
               <label className="mb-1 block text-sm text-[color:var(--muted-foreground)]">Display currency</label>
-              <input
-                list="currency-list"
-                value={(profile as any)?.display_currency || 'USD'}
-                onChange={(e) => setProfile((p: any) => (p ? { ...p, display_currency: e.target.value.toUpperCase() } : p))}
-                placeholder="Search currency (USD, EUR, GBP…)"
-                className="w-full border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-2.5 text-sm text-[color:var(--foreground)] outline-none focus:border-[color:var(--primary)]"
-              />
-              <datalist id="currency-list">
-                {['USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'CHF', 'NZD', 'SGD', 'HKD', 'ZAR', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'HUF', 'RON', 'BGN', 'HRK', 'TRY', 'MXN', 'BRL', 'ARS', 'CLP', 'COP', 'PEN', 'CNY', 'HKD', 'INR', 'IDR', 'THB', 'MYR', 'PHP', 'VND', 'KRW', 'TWD', 'RUB', 'UAH', 'KZT', 'AED', 'SAR', 'QAR', 'KWD', 'BHD', 'OMR', 'ILS', 'EGP', 'NGN', 'KES', 'GHS', 'XAU', 'XAG', 'XPT', 'BTC', 'ETH'].map((c) => (
-                  <option key={c} value={c} />
-                ))}
-              </datalist>
+              <CurrencyPicker />
+              <p className="mt-1 text-xs text-[color:var(--muted-foreground)]">Saved with your settings and used across the whole workspace.</p>
             </div>
           </div>
         </section>
@@ -318,36 +371,48 @@ export default function Settings() {
             Profile picture
           </h2>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-            <div
-              className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border border-[color:var(--border)] bg-[color:var(--secondary)]"
-              onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('border-[color:var(--primary)]'); }}
-              onDragLeave={(e) => { e.currentTarget.classList.remove('border-[color:var(--primary)]'); }}
-              onDrop={(e) => {
-                e.preventDefault();
-                e.currentTarget.classList.remove('border-[color:var(--primary)]');
-                const file = e.dataTransfer.files?.[0];
-                if (file) {
-                  const dt = new DataTransfer();
-                  dt.items.add(file);
-                  handleAvatarUpload({ target: { files: dt.files } } as any);
-                }
-              }}
-            >
-              {profile?.avatar_url ? (
-                <img src={profile.avatar_url} alt="Avatar" className="h-full w-full object-cover" />
-              ) : (
-                <span className="text-lg font-semibold text-[color:var(--muted-foreground)]">
-                  {(profile?.display_name || user?.username || 'U')[0].toUpperCase()}
-                </span>
-              )}
+            <div className="relative">
+              <div
+                className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border-2 border-[color:var(--border)] bg-[color:var(--secondary)] shadow-lg shadow-black/10 sm:h-28 sm:w-28"
+                onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('border-[color:var(--primary)]'); }}
+                onDragLeave={(e) => { e.currentTarget.classList.remove('border-[color:var(--primary)]'); }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  e.currentTarget.classList.remove('border-[color:var(--primary)]');
+                  const file = e.dataTransfer.files?.[0];
+                  if (file) {
+                    const dt = new DataTransfer();
+                    dt.items.add(file);
+                    handleAvatarUpload({ target: { files: dt.files } } as ChangeEvent<HTMLInputElement>);
+                  }
+                }}
+              >
+                {profile?.avatar_url ? (
+                  <img src={profile.avatar_url} alt="Avatar" className="h-full w-full object-cover" />
+                ) : (
+                  <span className="text-3xl font-semibold text-[color:var(--muted-foreground)] sm:text-4xl">
+                    {(profile?.display_name || user?.username || 'U')[0].toUpperCase()}
+                  </span>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => avatarInputRef.current?.click()}
+                disabled={avatarBusy}
+                className="absolute bottom-1 right-1 flex h-9 w-9 items-center justify-center rounded-full border border-[color:var(--border)] bg-[color:var(--card)] text-[color:var(--foreground)] shadow-lg transition hover:scale-105 disabled:opacity-50"
+                aria-label="Change profile photo"
+              >
+                <Pencil className="h-4 w-4" />
+              </button>
             </div>
             <div className="flex flex-col gap-2">
               <label className="inline-flex cursor-pointer items-center gap-2 border border-[color:var(--border)] px-4 py-2 text-sm font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]">
                 <Camera className="h-4 w-4" />
-                {avatarBusy ? 'Uploading…' : 'Choose image'}
+                {avatarBusy ? 'Uploading…' : 'Choose new photo'}
                 <input
+                  ref={avatarInputRef}
                   type="file"
-                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  accept="image/*"
                   className="hidden"
                   onChange={handleAvatarUpload}
                   disabled={avatarBusy}
@@ -423,10 +488,10 @@ export default function Settings() {
               <div key={s.id} className="flex flex-col gap-1 border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <div className="text-sm text-[color:var(--foreground)]">
-                    {s.userAgent || 'Unknown browser'} {s.current && <span className="text-xs text-[color:var(--primary)]">(current)</span>}
+                    {s.device_name || s.userAgent || 'Unknown browser'} {s.current && <span className="text-xs text-[color:var(--primary)]">(this device)</span>}
                   </div>
                   <div className="text-xs text-[color:var(--muted-foreground)]">
-                    {s.location} · {s.ip} · Last seen {new Date(s.last_seen_at).toLocaleString()}
+                    {user?.username || 'Trader'} · {s.location || 'Unknown location'} · {s.ip || '—'} · Last seen {new Date(s.last_seen_at).toLocaleString()}
                   </div>
                 </div>
                 {!s.current && (
@@ -464,6 +529,53 @@ export default function Settings() {
               <div className="text-xs text-[color:var(--muted-foreground)]">Data retention</div>
               <div className="mt-1 text-sm font-mono text-[color:var(--foreground)]">Unlimited</div>
             </div>
+          </div>
+        </section>
+
+        {/* Invite + accessibility */}
+        <section className="border border-[color:var(--border)] bg-[color:var(--card)] p-6">
+          <h2 className="mb-4 flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">
+            <UserPlus className="h-4 w-4 text-[color:var(--primary)]" />
+            Invite traders
+          </h2>
+          <p className="mb-3 text-sm text-[color:var(--muted-foreground)]">
+            Share a signup link so friends can join TradeLogger. Optional email note is copied with the invite.
+          </p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              type="email"
+              value={inviteEmail}
+              onChange={(e) => setInviteEmail(e.target.value)}
+              placeholder="friend@email.com (optional)"
+              className="w-full border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-2.5 text-sm outline-none focus:border-[color:var(--primary)]"
+            />
+            <button
+              type="button"
+              onClick={async () => {
+                const url = `${window.location.origin}/signup?ref=${encodeURIComponent(user?.username || 'trader')}`;
+                const text = inviteEmail
+                  ? `Hi! Join me on TradeLogger: ${url}`
+                  : url;
+                await navigator.clipboard.writeText(text);
+                setInviteCopied(true);
+                setTimeout(() => setInviteCopied(false), 2000);
+              }}
+              className="inline-flex items-center justify-center gap-2 border border-[color:var(--border)] px-4 py-2.5 text-sm font-mono hover:bg-[color:var(--secondary)]"
+            >
+              {inviteCopied ? <Check className="h-4 w-4 text-[color:var(--profit)]" /> : <Copy className="h-4 w-4" />}
+              {inviteCopied ? 'Copied' : 'Copy invite'}
+            </button>
+          </div>
+        </section>
+
+        <section className="border border-[color:var(--border)] bg-[color:var(--card)] p-6">
+          <h2 className="mb-4 flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">
+            <Accessibility className="h-4 w-4 text-[color:var(--primary)]" />
+            Accessibility
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <ToggleRow label="High contrast" checked={highContrast} onChange={(v) => setHighContrast(v)} />
+            <ToggleRow label="Reduce motion" checked={reduceMotion} onChange={(v) => setReduceMotion(v)} />
           </div>
         </section>
 
@@ -700,12 +812,40 @@ function ToggleRow({
         <div className="text-sm text-[color:var(--foreground)]">{label}</div>
         {description && <div className="mt-0.5 text-xs text-[color:var(--muted-foreground)]">{description}</div>}
       </div>
-      <input
-        type="checkbox"
-        checked={checked}
-        onChange={(e) => onChange(e.target.checked)}
-        className="h-4 w-4 accent-[color:var(--primary)]"
-      />
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        onClick={() => onChange(!checked)}
+        className={`relative inline-flex h-6 w-11 items-center rounded-full transition ${checked ? 'bg-[color:var(--primary)]' : 'border border-[color:var(--border)] bg-[color:var(--secondary)]'}`}
+      >
+        <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${checked ? 'translate-x-5' : 'translate-x-0.5'}`} />
+      </button>
+    </label>
+  );
+}
+
+function SwitchRow({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  return (
+    <label className="flex items-center justify-between gap-3 border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-3 text-sm">
+      <span className="text-[color:var(--foreground)]">{label}</span>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        onClick={() => onChange(!checked)}
+        className={`relative inline-flex h-6 w-11 items-center rounded-full transition ${checked ? 'bg-[color:var(--primary)]' : 'border border-[color:var(--border)] bg-[color:var(--secondary)]'}`}
+      >
+        <span className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition ${checked ? 'translate-x-5' : 'translate-x-0.5'}`} />
+      </button>
     </label>
   );
 }

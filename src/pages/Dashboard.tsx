@@ -38,10 +38,9 @@ import { useNotifications } from '../lib/NotificationContext';
 import Logo from '../components/Logo';
 import ChartModal from '../components/ChartModal';
 import { formatWithTimezone, getPreferredTimeZone, setPreferredTimeZone } from '../lib/timezone';
+import { useCurrency } from '../lib/CurrencyContext';
+import { convertAmount } from '../lib/currency';
 
-const money = (value = 0) =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(value);
-const fmtDollar = (n: number) => `${n >= 0 ? '+' : ''}${money(Math.abs(n))}`;
 const clock = (time?: number | null, timezone?: string | null) =>
   time
     ? formatWithTimezone(time * 1000, { hour: '2-digit', minute: '2-digit', second: '2-digit' }, timezone)
@@ -55,6 +54,9 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { unreadCount: unread } = useNotifications();
+  const { format: moneyFmt, currency: displayCurrency } = useCurrency();
+  const money = (value = 0, fromCurrency = 'USD') => moneyFmt(value, { fromCurrency });
+  const fmtDollar = (n: number, fromCurrency = 'USD') => `${n >= 0 ? '+' : ''}${money(Math.abs(n), fromCurrency)}`;
   const [profileTimezone, setProfileTimezone] = useState<string | null>(null);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [account, setAccount] = useState<AccountInfo | null>(null);
@@ -304,7 +306,8 @@ export default function Dashboard() {
             icon={Wallet}
             label="Balance"
             value={account?.connections?.[0]?.balance ?? null}
-            currency={account?.connections?.[0]?.account_currency || 'USD'}
+            currency={displayCurrency}
+            fromCurrency={account?.connections?.[0]?.account_currency || 'USD'}
             detail={
               account?.connections?.[0]?.lastUpdate
                 ? `Updated ${clock(account.connections[0].lastUpdate, profileTimezone)}`
@@ -316,7 +319,8 @@ export default function Dashboard() {
             icon={Activity}
             label="Equity"
             value={account?.connections?.[0]?.equity ?? null}
-            currency={account?.connections?.[0]?.account_currency || 'USD'}
+            currency={displayCurrency}
+            fromCurrency={account?.connections?.[0]?.account_currency || 'USD'}
             detail={`${account?.openPositions ?? 0} open positions${floatingPl != null ? ` · Floating P&L ${fmtDollar(floatingPl)}` : ''}`}
             onClick={() => goToDetail('equity')}
           />
@@ -324,7 +328,8 @@ export default function Dashboard() {
             icon={CircleDollarSign}
             label="Free margin"
             value={account?.connections?.[0]?.marginFree ?? null}
-            currency={account?.connections?.[0]?.account_currency || 'USD'}
+            currency={displayCurrency}
+            fromCurrency={account?.connections?.[0]?.account_currency || 'USD'}
             detail={
               account?.connections?.[0]?.margin != null
                 ? `${money(account.connections[0].margin)} in use`
@@ -336,7 +341,7 @@ export default function Dashboard() {
             icon={ShieldAlert}
             label="Margin level"
             value={account?.connections?.[0]?.marginLevel ?? null}
-            currency={account?.connections?.[0]?.account_currency || 'USD'}
+            currency={displayCurrency}
             suffix="%"
             detail={connected ? 'Live from MT5' : 'Awaiting MT5 heartbeat'}
             onClick={() => goToDetail('marginLevel')}
@@ -389,7 +394,7 @@ export default function Dashboard() {
                   <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
                   <XAxis dataKey="label" tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
                   <YAxis tickFormatter={(value) => `$${value}`} tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
-                  <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(value) => money(Number(value))} />
+                  <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(value) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(Number(value))} />
                   <Area type="monotone" dataKey="equity" stroke="var(--primary)" strokeWidth={2} fill="url(#equity)" isAnimationActive animationDuration={500} animationEasing="ease-out" />
                 </AreaChart>
               </ResponsiveContainer>
@@ -455,7 +460,7 @@ export default function Dashboard() {
                   <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
                   <XAxis dataKey="date" tick={{ fontSize: 10, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
                   <YAxis tickFormatter={(v) => `$${v}`} tick={{ fontSize: 10, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
-                  <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(v) => fmtDollar(Number(v))} />
+                  <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(v) => { const n=Number(v); const a=new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(Math.abs(n)); return `${n>=0?"+":"-"}${a}`; }} />
                   <Bar dataKey="pnl" radius={[1, 1, 0, 0]} isAnimationActive animationDuration={450} animationEasing="ease-out">
                     {dailyPnl.map((d, i) => <Cell key={i} fill={d.pnl >= 0 ? 'var(--profit)' : 'var(--loss)'} />)}
                   </Bar>
@@ -473,7 +478,7 @@ export default function Dashboard() {
                   <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
                   <XAxis dataKey="date" tick={{ fontSize: 10, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
                   <YAxis tickFormatter={(v) => `$${v}`} tick={{ fontSize: 10, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
-                  <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(v) => fmtDollar(Number(v))} />
+                  <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(v) => { const n=Number(v); const a=new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(Math.abs(n)); return `${n>=0?"+":"-"}${a}`; }} />
                   <Area type="monotone" dataKey="pnl" stroke="var(--primary)" strokeWidth={2} fill="url(#pnl-area)" isAnimationActive animationDuration={500} animationEasing="ease-out" />
                 </AreaChart>
               </ResponsiveContainer>
@@ -653,6 +658,7 @@ function AccountCard({
   detail,
   suffix,
   onClick,
+  fromCurrency = 'USD',
 }: {
   icon: typeof Activity;
   label: string;
@@ -661,22 +667,26 @@ function AccountCard({
   detail: string;
   suffix?: string;
   onClick?: () => void;
+  fromCurrency?: string;
 }) {
+  const display =
+    value == null
+      ? '—'
+      : suffix === '%'
+        ? `${Number(value).toFixed(2)}%`
+        : new Intl.NumberFormat('en-US', {
+            style: 'currency',
+            currency: currency || 'USD',
+            maximumFractionDigits: 2,
+          }).format(convertAmount(value, fromCurrency, currency));
+
   return (
     <button type="button" onClick={onClick} className="w-full border border-[color:var(--border)] bg-[color:var(--background)] p-4 text-left transition-colors duration-150 hover:border-[color:var(--primary)] hover:bg-[color:var(--secondary)]">
       <div className="mb-4 flex items-center justify-between">
         <span className="text-xs font-mono uppercase tracking-widest text-[color:var(--muted-foreground)]">{label}</span>
         <Icon className="h-4 w-4 text-[color:var(--primary)]" />
       </div>
-      <div className="text-2xl font-semibold tracking-tight font-mono text-[color:var(--foreground)]">
-        {value != null
-          ? new Intl.NumberFormat('en-US', {
-              style: 'currency',
-              currency: currency || 'USD',
-              maximumFractionDigits: 2,
-            }).format(Number(value)) + (suffix || '')
-          : '—'}
-      </div>
+      <div className="text-2xl font-semibold tracking-tight font-mono text-[color:var(--foreground)]">{display}</div>
       <div className="mt-2 text-xs font-mono text-[color:var(--muted-foreground)]">{detail}</div>
     </button>
   );
@@ -741,7 +751,7 @@ function EquityChartExpand({ data }: { data: { label: string; equity: number }[]
         <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
         <XAxis dataKey="label" tick={{ fill: 'var(--muted-foreground)', fontSize: 12, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
         <YAxis tickFormatter={(value) => `$${value}`} tick={{ fill: 'var(--muted-foreground)', fontSize: 12, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
-        <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 14 }} formatter={(value) => money(Number(value))} />
+        <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 14 }} formatter={(value) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(Number(value))} />
         <Area type="monotone" dataKey="equity" stroke="var(--primary)" strokeWidth={2.5} fill="url(#equity-expand)" isAnimationActive animationDuration={500} animationEasing="ease-out" />
       </AreaChart>
     </ResponsiveContainer>
@@ -762,7 +772,7 @@ function PnlChartExpand({ data, chartType = 'bar' }: { data: { date: string; pnl
           <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
           <XAxis dataKey="date" tick={{ fontSize: 12, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
           <YAxis tickFormatter={(v) => `$${v}`} tick={{ fontSize: 12, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
-          <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 14 }} formatter={(v) => fmtDollar(Number(v))} />
+          <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 14 }} formatter={(v) => { const n=Number(v); const a=new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(Math.abs(n)); return `${n>=0?"+":"-"}${a}`; }} />
           <Area type="monotone" dataKey="pnl" stroke="var(--primary)" strokeWidth={2.5} fill="url(#pnl-expand)" isAnimationActive animationDuration={500} animationEasing="ease-out" />
         </AreaChart>
       </ResponsiveContainer>
@@ -775,7 +785,7 @@ function PnlChartExpand({ data, chartType = 'bar' }: { data: { date: string; pnl
         <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
         <XAxis dataKey="date" tick={{ fontSize: 12, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
         <YAxis tickFormatter={(v) => `$${v}`} tick={{ fontSize: 12, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
-        <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 14 }} formatter={(v) => fmtDollar(Number(v))} />
+        <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 14 }} formatter={(v) => { const n=Number(v); const a=new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(Math.abs(n)); return `${n>=0?"+":"-"}${a}`; }} />
         <Bar dataKey="pnl" radius={[2, 2, 0, 0]} isAnimationActive animationDuration={500} animationEasing="ease-out">
           {data.map((d, i) => <Cell key={i} fill={d.pnl >= 0 ? 'var(--profit)' : 'var(--loss)'} />)}
         </Bar>

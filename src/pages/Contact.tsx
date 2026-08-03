@@ -12,8 +12,10 @@ import Logo from '../components/Logo';
 import ThemeToggle from '../components/ThemeToggle';
 import SiteFooter from '../components/SiteFooter';
 import { apiUrl } from '../lib/config';
+import { useAuth } from '../lib/AuthContext';
 
 export default function Contact() {
+  const { user } = useAuth();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [subject, setSubject] = useState('');
@@ -42,25 +44,32 @@ export default function Contact() {
   }
 
   return (
-    <div className="contact-shell min-h-screen bg-[#05060a] text-white light:bg-[var(--background)] light:text-[var(--foreground)]">
-      {/* Nav */}
+    <div className="contact-shell min-h-screen bg-[color:var(--background)] text-[color:var(--foreground)]">
       <nav className="glass-dark sticky top-0 z-50 px-4 py-3 sm:px-6">
         <div className="mx-auto flex max-w-7xl items-center justify-between">
-          <Link to="/" className="flex items-center gap-3">
+          <Link to={user ? '/dashboard' : '/'} className="flex items-center gap-3">
             <Logo size={36} />
             <div className="hidden sm:block">
               <div className="font-display text-sm font-bold">TradeLogger</div>
-              <div className="text-[10px] uppercase tracking-[0.22em] text-slate-400">Contact us</div>
+              <div className="text-[10px] uppercase tracking-[0.22em] text-[color:var(--muted-foreground)]">Contact us</div>
             </div>
           </Link>
           <div className="flex items-center gap-2">
             <ThemeToggle />
-            <Link to="/login" className="rounded-lg border border-white/10 px-4 py-2 text-sm text-slate-200 hover:bg-white/10">
-              Sign in
-            </Link>
-            <Link to="/signup" className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-cyan-200">
-              Get started
-            </Link>
+            {user ? (
+              <Link to="/dashboard" className="rounded-lg bg-[color:var(--primary)] px-4 py-2 text-sm font-semibold text-[color:var(--primary-foreground)]">
+                Dashboard
+              </Link>
+            ) : (
+              <>
+                <Link to="/login" className="rounded-lg border border-[color:var(--border)] px-4 py-2 text-sm">
+                  Sign in
+                </Link>
+                <Link to="/signup" className="rounded-lg bg-[color:var(--primary)] px-4 py-2 text-sm font-semibold text-[color:var(--primary-foreground)]">
+                  Get started
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </nav>

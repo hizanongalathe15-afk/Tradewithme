@@ -22,6 +22,7 @@ import {
 import Logo from './Logo';
 import ThemeToggle from './ThemeToggle';
 import SiteFooter from './SiteFooter';
+import { QrLoginPanel } from '../pages/QrAuth';
 
 type Mode = 'login' | 'signup' | 'reset' | 'update-password';
 
@@ -631,6 +632,17 @@ export default function AuthPage({ mode }: { mode: Mode }) {
                         : 'Update password'}
               </button>
             </form>
+
+            {isLogin && (
+              <div className="mt-8">
+                <QrLoginPanel
+                  onAuthenticated={(tokens) => {
+                    login(tokens);
+                    navigate('/dashboard', { replace: true });
+                  }}
+                />
+              </div>
+            )}
 
             <p className="mt-8 text-center text-xs text-black/40 dark:text-[var(--muted-foreground)]">
               {isLogin ? "Don't have an account? " : 'Already have an account? '}

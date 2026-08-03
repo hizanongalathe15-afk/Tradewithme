@@ -20,6 +20,7 @@ const {
   signToken,
   createSession,
   validateSession,
+  generateJti,
 } = require('../lib/auth');
 const {
   generateApiKey,
@@ -114,6 +115,7 @@ function sessionPayload(user, req, res) {
       username: user.username,
       display_name: user.displayName,
       created_at: user.createdAt,
+      avatar_url: user.avatarUrl || null,
     },
   };
 }
@@ -443,6 +445,9 @@ function serializeProfile(profile) {
 }
 
 function serializeSettings(settings) {
+  const layout = settings.dashboardLayout && typeof settings.dashboardLayout === 'object'
+    ? settings.dashboardLayout
+    : {};
   return {
     user_id: settings.userId,
     daily_loss_limit: Number(settings.dailyLossLimit),
@@ -468,6 +473,10 @@ function serializeSettings(settings) {
     notify_margin: settings.notifyMargin,
     email: settings.email,
     telegram_chat_id: settings.telegramChatId,
+    display_currency: layout.displayCurrency || layout.display_currency || 'USD',
+    notify_vibration: layout.notifyVibration !== false,
+    high_contrast: Boolean(layout.highContrast),
+    reduce_motion: Boolean(layout.reduceMotion),
   };
 }
 
@@ -1256,6 +1265,20 @@ async function handleUpdateSettings(req, res, user) {
     }
   }
 
+  const prefKeys = ['display_currency', 'notify_vibration', 'high_contrast', 'reduce_motion'];
+  if (prefKeys.some((k) => body[k] !== undefined) || body.dashboard_layout !== undefined) {
+    const existing = await prisma.settings.findUnique({ where: { userId: user.sub } });
+    const layout = {
+      ...((existing?.dashboardLayout && typeof existing.dashboardLayout === 'object') ? existing.dashboardLayout : {}),
+      ...((body.dashboard_layout && typeof body.dashboard_layout === 'object') ? body.dashboard_layout : {}),
+    };
+    if (body.display_currency !== undefined) layout.displayCurrency = String(body.display_currency).toUpperCase().slice(0, 8);
+    if (body.notify_vibration !== undefined) layout.notifyVibration = Boolean(body.notify_vibration);
+    if (body.high_contrast !== undefined) layout.highContrast = Boolean(body.high_contrast);
+    if (body.reduce_motion !== undefined) layout.reduceMotion = Boolean(body.reduce_motion);
+    data.dashboardLayout = layout;
+  }
+
   try {
     const settings = await prisma.settings.upsert({
       where: { userId: user.sub },
@@ -1345,6 +1368,45 @@ async function handleChangePassword(req, res, user) {
   }
 }
 
+function parseMultipartFile(buffer, boundary) {
+  const delim = Buffer.from(`\r\n--${boundary}`);
+  const startDelim = Buffer.from(`--${boundary}`);
+  let start = buffer.indexOf(startDelim);
+  if (start === -1) return null;
+  start += startDelim.length;
+
+  while (start < buffer.length) {
+    if (buffer[start] === 45 && buffer[start + 1] === 45) break;
+    if (buffer[start] === 13 && buffer[start + 1] === 10) start += 2;
+
+    const next = buffer.indexOf(delim, start);
+    const end = next === -1 ? buffer.length : next;
+    const part = buffer.subarray(start, end);
+    const headerSep = Buffer.from('\r\n\r\n');
+    const sepIdx = part.indexOf(headerSep);
+    if (sepIdx !== -1) {
+      const headers = part.subarray(0, sepIdx).toString('utf8');
+      let body = part.subarray(sepIdx + 4);
+      if (body.length >= 2 && body[body.length - 2] === 13 && body[body.length - 1] === 10) {
+        body = body.subarray(0, body.length - 2);
+      }
+      const nameMatch = headers.match(/name="([^"]+)"/i);
+      if (nameMatch && nameMatch[1] === 'file') {
+        const fnameMatch = headers.match(/filename="([^"]*)"/i);
+        const mimeMatch = headers.match(/Content-Type:\s*([^\r\n]+)/i);
+        return {
+          buffer: Buffer.from(body),
+          filename: fnameMatch?.[1] || 'avatar.png',
+          mime: (mimeMatch?.[1] || '').trim().toLowerCase(),
+        };
+      }
+    }
+    if (next === -1) break;
+    start = next + delim.length;
+  }
+  return null;
+}
+
 async function handleUploadAvatar(req, res, user) {
   const prisma = getPrisma();
 
@@ -1364,61 +1426,57 @@ async function handleUploadAvatar(req, res, user) {
     return sendError(res, new Error('Missing multipart boundary'), 422);
   }
   const boundary = match[1] || match[2];
-  const boundaryBuffer = Buffer.from(`--${boundary}`);
-  const parts = buffer.split(boundaryBuffer);
+  const parsed = parseMultipartFile(buffer, boundary);
 
-  let fileBuffer = null;
-  let filename = 'avatar';
-  for (const part of parts) {
-    const trimmed = part.toString();
-    if (trimmed.includes('Content-Disposition') && trimmed.includes('file')) {
-      const headerEnd = trimmed.indexOf('\r\n\r\n');
-      if (headerEnd === -1) continue;
-      const headers = trimmed.slice(0, headerEnd);
-      const body = trimmed.slice(headerEnd + 4);
-      const nameMatch = headers.match(/name="([^"]+)"/);
-      if (nameMatch && nameMatch[1] === 'file') {
-        fileBuffer = Buffer.from(body);
-        const fnameMatch = headers.match(/filename="([^"]+)"/);
-        if (fnameMatch) filename = fnameMatch[1];
-      }
-    }
-  }
-
-  if (!fileBuffer) {
+  if (!parsed?.buffer?.length) {
     return sendError(res, new Error('No file uploaded'), 422);
   }
 
+  const fileBuffer = parsed.buffer;
   if (fileBuffer.length > 2 * 1024 * 1024) {
     return sendError(res, new Error('File must be under 2MB'), 422);
   }
 
-  const allowed = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
-  // We can't determine mime reliably from buffer alone without a library,
-  // so we rely on the original filename extension as a best-effort check.
-  const ext = filename.split('.').pop()?.toLowerCase();
-  if (!['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext || '')) {
+  const filename = parsed.filename || 'avatar.png';
+  const ext = filename.split('.').pop()?.toLowerCase() || 'png';
+  const mimeFromExt = {
+    png: 'image/png',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    webp: 'image/webp',
+    gif: 'image/gif',
+  };
+  if (!mimeFromExt[ext] && !['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(parsed.mime)) {
     return sendError(res, new Error('Unsupported image format. Use PNG, JPG, WEBP or GIF'), 422);
   }
+  const mime = mimeFromExt[ext] || parsed.mime || 'image/png';
 
   try {
-    const storedPath = `/avatars/${user.sub}-${Date.now()}.${ext}`;
-    const fullPath = `${process.cwd()}/public${storedPath}`;
-    const dir = require('path').dirname(fullPath);
-    require('fs').mkdirSync(dir, { recursive: true });
-    require('fs').writeFileSync(fullPath, fileBuffer);
+    // Data-URL storage works on read-only hosts (Vercel). File write is best-effort for local.
+    let avatarUrl = `data:${mime};base64,${fileBuffer.toString('base64')}`;
+    try {
+      const storedPath = `/avatars/${user.sub}-${Date.now()}.${ext}`;
+      const fullPath = `${process.cwd()}/public${storedPath}`;
+      const dir = require('path').dirname(fullPath);
+      require('fs').mkdirSync(dir, { recursive: true });
+      require('fs').writeFileSync(fullPath, fileBuffer);
+      if (!process.env.VERCEL) avatarUrl = storedPath;
+    } catch (fsErr) {
+      console.warn('avatar filesystem write skipped:', fsErr.message);
+    }
 
-    await prisma.profile.update({
+    await prisma.profile.upsert({
       where: { id: user.sub },
-      data: { avatarUrl: storedPath },
+      create: { id: user.sub, displayName: user.username || 'Trader', avatarUrl },
+      update: { avatarUrl },
     });
     await prisma.user.update({
       where: { id: user.sub },
-      data: { avatarUrl: storedPath },
+      data: { avatarUrl },
     });
 
-    await auditLog({ userId: user.sub, action: 'avatar_uploaded', detail: { path: storedPath }, ip: clientIp(req) });
-    sendJson(res, { avatarUrl: storedPath });
+    await auditLog({ userId: user.sub, action: 'avatar_uploaded', detail: { stored: avatarUrl.startsWith('data:') ? 'data-url' : 'file' }, ip: clientIp(req) });
+    sendJson(res, { avatarUrl });
   } catch (err) {
     sendError(res, err, 500);
   }
@@ -1484,7 +1542,8 @@ async function handleListSessions(req, res, user) {
       jti: s.tokenJti,
       ip: s.ipAddress,
       userAgent: s.userAgent,
-      location: s.location || 'Unknown',
+      device_name: parseDeviceName(s.userAgent),
+      location: s.location || resolveRequestLocation(req) || 'Unknown location',
       created_at: s.createdAt,
       last_seen_at: s.lastSeenAt,
       expires_at: s.expiresAt,
@@ -1757,6 +1816,163 @@ async function handleMt5Heartbeat(req, res) {
   });
 }
 
+
+function parseDeviceName(ua = '') {
+  const s = String(ua || '');
+  if (!s) return 'Unknown device';
+  let os = 'Unknown OS';
+  if (/Windows NT/i.test(s)) os = 'Windows';
+  else if (/Mac OS X|Macintosh/i.test(s)) os = 'macOS';
+  else if (/Android/i.test(s)) os = 'Android';
+  else if (/iPhone|iPad|iPod/i.test(s)) os = 'iOS';
+  else if (/Linux/i.test(s)) os = 'Linux';
+  let browser = 'Browser';
+  if (/Edg\//i.test(s)) browser = 'Edge';
+  else if (/Chrome\//i.test(s) && !/Edg\//i.test(s)) browser = 'Chrome';
+  else if (/Safari\//i.test(s) && !/Chrome\//i.test(s)) browser = 'Safari';
+  else if (/Firefox\//i.test(s)) browser = 'Firefox';
+  return `${browser} on ${os}`;
+}
+
+function resolveRequestLocation(req) {
+  return (
+    req.headers['x-vercel-ip-city'] && req.headers['x-vercel-ip-country']
+      ? `${req.headers['x-vercel-ip-city']}, ${req.headers['x-vercel-ip-country']}`
+      : req.headers['cf-ipcity'] && req.headers['cf-ipcountry']
+        ? `${req.headers['cf-ipcity']}, ${req.headers['cf-ipcountry']}`
+        : req.headers['x-vercel-ip-country'] ||
+          req.headers['cf-ipcountry'] ||
+          req.headers['x-geo-country'] ||
+          null
+  );
+}
+
+async function handleCreateQrChallenge(req, res) {
+  try {
+    const prisma = getPrisma();
+    const challengeId = generateJti();
+    const expiresAt = new Date(Date.now() + 2 * 60 * 1000).toISOString();
+    await prisma.auditLog.create({
+      data: {
+        action: 'qr_challenge',
+        detail: { challengeId, status: 'pending', expiresAt },
+        ip: clientIp(req) || undefined,
+        userAgent: String(req.headers['user-agent'] || '').slice(0, 255) || undefined,
+      },
+    });
+    const origin = `${req.headers['x-forwarded-proto'] || 'https'}://${req.headers.host}`;
+    const approvePath = `/auth/qr/${challengeId}`;
+    sendJson(res, {
+      challengeId,
+      expiresAt,
+      approveUrl: `${origin.replace(/\/$/, '')}${approvePath}`,
+      approvePath,
+    });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
+async function handleQrChallengeStatus(req, res, challengeId) {
+  try {
+    const prisma = getPrisma();
+    const rows = await prisma.auditLog.findMany({
+      where: { action: { in: ['qr_challenge', 'qr_challenge_approved', 'qr_challenge_redeemed'] } },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+    const related = rows.filter((r) => r.detail && r.detail.challengeId === challengeId);
+    if (!related.length) return sendError(res, new Error('QR challenge not found'), 404);
+
+    const approved = related.find((r) => r.action === 'qr_challenge_approved');
+    const redeemed = related.find((r) => r.action === 'qr_challenge_redeemed');
+    const created = related.find((r) => r.action === 'qr_challenge');
+    const expiresAt = created?.detail?.expiresAt ? new Date(created.detail.expiresAt) : null;
+    if (expiresAt && expiresAt.getTime() < Date.now() && !approved) {
+      return sendJson(res, { status: 'expired' });
+    }
+    if (redeemed) return sendJson(res, { status: 'redeemed' });
+    if (approved?.detail?.session) {
+      // One-time redeem
+      await prisma.auditLog.create({
+        data: {
+          userId: approved.userId || null,
+          action: 'qr_challenge_redeemed',
+          detail: { challengeId },
+          ip: clientIp(req) || undefined,
+        },
+      });
+      return sendJson(res, { status: 'approved', ...approved.detail.session });
+    }
+    return sendJson(res, { status: 'pending', expiresAt: created?.detail?.expiresAt || null });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
+async function handleApproveQrChallenge(req, res, user, challengeId) {
+  try {
+    const prisma = getPrisma();
+    const created = await prisma.auditLog.findFirst({
+      where: { action: 'qr_challenge' },
+      orderBy: { createdAt: 'desc' },
+      take: 50,
+    });
+    // Find matching challenge among recent
+    const rows = await prisma.auditLog.findMany({
+      where: { action: 'qr_challenge' },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    const challenge = rows.find((r) => r.detail?.challengeId === challengeId);
+    if (!challenge) return sendError(res, new Error('QR challenge not found'), 404);
+    if (challenge.detail?.expiresAt && new Date(challenge.detail.expiresAt).getTime() < Date.now()) {
+      return sendError(res, new Error('QR challenge expired'), 410);
+    }
+    const already = await prisma.auditLog.findFirst({
+      where: { action: 'qr_challenge_approved' },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    });
+    const approvedAlready = (await prisma.auditLog.findMany({
+      where: { action: 'qr_challenge_approved' },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    })).find((r) => r.detail?.challengeId === challengeId);
+    if (approvedAlready) return sendJson(res, { ok: true, status: 'approved' });
+
+    const account = await prisma.user.findUnique({ where: { id: user.sub } });
+    if (!account) return sendError(res, new Error('Account not found'), 404);
+    const session = sessionPayload(account, req, res);
+    await prisma.auditLog.create({
+      data: {
+        userId: user.sub,
+        action: 'qr_challenge_approved',
+        detail: {
+          challengeId,
+          session,
+          approver: { id: account.id, username: account.username, display_name: account.displayName, avatar_url: account.avatarUrl },
+        },
+        ip: clientIp(req) || undefined,
+        userAgent: String(req.headers['user-agent'] || '').slice(0, 255) || undefined,
+      },
+    });
+    sendJson(res, { ok: true, status: 'approved' });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
+async function handleDeleteNotification(req, res, user, notificationId) {
+  try {
+    const prisma = getPrisma();
+    await prisma.notification.deleteMany({ where: { id: notificationId, userId: user.sub } });
+    sendJson(res, { ok: true });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
 // ---------------------------------------------------------------------
 // Main handler
 // ---------------------------------------------------------------------
@@ -1844,6 +2060,10 @@ async function handler(req, res) {
   // Username-only authentication with bcrypt + JWT
   if (req.method === 'POST' && p === '/api/auth/signup') return handleSignup(req, res, ip);
   if (req.method === 'POST' && p === '/api/auth/login') return handleLogin(req, res, ip);
+  if (req.method === 'POST' && p === '/api/auth/qr') return handleCreateQrChallenge(req, res);
+  const qrStatusMatch = p.match(/^\/api\/auth\/qr\/([^/]+)$/);
+  if (req.method === 'GET' && qrStatusMatch) return handleQrChallengeStatus(req, res, qrStatusMatch[1]);
+
 
   // ---- MT5 endpoints (connection-key auth) ----
   if (req.method === 'POST' && p === '/api/deal') return handleMt5Deal(req, res);
@@ -1861,6 +2081,8 @@ async function handler(req, res) {
   const connMatch = p.match(/^\/api\/connections\/([^/]+)$/);
   const rotateMatch = p.match(/^\/api\/connections\/([^/]+)\/rotate$/);
 
+  const qrApproveMatch = p.match(/^\/api\/auth\/qr\/([^/]+)\/approve$/);
+  if (req.method === 'POST' && qrApproveMatch) return handleApproveQrChallenge(req, res, user, qrApproveMatch[1]);
   if (req.method === 'GET' && p === '/api/me') return handleMe(req, res, user);
   if (req.method === 'GET' && p === '/api/connections') return handleListConnections(req, res, user);
   if (req.method === 'POST' && p === '/api/connections') return handleCreateConnection(req, res, user, ip);
@@ -1886,6 +2108,9 @@ async function handler(req, res) {
   if (req.method === 'GET' && p === '/api/export.csv') return handleExportCsv(req, res, user);
   if (req.method === 'GET' && p === '/api/notifications') return handleListNotifications(req, res, user);
   if (req.method === 'POST' && p === '/api/notifications/read') return handleMarkNotificationsRead(req, res, user);
+  const notifMatch = p.match(/^\/api\/notifications\/([^/]+)$/);
+  if (req.method === 'DELETE' && notifMatch) return handleDeleteNotification(req, res, user, notifMatch[1]);
+
   if (req.method === 'GET' && p === '/api/settings') return handleGetSettings(req, res, user);
   if (req.method === 'POST' && p === '/api/settings') return handleUpdateSettings(req, res, user);
   if (req.method === 'PATCH' && p === '/api/profile') return handleUpdateProfile(req, res, user);

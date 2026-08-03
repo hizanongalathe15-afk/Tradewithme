@@ -313,22 +313,22 @@ html.theme-anim *::after {
 .workspace-shell {
   --background: #f5f7f5;
   --foreground: #18231d;
-  --card: rgba(255, 255, 255, 0.76);
+  --card: rgba(255, 255, 255, 0.92);
   --card-foreground: #18231d;
-  --primary: #2f6b4f;
+  --primary: var(--accent-color, #2f6b4f);
   --primary-foreground: #ffffff;
   --secondary: #edf2ed;
   --secondary-foreground: #405448;
   --muted: #e8eee9;
-  --muted-foreground: #718078;
-  --accent: #2f6b4f;
+  --muted-foreground: #5b675f;
+  --accent: var(--accent-color, #2f6b4f);
   --accent-foreground: #ffffff;
-  --border: #dce5dd;
-  --ring: #2f6b4f;
+  --border: #d0d9d2;
+  --ring: var(--accent-color, #2f6b4f);
   --profit: #20845d;
   --loss: #c9504b;
   background:
-    radial-gradient(circle at 93% 2%, rgba(195, 220, 201, 0.48), transparent 30rem),
+    radial-gradient(circle at 93% 2%, color-mix(in srgb, var(--accent-color, #2f6b4f) 18%, transparent), transparent 30rem),
     radial-gradient(circle at 2% 100%, rgba(228, 214, 184, 0.28), transparent 28rem),
     #f5f7f5;
 }
@@ -338,20 +338,20 @@ html.dark .workspace-shell {
   --foreground: #e6edf3;
   --card: #161b22;
   --card-foreground: #e6edf3;
-  --primary: #4c8ef7;
+  --primary: var(--accent-color, #4c8ef7);
   --primary-foreground: #ffffff;
   --secondary: #21262d;
   --secondary-foreground: #c9d1d9;
   --muted: #1c2128;
-  --muted-foreground: #8b949e;
-  --accent: #4c8ef7;
+  --muted-foreground: #9aa4b2;
+  --accent: var(--accent-color, #4c8ef7);
   --accent-foreground: #ffffff;
   --border: #30363d;
-  --ring: #4c8ef7;
+  --ring: var(--accent-color, #4c8ef7);
   --profit: #3fb950;
   --loss: #f85149;
   background:
-    radial-gradient(circle at 93% 2%, rgba(76, 142, 247, 0.08), transparent 30rem),
+    radial-gradient(circle at 93% 2%, color-mix(in srgb, var(--accent-color, #4c8ef7) 14%, transparent), transparent 30rem),
     radial-gradient(circle at 2% 100%, rgba(139, 148, 158, 0.06), transparent 28rem),
     #0d1117;
 }
@@ -423,9 +423,53 @@ html.dark .dashboard-welcome { background: linear-gradient(118deg, rgba(22,27,34
   font-weight: 600;
   transition: background-color 180ms ease, color 180ms ease, transform 180ms ease;
 }
-.workspace-nav-item:hover { background: rgba(237, 242, 237, 0.92); color: var(--foreground); }
-.workspace-nav-item-active { background: var(--primary); color: var(--primary-foreground); box-shadow: 0 8px 18px rgba(47, 107, 79, 0.18); }
-.workspace-nav-item-active:hover { background: #285d45; color: #fff; }
+.workspace-nav-item:hover { background: var(--secondary); color: var(--foreground); }
+.workspace-nav-item-active { background: var(--primary); color: var(--primary-foreground); box-shadow: 0 8px 18px color-mix(in srgb, var(--primary) 28%, transparent); }
+.workspace-nav-item-active:hover { filter: brightness(0.95); color: var(--primary-foreground); }
+
+html.light .workspace-topbar,
+html.light .workspace-sidebar {
+  color: var(--foreground);
+}
+html.light .workspace-nav-item { color: #4b5563; }
+html.light .workspace-icon-button { color: #4b5563; }
+html.light .workspace-search { color: #4b5563; }
+html.dark .workspace-nav-item { color: #9aa4b2; }
+html.dark .workspace-icon-button { color: #9aa4b2; }
+
+@keyframes qrScan {
+  0% { transform: translateY(0); opacity: 0.3; }
+  50% { opacity: 1; }
+  100% { transform: translateY(200px); opacity: 0.3; }
+}
+
+html.high-contrast {
+  --foreground: #000000;
+  --background: #ffffff;
+  --muted-foreground: #111827;
+  --border: #000000;
+}
+html.high-contrast.dark,
+html.dark.high-contrast {
+  --foreground: #ffffff;
+  --background: #000000;
+  --muted-foreground: #e5e7eb;
+  --border: #ffffff;
+}
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+@media (max-width: 380px) {
+  .workspace-shell main > div { padding-left: 0.75rem; padding-right: 0.75rem; }
+}
+@media (min-width: 1800px) {
+  .workspace-shell main > div { max-width: 1680px; }
+}
 
 .workspace-icon-button {
   height: 2.5rem;
