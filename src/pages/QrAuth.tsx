@@ -65,13 +65,21 @@ export function QrScanPanel({ onAuthenticated }: { onAuthenticated: (tokens: any
         if (!alive) return;
         if (data.scanCount != null) setScanCount(data.scanCount);
         if (data.status === 'approved' && data.access_token) {
+          stopCamera();
           setStatus('approved');
           onAuthenticated(data);
           return;
         }
-        if (data.status === 'denied') setStatus('denied');
-        if (data.status === 'expired') setStatus('expired');
+        if (data.status === 'denied') {
+          stopCamera();
+          setStatus('denied');
+        }
+        if (data.status === 'expired') {
+          stopCamera();
+          setStatus('expired');
+        }
         if (data.status === 'failed') {
+          stopCamera();
           setStatus('failed');
           setError(data.error || 'Scan failed');
         }
@@ -79,7 +87,7 @@ export function QrScanPanel({ onAuthenticated }: { onAuthenticated: (tokens: any
       } catch { /* keep polling */ }
     };
     tick();
-    const id = setInterval(tick, 1400);
+    const id = setInterval(tick, 600);
     return () => {
       alive = false;
       clearInterval(id);
