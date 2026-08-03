@@ -613,7 +613,29 @@ async function handleSummary(req, res, user) {
     const deals = await fetchUserDeals(user.sub, { from, to, symbol, magic, connectionId });
     const filtered = applyDealFilters(deals, { from, to, symbol, magic });
     const trades = buildTrades(filtered);
-    sendJson(res, buildSummary(trades));
+
+    const prisma = getPrisma();
+    const connections = await prisma.mt5Connection.findMany({
+      where: { userId: user.sub },
+    });
+    const connectionIds = (connections || []).map((c) => c.connectionId);
+    let floatingPl = 0;
+    if (connectionIds.length) {
+      const heartbeats = await prisma.heartbeat.findMany({
+        where: { userId: user.sub, connectionId: { in: connectionIds } },
+        orderBy: { time: 'desc' },
+        take: connectionIds.length,
+      });
+      const byConnection = new Map();
+      for (const hb of heartbeats) {
+        if (!byConnection.has(hb.connectionId)) byConnection.set(hb.connectionId, hb);
+      }
+      for (const hb of byConnection.values()) {
+        floatingPl += Number(hb.floatingPl || 0);
+      }
+    }
+
+    sendJson(res, buildSummary(trades, floatingPl));
   } catch (err) {
     sendError(res, err, 500);
   }
@@ -677,7 +699,29 @@ async function handleRiskMetrics(req, res, user) {
     const deals = await fetchUserDeals(user.sub, { from, to, symbol, magic, connectionId });
     const filtered = applyDealFilters(deals, { from, to, symbol, magic });
     const trades = buildTrades(filtered);
-    sendJson(res, buildRiskMetrics(trades));
+
+    const prisma = getPrisma();
+    const connections = await prisma.mt5Connection.findMany({
+      where: { userId: user.sub },
+    });
+    const connectionIds = (connections || []).map((c) => c.connectionId);
+    let openPositions = 0;
+    if (connectionIds.length) {
+      const heartbeats = await prisma.heartbeat.findMany({
+        where: { userId: user.sub, connectionId: { in: connectionIds } },
+        orderBy: { time: 'desc' },
+        take: connectionIds.length,
+      });
+      const byConnection = new Map();
+      for (const hb of heartbeats) {
+        if (!byConnection.has(hb.connectionId)) byConnection.set(hb.connectionId, hb);
+      }
+      for (const hb of byConnection.values()) {
+        openPositions += Number(hb.openPositions || 0);
+      }
+    }
+
+    sendJson(res, buildRiskMetrics(trades, openPositions));
   } catch (err) {
     sendError(res, err, 500);
   }
@@ -746,7 +790,10 @@ async function handleAccountInfo(req, res, user) {
       if (!byConnection.has(hb.connectionId)) byConnection.set(hb.connectionId, hb);
     }
 
-    const latestHeartbeat = heartbeats.length > 0 ? heartbeats[0] : null;
+    const totalOpenPositions = (connections || []).reduce((sum, c) => {
+      const hb = byConnection.get(c.connectionId);
+      return sum + (hb?.openPositions || 0);
+    }, 0);
 
     sendJson(res, {
       connections: (connections || []).map((c) => {
@@ -770,7 +817,7 @@ async function handleAccountInfo(req, res, user) {
           lastUpdate,
         };
       }),
-      openPositions: latestHeartbeat?.openPositions ?? openPositions.length,
+      openPositions: totalOpenPositions || openPositions.length,
       pendingOrders: pendingOrders.length,
       lastUpdate: Math.floor(Date.now() / 1000),
     });
