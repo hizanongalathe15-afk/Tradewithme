@@ -799,6 +799,13 @@ async function handleAccountInfo(req, res, user) {
       connections: (connections || []).map((c) => {
         const latestHeartbeat = byConnection.get(c.connectionId);
         const lastUpdate = latestHeartbeat ? Number(latestHeartbeat.time) : null;
+        const balance = latestHeartbeat?.balance ?? null;
+        const equity = latestHeartbeat?.equity ?? null;
+        const heartbeatFloatingPl = latestHeartbeat?.floatingPl ?? null;
+        const floatingPl = (heartbeatFloatingPl === null || heartbeatFloatingPl === 0)
+          && balance !== null && equity !== null
+          ? Math.round((equity - balance) * 100) / 100
+          : heartbeatFloatingPl;
         return {
           connection_id: c.connectionId,
           name: c.name,
@@ -808,12 +815,12 @@ async function handleAccountInfo(req, res, user) {
           account_company: c.accountCompany,
           account_currency: c.accountCurrency,
           account_leverage: c.accountLeverage,
-          balance: latestHeartbeat?.balance ?? null,
-          equity: latestHeartbeat?.equity ?? null,
+          balance,
+          equity,
           margin: latestHeartbeat?.margin ?? null,
           marginFree: latestHeartbeat?.marginFree ?? null,
           marginLevel: latestHeartbeat?.marginLevel ?? null,
-          floatingPl: latestHeartbeat?.floatingPl ?? null,
+          floatingPl,
           lastUpdate,
         };
       }),

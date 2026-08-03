@@ -157,7 +157,15 @@ export default function Dashboard() {
     return openIds;
   }, [deals]);
 
-  const floatingPl = account?.connections?.[0]?.floatingPl ?? null;
+  const liveAccount = account?.connections?.[0];
+  const floatingPl = useMemo(() => {
+    const fb = liveAccount?.floatingPl;
+    const bal = liveAccount?.balance;
+    const eq = liveAccount?.equity;
+    if (fb != null && fb !== 0) return fb;
+    if (bal != null && eq != null) return Math.round((eq - bal) * 100) / 100;
+    return fb;
+  }, [liveAccount]);
   const isDealOpen = (d: Deal) =>
     d.entry === 'IN' && d.position_id != null && openPositionIds.has(d.position_id);
 
