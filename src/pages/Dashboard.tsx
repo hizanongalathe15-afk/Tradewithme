@@ -65,41 +65,56 @@ export default function Dashboard() {
 
   const refresh = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
-    try {
-      const [summaryRes, dealsRes, statusRes, riskRes, connectionsRes, accountRes, unreadRes] = await Promise.all([
-        api.summary(),
-        api.deals({ from: 0, to: 9999999999 }),
-        api.liveStatus(),
-        api.riskMetrics(),
-        api.listConnections(),
-        api.accountInfo(),
-        api.me(),
-      ]);
-      const nextTimezone = unreadRes.profile?.timezone || null;
-      setProfileTimezone(nextTimezone);
-      if (nextTimezone) setPreferredTimeZone(nextTimezone);
-      setSummary(summaryRes);
-      setDeals(dealsRes);
-      setStatus(statusRes);
-      setRisk(riskRes);
-      setConnections(connectionsRes.connections);
-      setAccount(accountRes);
-      setLastRefresh(new Date());
+    const settled = await Promise.allSettled([
+      api.summary(),
+      api.deals({ from: 0, to: 9999999999 }),
+      api.liveStatus(),
+      api.riskMetrics(),
+      api.listConnections(),
+      api.accountInfo(),
+      api.me(),
+    ]);
+
+    const failures = settled.filter((r): r is PromiseRejectedResult => r.status === 'rejected');
+    const summaryRes = settled[0].status === 'fulfilled' ? settled[0].value : null;
+    const dealsRes = settled[1].status === 'fulfilled' ? settled[1].value : null;
+    const statusRes = settled[2].status === 'fulfilled' ? settled[2].value : null;
+    const riskRes = settled[3].status === 'fulfilled' ? settled[3].value : null;
+    const connectionsRes = settled[4].status === 'fulfilled' ? settled[4].value : null;
+    const accountRes = settled[5].status === 'fulfilled' ? settled[5].value : null;
+    const unreadRes = settled[6].status === 'fulfilled' ? settled[6].value : null;
+
+    if (unreadRes?.profile?.timezone) {
+      setProfileTimezone(unreadRes.profile.timezone);
+      setPreferredTimeZone(unreadRes.profile.timezone);
+    }
+    if (summaryRes) setSummary(summaryRes);
+    if (dealsRes) setDeals(dealsRes);
+    if (statusRes) setStatus(statusRes);
+    if (riskRes) setRisk(riskRes);
+    if (connectionsRes?.connections) setConnections(connectionsRes.connections);
+    if (accountRes) setAccount(accountRes);
+    setLastRefresh(new Date());
+
+    if (failures.length === 0) {
       setNotice(
-        statusRes.connected
+        statusRes?.connected
           ? 'MT5 is connected and trade data is syncing live.'
           : 'Live monitoring is ready. Attach the MT5 expert to begin sync.'
       );
-    } catch (err) {
-      setNotice(err instanceof Error ? err.message : 'Could not refresh live data.');
-    } finally {
-      setLoading(false);
+    } else if (failures.length < settled.length) {
+      const msgs = failures.map((f) => f.reason?.message || 'request failed');
+      setNotice(`Partial update: ${msgs.join('; ')}`);
+    } else {
+      setNotice('Could not refresh live data. Please try again.');
     }
+
+    if (!silent) setLoading(false);
   }, []);
 
   useEffect(() => {
     refresh();
-    const id = window.setInterval(() => refresh(true), 2000);
+    const id = window.setInterval(() => refresh(true), 5000);
     return () => {
       window.clearInterval(id);
     };
@@ -457,7 +472,7 @@ export default function Dashboard() {
           <div className="flex items-center justify-between border-b border-[color:var(--border)] px-4 py-3">
             <div>
               <h2 className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">Recent MT5 activity</h2>
-              <p className="mt-1 text-xs text-[color:var(--muted-foreground)]">New data appears automatically every 2 seconds</p>
+              <p className="mt-1 text-xs text-[color:var(--muted-foreground)]">New data appears automatically every 5 seconds</p>
             </div>
             <a
               href={apiUrl('/api/export.csv')}

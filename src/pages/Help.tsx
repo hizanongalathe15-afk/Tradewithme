@@ -43,7 +43,7 @@ const faqs = [
   { q: 'How do I get my first trades to appear?', a: 'Create a connection, copy the ID + key into the EA inputs, attach TradeLogger.mq5 to a chart, and enable Algo Trading. History syncs on launch and live deals stream immediately after.' },
   { q: 'Is my API key safe in MT5?', a: 'Yes. Keys are transmitted over HTTPS, stored only as a SHA-256 hash on the server, and can be rotated or revoked anytime from the Connections page.' },
   { q: 'Can I use multiple brokers or accounts?', a: 'Yes — create one connection per terminal. Each is verified and bound to its account login, so a leaked key can’t be replayed on another account.' },
-{ q: 'How often does data refresh?', a: 'The dashboard polls every 10 seconds, so new alerts and connection changes appear quickly as they happen.' },
+{ q: 'How often does data refresh?', a: 'The dashboard polls every 5 seconds, so new alerts and connection changes appear quickly as they happen.' },
 ];
 
 const categories = ['All', 'Getting Started', 'Connections', 'Analytics', 'Notifications', 'Settings', 'Troubleshooting'];
