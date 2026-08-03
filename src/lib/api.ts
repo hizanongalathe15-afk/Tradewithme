@@ -63,8 +63,8 @@ async function patchJson<T>(path: string, body: unknown): Promise<T> {
   return res.json() as Promise<T>;
 }
 
-async function deleteReq<T>(path: string): Promise<T> {
-  const res = await authFetch(path, { method: 'DELETE' });
+async function deleteReq<T>(path: string, body?: unknown): Promise<T> {
+  const res = await authFetch(path, { method: 'DELETE', body: body ? JSON.stringify(body) : undefined });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
     throw new Error(err.error || `Request failed: ${res.status}`);
@@ -140,8 +140,14 @@ const api = {
 
   // QR auth
   createQrChallenge: () => postJson<{ challengeId: string; expiresAt: string; approveUrl: string; approvePath: string }>('/api/auth/qr', {}),
-  qrChallengeStatus: (id: string) => getJson<{ status: string; access_token?: string; user?: any }>(`/api/auth/qr/${id}`),
-  approveQrChallenge: (id: string) => postJson<{ ok: boolean; status: string }>(`/api/auth/qr/${id}/approve`, {}),
+  hostQrChallenge: () => postJson<{ challengeId: string; expiresAt: string; qrPayload: string; scanCount: number }>('/api/auth/qr/host', {}),
+  qrChallengeStatus: (id: string) =>
+    getJson<{ status: string; access_token?: string; user?: any; scanCount?: number; claimant?: any; error?: string }>(`/api/auth/qr/${id}`),
+  claimQrChallenge: (id: string) => postJson<{ ok: boolean; status: string; scanCount?: number }>(`/api/auth/qr/${id}/claim`, {}),
+  approveQrChallenge: (id: string, decision: 'approve' | 'deny' = 'approve') =>
+    postJson<{ ok: boolean; status: string }>(`/api/auth/qr/${id}/approve`, { decision }),
+  confirmSession: (sessionId: string) => postJson<{ ok: boolean }>(`/api/sessions/${sessionId}/confirm`, {}),
+  markOriginalSession: (sessionId: string) => postJson<{ ok: boolean }>(`/api/sessions/${sessionId}/original`, {}),
 
   // Public share
   getShare: () => getJson<{ shareToken: string | null; shareEnabled: boolean }>('/api/share'),
@@ -187,6 +193,8 @@ const api = {
   sessions: () => getJson<{ sessions: any[] }>('/api/sessions'),
   revokeSession: (sessionId: string) => deleteReq<{ ok: boolean }>(`/api/sessions/${sessionId}`),
   revokeAllSessions: () => deleteReq<{ ok: boolean }>('/api/sessions'),
+  deleteAccount: (password: string, reason: string) =>
+    deleteReq<{ ok: boolean }>('/api/account', { password, reason }),
 };
 
 export default api;

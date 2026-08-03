@@ -1523,17 +1523,7 @@ async function handleListSessions(req, res, user) {
   try {
     const sessions = await prisma.session.findMany({
       where: { userId: user.sub, revoked: false },
-      orderBy: { createdAt: 'desc' },
-      select: {
-        id: true,
-        tokenJti: true,
-        ipAddress: true,
-        userAgent: true,
-        location: true,
-        createdAt: true,
-        lastSeenAt: true,
-        expiresAt: true,
-      },
+      orderBy: { createdAt: 'asc' },
     });
 
     const auth = req.headers.authorization || '';
@@ -1544,20 +1534,82 @@ async function handleListSessions(req, res, user) {
       currentJti = decoded?.jti;
     } catch {}
 
+    const account = await prisma.user.findUnique({
+      where: { id: user.sub },
+      select: { username: true, displayName: true, avatarUrl: true },
+    });
+
     const items = sessions.map((s) => ({
       id: s.id,
       jti: s.tokenJti,
       ip: s.ipAddress,
       userAgent: s.userAgent,
-      device_name: parseDeviceName(s.userAgent),
+      device_name: s.deviceName || parseDeviceName(s.userAgent),
       location: s.location || resolveRequestLocation(req) || 'Unknown location',
+      is_original: Boolean(s.isOriginal),
+      confirmed: s.confirmed !== false,
+      scan_count: Number(s.scanCount || 0),
+      username: account?.username || user.username,
+      display_name: account?.displayName || user.displayName,
+      avatar_url: account?.avatarUrl || null,
       created_at: s.createdAt,
       last_seen_at: s.lastSeenAt,
       expires_at: s.expiresAt,
       current: s.tokenJti === currentJti,
     }));
 
-    sendJson(res, { sessions: items });
+    sendJson(res, { sessions: items, count: items.length });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
+async function handleConfirmSession(req, res, user, sessionId) {
+  const prisma = getPrisma();
+  try {
+    const session = await prisma.session.findFirst({ where: { id: sessionId, userId: user.sub, revoked: false } });
+    if (!session) return sendError(res, new Error('Session not found'), 404);
+    await prisma.session.update({ where: { id: session.id }, data: { confirmed: true } });
+    sendJson(res, { ok: true });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
+async function handleMarkOriginalSession(req, res, user, sessionId) {
+  const prisma = getPrisma();
+  try {
+    const session = await prisma.session.findFirst({ where: { id: sessionId, userId: user.sub, revoked: false } });
+    if (!session) return sendError(res, new Error('Session not found'), 404);
+    await prisma.session.updateMany({ where: { userId: user.sub }, data: { isOriginal: false } });
+    await prisma.session.update({ where: { id: session.id }, data: { isOriginal: true, confirmed: true } });
+    sendJson(res, { ok: true });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
+async function handleDeleteAccount(req, res, user) {
+  const prisma = getPrisma();
+  let body = {};
+  try { body = await readBody(req); } catch (err) { return sendError(res, err, 422); }
+  const reason = String(body.reason || '').trim().slice(0, 500);
+  const confirm = String(body.confirm || '').trim();
+  if (confirm !== 'DELETE') {
+    return sendError(res, new Error('Type DELETE to confirm account deletion'), 422);
+  }
+  if (reason.length < 3) {
+    return sendError(res, new Error('Please provide a short reason for deleting your account'), 422);
+  }
+  try {
+    await auditLog({
+      userId: user.sub,
+      action: 'account_deleted',
+      detail: { reason },
+      ip: clientIp(req),
+    });
+    await prisma.user.delete({ where: { id: user.sub } });
+    sendJson(res, { ok: true });
   } catch (err) {
     sendError(res, err, 500);
   }
@@ -1610,6 +1662,47 @@ async function handleDeleteAllSessions(req, res, user) {
     });
 
     await auditLog({ userId: user.sub, action: 'all_sessions_revoked', ip: clientIp(req) });
+    sendJson(res, { ok: true });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
+async function handleDeleteAccount(req, res, user) {
+  const prisma = getPrisma();
+  let body = {};
+  try {
+    body = await readBody(req);
+  } catch (err) {
+    return sendError(res, err, 422);
+  }
+
+  const password = String(body.password || '').trim();
+  const reason = String(body.reason || '').slice(0, 500).trim();
+
+  if (!password) {
+    return sendError(res, new Error('Password is required to delete your account'), 422);
+  }
+
+  try {
+    const account = await prisma.user.findUnique({
+      where: { id: user.sub },
+      select: { passwordHash: true },
+    });
+    if (!account) {
+      return sendError(res, new Error('Account not found'), 404);
+    }
+
+    const valid = await verifyPassword(password, account.passwordHash);
+    if (!valid) {
+      return sendError(res, new Error('Incorrect password'), 401);
+    }
+
+    await prisma.user.delete({
+      where: { id: user.sub },
+    });
+
+    await auditLog({ userId: user.sub, action: 'account_deleted', detail: { reason: reason || null }, ip: clientIp(req) });
     sendJson(res, { ok: true });
   } catch (err) {
     sendError(res, err, 500);
@@ -1855,6 +1948,7 @@ function resolveRequestLocation(req) {
 }
 
 async function handleCreateQrChallenge(req, res) {
+  // Legacy public create — kept for compatibility; prefer host endpoint when signed in.
   try {
     const prisma = getPrisma();
     const challengeId = generateJti();
@@ -1862,45 +1956,88 @@ async function handleCreateQrChallenge(req, res) {
     await prisma.auditLog.create({
       data: {
         action: 'qr_challenge',
-        detail: { challengeId, status: 'pending', expiresAt },
+        detail: { challengeId, status: 'pending', mode: 'login_scan', expiresAt },
         ip: clientIp(req) || undefined,
         userAgent: String(req.headers['user-agent'] || '').slice(0, 255) || undefined,
       },
     });
     const origin = `${req.headers['x-forwarded-proto'] || 'https'}://${req.headers.host}`;
-    const approvePath = `/auth/qr/${challengeId}`;
     sendJson(res, {
       challengeId,
       expiresAt,
-      approveUrl: `${origin.replace(/\/$/, '')}${approvePath}`,
-      approvePath,
+      approveUrl: `${origin.replace(/\/$/, '')}/login?qr=${challengeId}`,
+      approvePath: `/login?qr=${challengeId}`,
     });
   } catch (err) {
     sendError(res, err, 500);
   }
 }
 
+async function handleHostQrChallenge(req, res, user) {
+  // Signed-in profile creates a QR for another device to scan on the auth page.
+  try {
+    const prisma = getPrisma();
+    const challengeId = generateJti();
+    const expiresAt = new Date(Date.now() + 3 * 60 * 1000).toISOString();
+    await prisma.auditLog.create({
+      data: {
+        userId: user.sub,
+        action: 'qr_challenge',
+        detail: {
+          challengeId,
+          status: 'waiting_scan',
+          mode: 'profile_host',
+          hostUserId: user.sub,
+          expiresAt,
+          scanCount: 0,
+        },
+        ip: clientIp(req) || undefined,
+        userAgent: String(req.headers['user-agent'] || '').slice(0, 255) || undefined,
+      },
+    });
+    const origin = `${req.headers['x-forwarded-proto'] || 'https'}://${req.headers.host}`;
+    const payload = `${origin.replace(/\/$/, '')}/login?qr=${challengeId}`;
+    sendJson(res, { challengeId, expiresAt, qrPayload: payload, scanCount: 0 });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
+async function findQrRows(prisma, challengeId) {
+  const rows = await prisma.auditLog.findMany({
+    where: {
+      action: {
+        in: ['qr_challenge', 'qr_challenge_claimed', 'qr_challenge_approved', 'qr_challenge_denied', 'qr_challenge_redeemed', 'qr_challenge_failed'],
+      },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: 300,
+  });
+  return rows.filter((r) => r.detail && r.detail.challengeId === challengeId);
+}
+
 async function handleQrChallengeStatus(req, res, challengeId) {
   try {
     const prisma = getPrisma();
-    const rows = await prisma.auditLog.findMany({
-      where: { action: { in: ['qr_challenge', 'qr_challenge_approved', 'qr_challenge_redeemed'] } },
-      orderBy: { createdAt: 'desc' },
-      take: 200,
-    });
-    const related = rows.filter((r) => r.detail && r.detail.challengeId === challengeId);
+    const related = await findQrRows(prisma, challengeId);
     if (!related.length) return sendError(res, new Error('QR challenge not found'), 404);
 
-    const approved = related.find((r) => r.action === 'qr_challenge_approved');
-    const redeemed = related.find((r) => r.action === 'qr_challenge_redeemed');
     const created = related.find((r) => r.action === 'qr_challenge');
+    const claimed = related.find((r) => r.action === 'qr_challenge_claimed');
+    const approved = related.find((r) => r.action === 'qr_challenge_approved');
+    const denied = related.find((r) => r.action === 'qr_challenge_denied');
+    const redeemed = related.find((r) => r.action === 'qr_challenge_redeemed');
+    const failed = related.find((r) => r.action === 'qr_challenge_failed');
     const expiresAt = created?.detail?.expiresAt ? new Date(created.detail.expiresAt) : null;
+    const scanCount = Number(created?.detail?.scanCount || claimed?.detail?.scanCount || 0);
+
     if (expiresAt && expiresAt.getTime() < Date.now() && !approved) {
-      return sendJson(res, { status: 'expired' });
+      return sendJson(res, { status: 'expired', scanCount });
     }
-    if (redeemed) return sendJson(res, { status: 'redeemed' });
+    if (denied) return sendJson(res, { status: 'denied', scanCount });
+    if (failed) return sendJson(res, { status: 'failed', scanCount, error: failed.detail?.error || 'Scan failed' });
+    if (redeemed) return sendJson(res, { status: 'redeemed', scanCount });
     if (approved?.detail?.session) {
-      // One-time redeem
       await prisma.auditLog.create({
         data: {
           userId: approved.userId || null,
@@ -1909,9 +2046,71 @@ async function handleQrChallengeStatus(req, res, challengeId) {
           ip: clientIp(req) || undefined,
         },
       });
-      return sendJson(res, { status: 'approved', ...approved.detail.session });
+      return sendJson(res, { status: 'approved', scanCount, ...approved.detail.session });
     }
-    return sendJson(res, { status: 'pending', expiresAt: created?.detail?.expiresAt || null });
+    if (claimed) {
+      return sendJson(res, {
+        status: 'pending_approval',
+        scanCount,
+        claimant: claimed.detail?.claimant || null,
+      });
+    }
+    return sendJson(res, {
+      status: created?.detail?.status || 'waiting_scan',
+      scanCount,
+      expiresAt: created?.detail?.expiresAt || null,
+      mode: created?.detail?.mode || null,
+    });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
+async function handleClaimQrChallenge(req, res, challengeId) {
+  // Auth-page device scanned the profile QR — ask host to approve.
+  try {
+    const prisma = getPrisma();
+    const related = await findQrRows(prisma, challengeId);
+    const created = related.find((r) => r.action === 'qr_challenge');
+    if (!created) return sendError(res, new Error('QR challenge not found'), 404);
+    if (created.detail?.expiresAt && new Date(created.detail.expiresAt).getTime() < Date.now()) {
+      return sendError(res, new Error('QR challenge expired'), 410);
+    }
+    if (related.some((r) => r.action === 'qr_challenge_approved')) {
+      return sendJson(res, { ok: true, status: 'approved' });
+    }
+
+    const scanCount = Number(created.detail?.scanCount || 0) + 1;
+    // bump scan count on a new log row for simplicity
+    await prisma.auditLog.create({
+      data: {
+        userId: created.userId || created.detail?.hostUserId || null,
+        action: 'qr_challenge',
+        detail: { ...created.detail, challengeId, status: 'pending_approval', scanCount },
+        ip: clientIp(req) || undefined,
+        userAgent: String(req.headers['user-agent'] || '').slice(0, 255) || undefined,
+      },
+    });
+
+    const claimant = {
+      device_name: parseDeviceName(req.headers['user-agent']),
+      ip: clientIp(req),
+      location: resolveRequestLocation(req) || 'Unknown location',
+      userAgent: String(req.headers['user-agent'] || '').slice(0, 255),
+      scanned_at: new Date().toISOString(),
+    };
+
+    await prisma.auditLog.create({
+      data: {
+        userId: created.userId || created.detail?.hostUserId || null,
+        action: 'qr_challenge_claimed',
+        detail: { challengeId, claimant, scanCount },
+        ip: clientIp(req) || undefined,
+        userAgent: claimant.userAgent || undefined,
+      },
+    });
+
+    sendJson(res, { ok: true, status: 'pending_approval', scanCount, claimant });
   } catch (err) {
     sendError(res, err, 500);
   }
@@ -1920,37 +2119,49 @@ async function handleQrChallengeStatus(req, res, challengeId) {
 async function handleApproveQrChallenge(req, res, user, challengeId) {
   try {
     const prisma = getPrisma();
-    const created = await prisma.auditLog.findFirst({
-      where: { action: 'qr_challenge' },
-      orderBy: { createdAt: 'desc' },
-      take: 50,
-    });
-    // Find matching challenge among recent
-    const rows = await prisma.auditLog.findMany({
-      where: { action: 'qr_challenge' },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
-    });
-    const challenge = rows.find((r) => r.detail?.challengeId === challengeId);
-    if (!challenge) return sendError(res, new Error('QR challenge not found'), 404);
-    if (challenge.detail?.expiresAt && new Date(challenge.detail.expiresAt).getTime() < Date.now()) {
+    let body = {};
+    try { body = await readBody(req); } catch { body = {}; }
+    const decision = String(body.decision || 'approve').toLowerCase();
+
+    const related = await findQrRows(prisma, challengeId);
+    const created = related.find((r) => r.action === 'qr_challenge');
+    if (!created) return sendError(res, new Error('QR challenge not found'), 404);
+    if (created.detail?.hostUserId && created.detail.hostUserId !== user.sub && created.userId !== user.sub) {
+      return sendError(res, new Error('Not allowed to approve this challenge'), 403);
+    }
+    if (created.detail?.expiresAt && new Date(created.detail.expiresAt).getTime() < Date.now()) {
       return sendError(res, new Error('QR challenge expired'), 410);
     }
-    const already = await prisma.auditLog.findFirst({
-      where: { action: 'qr_challenge_approved' },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
-    });
-    const approvedAlready = (await prisma.auditLog.findMany({
-      where: { action: 'qr_challenge_approved' },
-      orderBy: { createdAt: 'desc' },
-      take: 100,
-    })).find((r) => r.detail?.challengeId === challengeId);
-    if (approvedAlready) return sendJson(res, { ok: true, status: 'approved' });
+
+    if (decision === 'deny') {
+      await prisma.auditLog.create({
+        data: {
+          userId: user.sub,
+          action: 'qr_challenge_denied',
+          detail: { challengeId },
+          ip: clientIp(req) || undefined,
+        },
+      });
+      return sendJson(res, { ok: true, status: 'denied' });
+    }
 
     const account = await prisma.user.findUnique({ where: { id: user.sub } });
     if (!account) return sendError(res, new Error('Account not found'), 404);
     const session = sessionPayload(account, req, res);
+
+    // Increment scan_count on the host's current session
+    try {
+      const auth = req.headers.authorization || '';
+      const currentToken = auth.startsWith('Bearer ') ? auth.slice(7) : null;
+      const decoded = require('jsonwebtoken').verify(currentToken, require('../lib/auth').JWT_SECRET());
+      if (decoded?.jti) {
+        await prisma.session.updateMany({
+          where: { userId: user.sub, tokenJti: decoded.jti },
+          data: { scanCount: { increment: 1 } },
+        });
+      }
+    } catch { /* ignore */ }
+
     await prisma.auditLog.create({
       data: {
         userId: user.sub,
@@ -1958,13 +2169,36 @@ async function handleApproveQrChallenge(req, res, user, challengeId) {
         detail: {
           challengeId,
           session,
-          approver: { id: account.id, username: account.username, display_name: account.displayName, avatar_url: account.avatarUrl },
+          approver: {
+            id: account.id,
+            username: account.username,
+            display_name: account.displayName,
+            avatar_url: account.avatarUrl,
+          },
         },
         ip: clientIp(req) || undefined,
         userAgent: String(req.headers['user-agent'] || '').slice(0, 255) || undefined,
       },
     });
     sendJson(res, { ok: true, status: 'approved' });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
+async function handleFailQrChallenge(req, res, challengeId) {
+  try {
+    const prisma = getPrisma();
+    let body = {};
+    try { body = await readBody(req); } catch { body = {}; }
+    await prisma.auditLog.create({
+      data: {
+        action: 'qr_challenge_failed',
+        detail: { challengeId, error: String(body.error || 'Scan failed').slice(0, 200) },
+        ip: clientIp(req) || undefined,
+      },
+    });
+    sendJson(res, { ok: true, status: 'failed' });
   } catch (err) {
     sendError(res, err, 500);
   }
@@ -2070,6 +2304,10 @@ async function handler(req, res) {
   if (req.method === 'POST' && p === '/api/auth/qr') return handleCreateQrChallenge(req, res);
   const qrStatusMatch = p.match(/^\/api\/auth\/qr\/([^/]+)$/);
   if (req.method === 'GET' && qrStatusMatch) return handleQrChallengeStatus(req, res, qrStatusMatch[1]);
+  const qrClaimMatch = p.match(/^\/api\/auth\/qr\/([^/]+)\/claim$/);
+  if (req.method === 'POST' && qrClaimMatch) return handleClaimQrChallenge(req, res, qrClaimMatch[1]);
+  const qrFailMatch = p.match(/^\/api\/auth\/qr\/([^/]+)\/fail$/);
+  if (req.method === 'POST' && qrFailMatch) return handleFailQrChallenge(req, res, qrFailMatch[1]);
 
 
   // ---- MT5 endpoints (connection-key auth) ----
@@ -2090,6 +2328,8 @@ async function handler(req, res) {
 
   const qrApproveMatch = p.match(/^\/api\/auth\/qr\/([^/]+)\/approve$/);
   if (req.method === 'POST' && qrApproveMatch) return handleApproveQrChallenge(req, res, user, qrApproveMatch[1]);
+  if (req.method === 'POST' && p === '/api/auth/qr/host') return handleHostQrChallenge(req, res, user);
+  if (req.method === 'POST' && p === '/api/account/delete') return handleDeleteAccount(req, res, user);
   if (req.method === 'GET' && p === '/api/me') return handleMe(req, res, user);
   if (req.method === 'GET' && p === '/api/connections') return handleListConnections(req, res, user);
   if (req.method === 'POST' && p === '/api/connections') return handleCreateConnection(req, res, user, ip);
@@ -2128,6 +2368,11 @@ async function handler(req, res) {
   if (req.method === 'DELETE' && p === '/api/sessions') return handleDeleteAllSessions(req, res, user);
   const sessionMatch = p.match(/^\/api\/sessions\/([^/]+)$/);
   if (req.method === 'DELETE' && sessionMatch) return handleDeleteSession(req, res, user, sessionMatch[1]);
+  const sessionConfirmMatch = p.match(/^\/api\/sessions\/([^/]+)\/confirm$/);
+  if (req.method === 'POST' && sessionConfirmMatch) return handleConfirmSession(req, res, user, sessionConfirmMatch[1]);
+  const sessionOriginalMatch = p.match(/^\/api\/sessions\/([^/]+)\/original$/);
+  if (req.method === 'POST' && sessionOriginalMatch) return handleMarkOriginalSession(req, res, user, sessionOriginalMatch[1]);
+  if (req.method === 'DELETE' && p === '/api/account') return handleDeleteAccount(req, res, user);
 
   res.statusCode = 404;
   res.end('Not found');

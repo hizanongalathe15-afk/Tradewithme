@@ -22,7 +22,7 @@ import {
 import Logo from './Logo';
 import ThemeToggle from './ThemeToggle';
 import SiteFooter from './SiteFooter';
-import { QrLoginPanel } from '../pages/QrAuth';
+import { QrScanPanel } from '../pages/QrAuth';
 
 type Mode = 'login' | 'signup' | 'reset' | 'update-password';
 
@@ -540,14 +540,14 @@ export default function AuthPage({ mode }: { mode: Mode }) {
                         boxShadow: focused === 'pass' ? '0 0 0 3px rgba(123,110,246,0.12)' : 'none',
                       }}
                      />
-                     <button
-                       type="button"
-                       onClick={() => setShowPassword((v) => !v)}
-                       className="btn-vibrate absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-black/40 transition hover:text-black/70 dark:text-[var(--muted-foreground)] dark:hover:text-[var(--foreground)]"
-                       aria-label={showPassword ? 'Hide password' : 'Show password'}
-                     >
-                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        className="absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-md p-1.5 text-black/40 transition-none hover:bg-black/5 hover:text-black/70 dark:text-[var(--muted-foreground)] dark:hover:bg-white/5 dark:hover:text-[var(--foreground)]"
+                        aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      >
+                       {showPassword ? <EyeOff className="h-4 w-4 shrink-0" /> : <Eye className="h-4 w-4 shrink-0" />}
+                     </button>
                   </div>
                   {(isSignup || isUpdatePassword) && <PasswordStrength password={password} />}
                 </div>
@@ -575,14 +575,14 @@ export default function AuthPage({ mode }: { mode: Mode }) {
                         boxShadow: focused === 'confirm' ? '0 0 0 3px rgba(123,110,246,0.12)' : 'none',
                       }}
                     />
-                    <button
-                      type="button"
-                      onClick={() => setShowConfirm((v) => !v)}
-                      className="btn-vibrate absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-black/40 transition hover:text-black/70 dark:text-[var(--muted-foreground)] dark:hover:text-[var(--foreground)]"
-                      aria-label={showConfirm ? 'Hide password' : 'Show password'}
-                    >
-                      {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                    </button>
+                     <button
+                       type="button"
+                       onClick={() => setShowConfirm((v) => !v)}
+                       className="absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-md p-1.5 text-black/40 transition-none hover:bg-black/5 hover:text-black/70 dark:text-[var(--muted-foreground)] dark:hover:bg-white/5 dark:hover:text-[var(--foreground)]"
+                       aria-label={showConfirm ? 'Hide password' : 'Show password'}
+                     >
+                       {showConfirm ? <EyeOff className="h-4 w-4 shrink-0" /> : <Eye className="h-4 w-4 shrink-0" />}
+                     </button>
                   </div>
                   {confirmPassword && password !== confirmPassword && (
                     <p className="mt-1.5 text-xs text-rose-500">Passwords do not match.</p>
@@ -635,7 +635,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
 
             {isLogin && (
               <div className="mt-8">
-                <QrLoginPanel
+                <QrScanPanel
                   onAuthenticated={(tokens) => {
                     login(tokens);
                     navigate('/dashboard', { replace: true });

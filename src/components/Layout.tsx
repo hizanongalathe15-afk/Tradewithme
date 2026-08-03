@@ -18,11 +18,13 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../lib/AuthContext';
+import { firstNameFromUser } from '../lib/auth';
 import Logo from './Logo';
 import ThemeToggle from './ThemeToggle';
 import SearchDialog, { useSearchShortcut } from './SearchDialog';
 import SiteFooter from './SiteFooter';
 import CurrencyPicker from './CurrencyPicker';
+import WorkspaceStage from './WorkspaceStage';
 
 const navItems = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, end: true },
@@ -59,7 +61,11 @@ export default function Layout({ children }: { children: ReactNode }) {
     navigate('/login');
   }
 
-  const userName = user?.username || user?.email?.split('@')[0] || 'Trader';
+  const userName = firstNameFromUser({
+    display_name: user?.display_name || user?.username,
+    username: user?.username,
+    email: user?.email,
+  });
   const initial = userName.slice(0, 1).toUpperCase();
   const closeNavigation = () => setMobileOpen(false);
 
@@ -179,7 +185,9 @@ export default function Layout({ children }: { children: ReactNode }) {
         </header>
 
         <main className="relative">
-          <div className="mx-auto max-w-[1540px] px-4 py-6 sm:px-6 lg:px-8">{children}</div>
+          <div className="mx-auto max-w-[1540px] px-4 py-6 sm:px-6 lg:px-8">
+            <WorkspaceStage>{children}</WorkspaceStage>
+          </div>
           <SiteFooter />
         </main>
       </div>

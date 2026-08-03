@@ -497,8 +497,32 @@ html.reduce-motion *::after {
 .workspace-search:hover { border-color: rgba(47, 107, 79, 0.5); box-shadow: 0 5px 18px rgba(35, 53, 41, 0.06); }
 .workspace-search kbd { margin-left: auto; border: 1px solid var(--border); border-radius: 0.45rem; background: var(--secondary); padding: 0.1rem 0.35rem; color: var(--muted-foreground); font-size: 0.65rem; }
 
-.workspace-account-trigger { display: flex; align-items: center; gap: 0.5rem; border-radius: 9999px !important; padding: 0.28rem 0.45rem; color: var(--foreground); transition: background-color 180ms ease; }
-.workspace-account-trigger:hover { background: rgba(255, 255, 255, 0.85); }
+.workspace-account-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.5rem;
+  border: 1px solid var(--border);
+  border-radius: 9999px !important;
+  background: color-mix(in srgb, var(--card) 88%, transparent);
+  padding: 0.28rem 0.7rem 0.28rem 0.28rem;
+  color: var(--foreground);
+  box-shadow: none;
+  transform: none;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+.workspace-account-trigger:hover {
+  background: var(--secondary);
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+}
+.workspace-account-trigger:active {
+  transform: none;
+  filter: none;
+}
+button.workspace-account-trigger.btn-vibrate,
+.workspace-account-trigger.btn-vibrate {
+  animation: none !important;
+}
 .workspace-account-menu { position: absolute; right: 0; top: calc(100% + 0.65rem); z-index: 50; width: 17rem; overflow: hidden; border: 1px solid rgba(220, 229, 221, 0.9); border-radius: 1rem; background: rgba(255, 255, 255, 0.94); box-shadow: 0 20px 45px rgba(35, 53, 41, 0.16); backdrop-filter: blur(18px); }
 .workspace-menu-row { display: flex; width: 100%; align-items: center; gap: 0.7rem; border-radius: 0.7rem !important; padding: 0.65rem 0.7rem; color: var(--secondary-foreground); font-size: 0.85rem; font-weight: 600; text-align: left; }
 .workspace-menu-row:hover { background: var(--secondary); color: var(--foreground); }

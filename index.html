@@ -27,10 +27,14 @@
           const stored = window.localStorage.getItem('tl-theme');
           const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
           const dark = stored === 'dark' || (!stored && prefersDark);
+          const light = !dark;
           document.documentElement.classList.toggle('tl-dark', dark);
-          document.documentElement.classList.toggle('tl-light', !dark);
+          document.documentElement.classList.toggle('tl-light', light);
+          document.documentElement.classList.toggle('dark', dark);
+          document.documentElement.classList.toggle('light', light);
+          document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
         } catch (error) {
-          document.documentElement.classList.add('tl-light');
+          document.documentElement.classList.add('tl-dark', 'dark');
         }
       })();
     </script>

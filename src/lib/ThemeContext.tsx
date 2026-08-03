@@ -33,6 +33,9 @@ const ThemeContext = createContext<ThemeContextValue>({
 function getInitialTheme(): Theme {
   if (typeof window === 'undefined') return 'dark';
   try {
+    const root = document.documentElement;
+    if (root.classList.contains('light') || root.classList.contains('tl-light')) return 'light';
+    if (root.classList.contains('dark') || root.classList.contains('tl-dark')) return 'dark';
     const stored = window.localStorage.getItem('tl-theme');
     if (stored === 'light' || stored === 'dark') return stored;
     if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
@@ -108,7 +111,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const root = document.documentElement;
     root.classList.toggle('dark', theme === 'dark');
     root.classList.toggle('light', theme === 'light');
-    root.classList.add('theme-anim');
+    root.classList.toggle('tl-dark', theme === 'dark');
+    root.classList.toggle('tl-light', theme === 'light');
+    // Avoid animating the first paint (prevents light↔dark flash on refresh)
+    const booted = root.dataset.themeBooted === '1';
+    if (booted) {
+      root.classList.add('theme-anim');
+      window.setTimeout(() => root.classList.remove('theme-anim'), 400);
+    } else {
+      root.dataset.themeBooted = '1';
+      root.classList.remove('theme-anim');
+    }
     try {
       window.localStorage.setItem('tl-theme', theme);
     } catch {

@@ -31,6 +31,7 @@ function toAppUser(userData: { id: string; username?: string; display_name?: str
     id: userData.id,
     email: userData.username ? `${userData.username}@users.tradelogger.local` : undefined,
     username: userData.username || userData.display_name,
+    display_name: userData.display_name || userData.username,
     created_at: userData.created_at,
     avatar_url: userData.avatar_url || null,
   };
@@ -90,21 +91,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     try {
       const me = await api.me();
+      const displayName = me.profile?.display_name || (me.user as { username?: string }).username || 'Trader';
+      const loginUsername = (me.user as { username?: string }).username || displayName;
       const next: User = {
         id: me.user.id,
         email: me.user.email,
-        username: me.profile?.display_name || (me.user as { username?: string }).username,
+        username: loginUsername,
+        display_name: displayName,
         created_at: me.user.created_at,
         avatar_url: me.profile?.avatar_url || (me.user as { avatar_url?: string | null }).avatar_url || null,
       };
       setUser(next);
       setStoredUser({
         id: next.id,
-        username: next.username || 'trader',
-        display_name: next.username || 'Trader',
+        username: loginUsername,
+        display_name: displayName,
         created_at: next.created_at,
         avatar_url: next.avatar_url,
       } as AuthTokens['user']);
+
+      try {
+        const settingsRes = await api.settings();
+        const s = settingsRes.settings;
+        if (s?.display_currency) {
+          localStorage.setItem('tradelogger.displayCurrency', String(s.display_currency).toUpperCase());
+          window.dispatchEvent(new CustomEvent('tl-currency', { detail: String(s.display_currency).toUpperCase() }));
+        }
+        if (me.profile?.accent_color) {
+          localStorage.setItem('tl-accent-color', me.profile.accent_color);
+          document.documentElement.style.setProperty('--accent-color', me.profile.accent_color);
+          document.documentElement.style.setProperty('--primary', me.profile.accent_color);
+          document.documentElement.style.setProperty('--accent', me.profile.accent_color);
+        }
+        if (s?.high_contrast != null) localStorage.setItem('tl-high-contrast', s.high_contrast ? '1' : '0');
+        if (s?.reduce_motion != null) localStorage.setItem('tl-reduce-motion', s.reduce_motion ? '1' : '0');
+      } catch {
+        /* preferences optional */
+      }
     } catch {
       // Keep local session if the network blips; only clear on explicit sign-out.
       if (!user) setUser(toAppUser(getStoredUser()) || userFromToken(token));

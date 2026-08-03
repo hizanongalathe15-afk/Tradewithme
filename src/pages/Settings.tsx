@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Activity, Check, Copy, Link2, Save, Settings as SettingsIcon, ShieldAlert, Trash2, User, Camera, Lock, Monitor, RefreshCw, Plus, Accessibility, UserPlus, Pencil } from 'lucide-react';
+import { Activity, Check, Copy, Link2, Save, Settings as SettingsIcon, ShieldAlert, Trash2, User, Camera, Lock, Monitor, RefreshCw, Plus, Accessibility, UserPlus, Pencil, Star, ShieldCheck } from 'lucide-react';
 import api from '../lib/api';
 import type { Profile, Settings as SettingsType } from '../lib/types';
 import { useAuth } from '../lib/AuthContext';
@@ -8,6 +8,8 @@ import { useCurrency } from '../lib/CurrencyContext';
 import { getTimeZoneOptions, setPreferredTimeZone } from '../lib/timezone';
 import ConfirmDialog from '../components/ConfirmDialog';
 import CurrencyPicker from '../components/CurrencyPicker';
+import { ProfileQrHost } from './QrAuth';
+import { useNavigate } from 'react-router-dom';
 
 const PRESET_COLORS = [
   '#22d3ee', '#4c8ef7', '#2f6b4f', '#10b981', '#f59e0b', '#ef4444',
@@ -16,7 +18,8 @@ const PRESET_COLORS = [
 
 
 export default function Settings() {
-  const { user, updateUser } = useAuth();
+  const navigate = useNavigate();
+  const { user, updateUser, signOut } = useAuth();
   const { accentColor, setAccentColor, blendColors, setBlendColors, highContrast, setHighContrast, reduceMotion, setReduceMotion } = useTheme();
   const { currency, setCurrency } = useCurrency();
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -34,6 +37,11 @@ export default function Settings() {
   const [confirmSave, setConfirmSave] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteCopied, setInviteCopied] = useState(false);
+  const [deleteReason, setDeleteReason] = useState('');
+  const [deletePassword, setDeletePassword] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [viewAvatar, setViewAvatar] = useState(false);
 
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
@@ -388,7 +396,12 @@ export default function Settings() {
                 }}
               >
                 {profile?.avatar_url ? (
-                  <img src={profile.avatar_url} alt="Avatar" className="h-full w-full object-cover" />
+                  <img
+                    src={profile.avatar_url}
+                    alt="Avatar"
+                    className="h-full w-full cursor-zoom-in object-cover"
+                    onClick={() => setViewAvatar(true)}
+                  />
                 ) : (
                   <span className="text-3xl font-semibold text-[color:var(--muted-foreground)] sm:text-4xl">
                     {(profile?.display_name || user?.username || 'U')[0].toUpperCase()}
@@ -470,14 +483,14 @@ export default function Settings() {
           </form>
         </section>
 
-        {/* Active sessions */}
+        {/* Active sessions + QR device login */}
         <section className="border border-[color:var(--border)] bg-[color:var(--card)] p-6">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">
               <Monitor className="h-4 w-4 text-[color:var(--primary)]" />
-              Active sessions
+              Devices & sessions ({sessions.length})
             </h2>
-            <button onClick={loadSessions} disabled={sessionsLoading} className="inline-flex items-center gap-1 border border-[color:var(--border)] px-3 py-1.5 text-xs font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)] disabled:opacity-40">
+            <button type="button" onClick={loadSessions} disabled={sessionsLoading} className="inline-flex items-center gap-1 border border-[color:var(--border)] px-3 py-1.5 text-xs font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)] disabled:opacity-40">
               <RefreshCw className={`h-3.5 w-3.5 ${sessionsLoading ? 'animate-spin' : ''}`} />
               Refresh
             </button>
@@ -485,29 +498,59 @@ export default function Settings() {
           {sessionError && <p className="mb-3 text-sm text-[color:var(--loss)]">{sessionError}</p>}
           <div className="space-y-2">
             {sessions.map((s) => (
-              <div key={s.id} className="flex flex-col gap-1 border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <div className="text-sm text-[color:var(--foreground)]">
-                    {s.device_name || s.userAgent || 'Unknown browser'} {s.current && <span className="text-xs text-[color:var(--primary)]">(this device)</span>}
-                  </div>
-                  <div className="text-xs text-[color:var(--muted-foreground)]">
-                    {user?.username || 'Trader'} · {s.location || 'Unknown location'} · {s.ip || '—'} · Last seen {new Date(s.last_seen_at).toLocaleString()}
+              <div key={s.id} className="flex flex-col gap-3 border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-3">
+                  {s.avatar_url || user?.avatar_url ? (
+                    <img src={s.avatar_url || user?.avatar_url || ''} alt="" className="h-10 w-10 rounded-full object-cover" />
+                  ) : (
+                    <div className="grid h-10 w-10 place-items-center rounded-full bg-[color:var(--primary)] text-sm font-bold text-[color:var(--primary-foreground)]">
+                      {(s.display_name || user?.display_name || 'T').slice(0, 1).toUpperCase()}
+                    </div>
+                  )}
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2 text-sm text-[color:var(--foreground)]">
+                      <span className="font-medium">{s.device_name || s.userAgent || 'Unknown device'}</span>
+                      {s.current && <span className="rounded-full bg-[color:var(--primary)]/15 px-2 py-0.5 text-[10px] font-mono text-[color:var(--primary)]">this device</span>}
+                      {s.is_original && <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-mono text-amber-600"><Star className="h-3 w-3" /> original</span>}
+                      {!s.confirmed && <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[10px] font-mono text-rose-500">unconfirmed</span>}
+                    </div>
+                    <div className="mt-1 text-xs text-[color:var(--muted-foreground)]">
+                      {s.display_name || s.username || user?.display_name || user?.username || 'Trader'} · {s.location || 'Unknown location'} · {s.ip || '—'}
+                    </div>
+                    <div className="mt-1 text-[11px] font-mono text-[color:var(--muted-foreground)]">
+                      Scans {s.scan_count || 0} · Last seen {new Date(s.last_seen_at).toLocaleString()}
+                    </div>
                   </div>
                 </div>
-                {!s.current && (
-                  <button onClick={() => handleRevokeSession(s.id)} className="inline-flex items-center gap-1 border border-[color:var(--loss)]/30 bg-[color:var(--loss)]/10 px-3 py-1.5 text-xs font-mono text-[color:var(--loss)] hover:bg-[color:var(--loss)]/20">
-                    Log out
-                  </button>
-                )}
+                <div className="flex flex-wrap gap-2">
+                  {!s.confirmed && (
+                    <button type="button" onClick={async () => { await api.confirmSession(s.id); loadSessions(); }} className="inline-flex items-center gap-1 border border-[color:var(--primary)]/30 bg-[color:var(--primary)]/10 px-3 py-1.5 text-xs font-mono text-[color:var(--primary)]">
+                      <ShieldCheck className="h-3.5 w-3.5" /> Confirm
+                    </button>
+                  )}
+                  {!s.is_original && (
+                    <button type="button" onClick={async () => { await api.markOriginalSession(s.id); loadSessions(); }} className="inline-flex items-center gap-1 border border-[color:var(--border)] px-3 py-1.5 text-xs font-mono">
+                      <Star className="h-3.5 w-3.5" /> Mark original
+                    </button>
+                  )}
+                  {!s.current && (
+                    <button type="button" onClick={() => handleRevokeSession(s.id)} className="inline-flex items-center gap-1 border border-[color:var(--loss)]/30 bg-[color:var(--loss)]/10 px-3 py-1.5 text-xs font-mono text-[color:var(--loss)]">
+                      Log out
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
             {!sessions.length && <p className="text-sm text-[color:var(--muted-foreground)]">No active sessions.</p>}
           </div>
           {sessions.length > 1 && (
-            <button onClick={handleRevokeAllSessions} className="mt-3 inline-flex items-center gap-2 border border-[color:var(--loss)]/30 bg-[color:var(--loss)]/10 px-4 py-2 text-sm font-mono text-[color:var(--loss)] hover:bg-[color:var(--loss)]/20">
-              Log out all other sessions
+            <button type="button" onClick={handleRevokeAllSessions} className="mt-3 inline-flex items-center gap-2 border border-[color:var(--loss)]/30 bg-[color:var(--loss)]/10 px-4 py-2 text-sm font-mono text-[color:var(--loss)] hover:bg-[color:var(--loss)]/20">
+              Log out all other devices
             </button>
           )}
+          <div className="mt-6 border-t border-[color:var(--border)] pt-5">
+            <ProfileQrHost />
+          </div>
         </section>
 
         {/* Data & storage */}
@@ -751,6 +794,53 @@ export default function Settings() {
         </div>
       </form>
 
+      <section className="mt-6 border border-[color:var(--loss)]/30 bg-[color:var(--card)] p-6">
+        <h2 className="mb-2 flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[color:var(--loss)]">
+          <Trash2 className="h-4 w-4" />
+          Delete account
+        </h2>
+        <p className="mb-3 text-sm text-[color:var(--muted-foreground)]">
+          Permanently removes your profile, sessions, connections, deals, and settings. This cannot be undone.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="mb-1 block text-sm text-[color:var(--muted-foreground)]">Confirm password</label>
+            <input
+              type="password"
+              value={deletePassword}
+              onChange={(e) => setDeletePassword(e.target.value)}
+              placeholder="Enter your password"
+              className="w-full border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-2.5 text-sm outline-none focus:border-[color:var(--loss)]"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-sm text-[color:var(--muted-foreground)]">Reason (optional)</label>
+            <textarea
+              value={deleteReason}
+              onChange={(e) => setDeleteReason(e.target.value)}
+              placeholder="Why are you leaving?"
+              rows={3}
+              className="w-full border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-2.5 text-sm outline-none focus:border-[color:var(--loss)]"
+            />
+          </div>
+        </div>
+        <button
+          type="button"
+          disabled={!deletePassword || deleteReason.trim().length < 3}
+          onClick={() => setConfirmDelete(true)}
+          className="mt-3 inline-flex items-center gap-2 border border-[color:var(--loss)]/40 bg-[color:var(--loss)]/10 px-4 py-2.5 text-sm font-mono text-[color:var(--loss)] disabled:opacity-40"
+        >
+          <Trash2 className="h-4 w-4" />
+          Delete my account
+        </button>
+      </section>
+
+      {viewAvatar && profile?.avatar_url && (
+        <div className="fixed inset-0 z-[80] grid place-items-center bg-black/70 p-4" onClick={() => setViewAvatar(false)}>
+          <img src={profile.avatar_url} alt="Profile" className="max-h-[80vh] max-w-full rounded-2xl object-contain" />
+        </div>
+      )}
+
       <ConfirmDialog
         open={confirmCreate}
         title="Create public share link?"
@@ -775,6 +865,27 @@ export default function Settings() {
         confirmLabel="Save settings"
         onConfirm={runSave}
         onCancel={() => setConfirmSave(false)}
+      />
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Delete account forever?"
+        message={`This permanently deletes everything for ${user?.display_name || user?.username || 'this account'}. Type-confirm is already required on the server. Continue?`}
+        confirmLabel={deleteBusy ? 'Deleting…' : 'Yes, delete account'}
+        danger
+        onConfirm={async () => {
+          setDeleteBusy(true);
+          try {
+            await api.deleteAccount(deletePassword, deleteReason.trim());
+            await signOut();
+            navigate('/signup', { replace: true });
+          } catch (err) {
+            setError(err instanceof Error ? err.message : 'Could not delete account');
+            setConfirmDelete(false);
+          } finally {
+            setDeleteBusy(false);
+          }
+        }}
+        onCancel={() => setConfirmDelete(false)}
       />
     </div>
   );

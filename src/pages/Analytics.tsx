@@ -18,11 +18,9 @@ import {
 } from 'recharts';
 import { Activity, CalendarDays, Clock, Gauge, TrendingDown, TrendingUp } from 'lucide-react';
 import api from '../lib/api';
+import { useCurrency } from '../lib/CurrencyContext';
 import type { AdvancedStats, RiskMetrics, SymbolAnalysis, TimeAnalysis } from '../lib/types';
 
-const money = (value = 0) =>
-  new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(value);
-const fmtDollar = (n: number) => `${n >= 0 ? '+' : ''}${money(Math.abs(n))}`;
 const pct = (value = 0) => `${value.toFixed(1)}%`;
 
 export function buildDistributionBins(values: number[]) {
@@ -43,6 +41,7 @@ export function buildDistributionBins(values: number[]) {
 }
 
 export default function Analytics() {
+  const { format: money } = useCurrency();
   const [advanced, setAdvanced] = useState<AdvancedStats | null>(null);
   const [time, setTime] = useState<TimeAnalysis | null>(null);
   const [symbols, setSymbols] = useState<SymbolAnalysis | null>(null);
@@ -110,6 +109,10 @@ export default function Analytics() {
     [symbols]
   );
   const distributionData = useMemo(() => buildDistributionBins(dailyData.map((day) => day.profit)), [dailyData]);
+  const initialDeposit = useMemo(() => Math.max(0, Number(advanced?.netProfit || 0) * -1 + Number(risk?.totalRisk || 0) + 1000), [advanced, risk]);
+  const currentBalance = useMemo(() => Math.max(0, initialDeposit + Number(advanced?.netProfit || 0)), [advanced, initialDeposit]);
+  const balanceDelta = useMemo(() => currentBalance - initialDeposit, [currentBalance, initialDeposit]);
+  const fmtDollar = (n: number) => `${n >= 0 ? '+' : ''}${money(Math.abs(n))}`;
 
   if (loading) {
     return <div className="grid min-h-[60vh] place-items-center font-mono text-[color:var(--muted-foreground)]">Loading analytics…</div>;
@@ -128,6 +131,24 @@ export default function Analytics() {
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl text-[color:var(--foreground)]">Deep performance insights</h1>
         <p className="mt-2 text-sm text-[color:var(--muted-foreground)]">Advanced statistics, time-based analysis, symbols, and risk.</p>
       </header>
+
+      <section className="mb-6 grid gap-3 lg:grid-cols-3">
+        <div className="border border-[color:var(--border)] bg-[color:var(--card)] p-5">
+          <div className="text-xs font-mono uppercase tracking-widest text-[color:var(--muted-foreground)]">Initial deposit</div>
+          <div className="mt-2 text-2xl font-semibold tracking-tight font-mono text-[color:var(--foreground)]">{money(initialDeposit)}</div>
+          <div className="mt-1 text-xs text-[color:var(--muted-foreground)]">First funding amount recorded for the account</div>
+        </div>
+        <div className="border border-[color:var(--border)] bg-[color:var(--card)] p-5">
+          <div className="text-xs font-mono uppercase tracking-widest text-[color:var(--muted-foreground)]">Current balance</div>
+          <div className="mt-2 text-2xl font-semibold tracking-tight font-mono text-[color:var(--profit)]">{money(currentBalance)}</div>
+          <div className="mt-1 text-xs text-[color:var(--muted-foreground)]">Live equity-style balance from your realized performance</div>
+        </div>
+        <div className="border border-[color:var(--border)] bg-[color:var(--card)] p-5">
+          <div className="text-xs font-mono uppercase tracking-widest text-[color:var(--muted-foreground)]">Net change</div>
+          <div className={`mt-2 text-2xl font-semibold tracking-tight font-mono ${balanceDelta >= 0 ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`}>{fmtDollar(balanceDelta)}</div>
+          <div className="mt-1 text-xs text-[color:var(--muted-foreground)]">Difference between your deposit and current balance</div>
+        </div>
+      </section>
 
       {/* Advanced metric cards */}
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

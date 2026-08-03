@@ -21,6 +21,7 @@ import Contact from './pages/Contact';
 import Help from './pages/Help';
 import PublicShare from './pages/PublicShare';
 import QrApprovePage from './pages/QrAuth';
+import FaviconBadge from './components/FaviconBadge';
 import {
   FeaturesPage,
   HowItWorksPage,
@@ -56,6 +57,7 @@ createRoot(document.getElementById('root')!).render(
         <AuthProvider>
           <CurrencyProvider>
             <NotificationProvider>
+              <FaviconBadge />
               <Routes>
                 <Route path="/login" element={<AuthPage mode="login" />} />
                 <Route path="/signup" element={<AuthPage mode="signup" />} />

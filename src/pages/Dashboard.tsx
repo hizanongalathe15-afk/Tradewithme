@@ -230,7 +230,7 @@ export default function Dashboard() {
           <Logo size={40} />
           <div>
             <div className="font-semibold tracking-tight text-[color:var(--foreground)]">
-              Welcome, {user?.email?.split('@')[0] || 'Trader'}
+              Welcome, {user?.display_name?.split(/\s+/)[0] || user?.username?.split(/[_\s]+/)[0] || 'Trader'}
             </div>
             <div className="text-xs font-mono text-[color:var(--muted-foreground)]">Your private MetaTrader 5 intelligence workspace · {getPreferredTimeZone(profileTimezone)}</div>
           </div>
@@ -488,19 +488,92 @@ export default function Dashboard() {
 
         <div className="flex flex-col gap-3">
           <div className="border border-[color:var(--border)] bg-[color:var(--card)]">
-            <div className="border-b border-[color:var(--border)] px-4 py-3">
+            <div className="flex items-center justify-between border-b border-[color:var(--border)] px-4 py-3">
               <span className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">Win / Loss</span>
+              <button
+                type="button"
+                className="text-xs font-mono text-[color:var(--primary)]"
+                onClick={() =>
+                  setChartModal({
+                    open: true,
+                    title: 'Win / Loss breakdown',
+                    content: (
+                      <div className="h-full w-full overflow-auto p-2">
+                        <div className="mx-auto h-[320px] w-full max-w-md origin-center transition-transform hover:scale-105">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <PieChart>
+                              <Pie
+                                data={winLossData}
+                                cx="50%"
+                                cy="50%"
+                                innerRadius={70}
+                                outerRadius={110}
+                                dataKey="value"
+                                paddingAngle={3}
+                                isAnimationActive
+                                animationDuration={800}
+                                animationEasing="ease-out"
+                                label={({ name, value }) => `${name} ${value}`}
+                              >
+                                {winLossData.map((d, i) => (
+                                  <Cell key={i} fill={d.color} stroke="var(--card)" strokeWidth={2} />
+                                ))}
+                              </Pie>
+                              <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 8, fontFamily: 'JetBrains Mono', fontSize: 12 }} />
+                            </PieChart>
+                          </ResponsiveContainer>
+                        </div>
+                        <div className="mt-4 flex justify-center gap-6 text-sm font-mono">
+                          <span className="text-[color:var(--profit)]">{wins} wins</span>
+                          <span className="text-[color:var(--loss)]">{losses} losses</span>
+                          <span className="text-[color:var(--muted-foreground)]">
+                            {wins + losses > 0 ? `${Math.round((wins / (wins + losses)) * 100)}% win rate` : 'No closed trades'}
+                          </span>
+                        </div>
+                      </div>
+                    ),
+                  })
+                }
+              >
+                Expand
+              </button>
             </div>
-            <div style={{ height: 160 }} className="p-2">
+            <button
+              type="button"
+              className="w-full"
+              style={{ height: 180 }}
+              onClick={() =>
+                setChartModal({
+                  open: true,
+                  title: 'Win / Loss breakdown',
+                  content: (
+                    <div className="h-[360px] w-full">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie data={winLossData} cx="50%" cy="50%" innerRadius={80} outerRadius={120} dataKey="value" paddingAngle={3} isAnimationActive animationDuration={800}>
+                            {winLossData.map((d, i) => (
+                              <Cell key={i} fill={d.color} />
+                            ))}
+                          </Pie>
+                          <Tooltip />
+                        </PieChart>
+                      </ResponsiveContainer>
+                    </div>
+                  ),
+                })
+              }
+            >
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie data={winLossData} cx="50%" cy="50%" innerRadius={42} outerRadius={62} dataKey="value" paddingAngle={2} isAnimationActive animationDuration={500}>
-                    {winLossData.map((d, i) => <Cell key={i} fill={d.color} />)}
+                  <Pie data={winLossData} cx="50%" cy="50%" innerRadius={50} outerRadius={72} dataKey="value" paddingAngle={2} isAnimationActive animationDuration={500}>
+                    {winLossData.map((d, i) => (
+                      <Cell key={i} fill={d.color} />
+                    ))}
                   </Pie>
                   <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} />
                 </PieChart>
               </ResponsiveContainer>
-            </div>
+            </button>
             <div className="flex justify-center gap-4 pb-3 text-xs font-mono text-[color:var(--muted-foreground)]">
               <span className="flex items-center gap-1.5"><span className="h-2 w-2 bg-[color:var(--profit)]" /> {wins}W</span>
               <span className="flex items-center gap-1.5"><span className="h-2 w-2 bg-[color:var(--loss)]" /> {losses}L</span>
