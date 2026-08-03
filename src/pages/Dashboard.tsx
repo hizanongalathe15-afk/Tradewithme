@@ -3,7 +3,12 @@ import { Link } from 'react-router-dom';
 import {
   Area,
   AreaChart,
+  Bar,
+  BarChart,
   CartesianGrid,
+  Cell,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -14,7 +19,6 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   Bell,
-  ChevronRight,
   CircleDollarSign,
   Download,
   Link2,
@@ -34,12 +38,15 @@ import { formatWithTimezone, getPreferredTimeZone, setPreferredTimeZone } from '
 
 const money = (value = 0) =>
   new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 2 }).format(value);
+const fmtDollar = (n: number) => `${n >= 0 ? '+' : ''}${money(Math.abs(n))}`;
 const clock = (time?: number | null, timezone?: string | null) =>
   time
     ? formatWithTimezone(time * 1000, { hour: '2-digit', minute: '2-digit', second: '2-digit' }, timezone)
     : 'Waiting for MT5';
 const date = (time: number, timezone?: string | null) =>
   formatWithTimezone(time * 1000, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }, timezone);
+
+type Filter = 'ALL' | 'BUY' | 'SELL';
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -51,33 +58,34 @@ export default function Dashboard() {
   const [status, setStatus] = useState<LiveStatus | null>(null);
   const [connections, setConnections] = useState<Mt5Connection[]>([]);
   const [risk, setRisk] = useState<RiskMetrics | null>(null);
-   const [loading, setLoading] = useState(true);
-   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
-   const [notice, setNotice] = useState('Loading your trading data…');
+  const [loading, setLoading] = useState(true);
+  const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
+  const [notice, setNotice] = useState('Loading your trading data…');
+  const [filter, setFilter] = useState<Filter>('ALL');
 
-   const refresh = useCallback(async (silent = false) => {
-     if (!silent) setLoading(true);
-     try {
-       const [summaryRes, dealsRes, statusRes, riskRes, connectionsRes, accountRes, unreadRes] = await Promise.all([
-         api.summary(),
-         api.deals({ from: 0, to: 9999999999 }),
-         api.liveStatus(),
-         api.riskMetrics(),
-         api.listConnections(),
-         api.accountInfo(),
-         api.me(),
-       ]);
-       const nextTimezone = unreadRes.profile?.timezone || null;
-       setProfileTimezone(nextTimezone);
-       if (nextTimezone) setPreferredTimeZone(nextTimezone);
-       setSummary(summaryRes);
-       setDeals(dealsRes);
-       setStatus(statusRes);
-        setRisk(riskRes);
-        setConnections(connectionsRes.connections);
-        setAccount(accountRes);
-       setLastRefresh(new Date());
-       setNotice(
+  const refresh = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const [summaryRes, dealsRes, statusRes, riskRes, connectionsRes, accountRes, unreadRes] = await Promise.all([
+        api.summary(),
+        api.deals({ from: 0, to: 9999999999 }),
+        api.liveStatus(),
+        api.riskMetrics(),
+        api.listConnections(),
+        api.accountInfo(),
+        api.me(),
+      ]);
+      const nextTimezone = unreadRes.profile?.timezone || null;
+      setProfileTimezone(nextTimezone);
+      if (nextTimezone) setPreferredTimeZone(nextTimezone);
+      setSummary(summaryRes);
+      setDeals(dealsRes);
+      setStatus(statusRes);
+      setRisk(riskRes);
+      setConnections(connectionsRes.connections);
+      setAccount(accountRes);
+      setLastRefresh(new Date());
+      setNotice(
         statusRes.connected
           ? 'MT5 is connected and trade data is syncing live.'
           : 'Live monitoring is ready. Attach the MT5 expert to begin sync.'
@@ -115,52 +123,82 @@ export default function Dashboard() {
   const pnlPositive = (summary?.netProfit || 0) >= 0;
   const connected = status?.connected ?? false;
 
+  // Build daily P&L from deals for the bar chart
+  const dailyPnl = useMemo(() => {
+    const byDay = new Map<string, number>();
+    for (const d of deals) {
+      if (d.profit == null) continue;
+      const day = formatWithTimezone(d.time * 1000, { month: 'short', day: 'numeric' }, profileTimezone);
+      byDay.set(day, (byDay.get(day) || 0) + (d.profit || 0) + (d.commission || 0) + (d.swap || 0));
+    }
+    return Array.from(byDay.entries())
+      .map(([date, pnl]) => ({ date, pnl }))
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(-14);
+  }, [deals, profileTimezone]);
+
+  // Win/loss data for pie chart
+  const wins = summary?.wins || 0;
+  const losses = summary?.losses || 0;
+  const winLossData = [
+    { name: 'Wins', value: wins, color: 'var(--profit)' },
+    { name: 'Losses', value: losses, color: 'var(--loss)' },
+  ];
+
+  // Filtered deals for trade log
+  const filteredDeals = useMemo(() => {
+    let d = [...deals];
+    if (filter === 'BUY') d = d.filter((x) => x.type === 'BUY');
+    if (filter === 'SELL') d = d.filter((x) => x.type === 'SELL');
+    return d.slice(0, 12);
+  }, [deals, filter]);
+
   return (
     <div>
       {/* Header */}
-      <header className="mb-7 flex flex-col gap-4 rounded-2xl border border-white/10 bg-slate-950/55 px-5 py-4 backdrop-blur-xl sm:flex-row sm:items-center sm:justify-between">
+      <header className="mb-7 flex flex-col gap-4 border border-[color:var(--border)] bg-[color:var(--card)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <Logo size={40} />
           <div>
-            <div className="font-semibold tracking-tight">
+            <div className="font-semibold tracking-tight text-[color:var(--foreground)]">
               Welcome, {user?.email?.split('@')[0] || 'Trader'}
             </div>
-            <div className="text-xs text-slate-400">Your private MetaTrader 5 intelligence workspace · {getPreferredTimeZone(profileTimezone)}</div>
+            <div className="text-xs font-mono text-[color:var(--muted-foreground)]">Your private MetaTrader 5 intelligence workspace · {getPreferredTimeZone(profileTimezone)}</div>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span
-            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium ${
+            className={`inline-flex items-center gap-2 border px-3 py-1.5 text-xs font-mono ${
               connected
-                ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300'
-                : 'border-amber-400/30 bg-amber-400/10 text-amber-200'
+                ? 'border-[color:var(--profit)] text-[color:var(--profit)]'
+                : 'border-[color:var(--loss)] text-[color:var(--loss)]'
             }`}
           >
-            <span className={`h-2 w-2 rounded-full ${connected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-300'}`} />
+            <span className={`h-2 w-2 rounded-full ${connected ? 'bg-[color:var(--profit)] animate-pulse' : 'bg-[color:var(--loss)]'}`} />
             {connected ? 'MT5 connected' : 'Awaiting MT5'}
           </span>
           <Link
             to="/notifications"
-            className="relative rounded-lg border border-white/10 p-2 text-slate-300 hover:bg-white/10"
+            className="relative border border-[color:var(--border)] p-2 text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]"
             title="Alerts"
           >
             <Bell className="h-4 w-4" />
             {unread > 0 && (
-              <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full bg-rose-500 text-[10px] font-bold text-white">
+              <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center bg-[color:var(--loss)] text-[10px] font-bold text-white">
                 {unread}
               </span>
             )}
           </Link>
           <button
             onClick={requestNotifications}
-            className="rounded-lg border border-white/10 p-2 text-slate-300 hover:bg-white/10"
+            className="border border-[color:var(--border)] p-2 text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]"
             title="Enable desktop notifications"
           >
             <Bell className="h-4 w-4" />
           </button>
           <Link
             to="/settings"
-            className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10"
+            className="inline-flex items-center gap-2 border border-[color:var(--border)] px-3 py-2 text-xs font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]"
             title="Share your trading journey"
           >
             <Link2 className="h-3.5 w-3.5" />
@@ -168,7 +206,7 @@ export default function Dashboard() {
           </Link>
           <button
             onClick={() => refresh()}
-            className="inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-slate-950 hover:bg-cyan-100"
+            className="inline-flex items-center gap-2 bg-[color:var(--primary)] px-3 py-2 text-xs font-mono text-[color:var(--primary-foreground)] hover:opacity-90"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
@@ -177,20 +215,20 @@ export default function Dashboard() {
       </header>
 
       {/* Live account — real balance & equity from MT5 heartbeats */}
-      <section className="mb-6 rounded-2xl border border-white/10 bg-slate-950/60 p-5 shadow-2xl shadow-black/20 backdrop-blur-xl">
+      <section className="mb-6 border border-[color:var(--border)] bg-[color:var(--card)] p-5">
         <div className="mb-5 flex items-center justify-between">
           <div>
-            <h2 className="font-semibold">Live account</h2>
-            <p className="mt-1 text-xs text-slate-400">Real-time balance and equity reported by your MT5 terminal every 30 seconds</p>
+            <h2 className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">Live account</h2>
+            <p className="mt-1 text-xs text-[color:var(--muted-foreground)]">Real-time balance and equity reported by your MT5 terminal every 30 seconds</p>
           </div>
           <span
-            className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium ${
+            className={`inline-flex items-center gap-2 border px-3 py-1.5 text-xs font-mono ${
               connected
-                ? 'border-emerald-400/30 bg-emerald-400/10 text-emerald-300'
-                : 'border-amber-400/30 bg-amber-400/10 text-amber-200'
+                ? 'border-[color:var(--profit)] text-[color:var(--profit)]'
+                : 'border-[color:var(--loss)] text-[color:var(--loss)]'
             }`}
           >
-            <span className={`h-2 w-2 rounded-full ${connected ? 'bg-emerald-400 animate-pulse' : 'bg-amber-300'}`} />
+            <span className={`h-2 w-2 rounded-full ${connected ? 'bg-[color:var(--profit)] animate-pulse' : 'bg-[color:var(--loss)]'}`} />
             {connected ? 'Live' : 'Awaiting MT5'}
           </span>
         </div>
@@ -237,51 +275,51 @@ export default function Dashboard() {
 
       <section className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p className="mb-1 text-xs font-semibold uppercase tracking-[.2em] text-cyan-600 dark:text-cyan-300">Command center</p>
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Your trading, in real time.</h1>
-          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">{notice}</p>
+          <p className="mb-1 text-xs font-mono uppercase tracking-[.2em] text-[color:var(--primary)]">Command center</p>
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl text-[color:var(--foreground)]">Your trading, in real time.</h1>
+          <p className="mt-2 text-sm text-[color:var(--muted-foreground)]">{notice}</p>
         </div>
-        <div className="text-sm text-slate-500 dark:text-slate-400">
-          Last refresh <span className="text-slate-800 dark:text-slate-200">{lastRefresh ? formatWithTimezone(lastRefresh, { hour: '2-digit', minute: '2-digit', second: '2-digit' }, profileTimezone) : '—'}</span>
+        <div className="text-sm font-mono text-[color:var(--muted-foreground)]">
+          Last refresh <span className="text-[color:var(--foreground)]">{lastRefresh ? formatWithTimezone(lastRefresh, { hour: '2-digit', minute: '2-digit', second: '2-digit' }, profileTimezone) : '—'}</span>
         </div>
       </section>
 
       {/* Metrics */}
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric icon={CircleDollarSign} label="Net P&L" value={money(summary?.netProfit)} detail={`${summary?.closedTrades || 0} closed positions`} positive={pnlPositive} />
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Metric icon={CircleDollarSign} label="Net P&L" value={fmtDollar(summary?.netProfit || 0)} detail={`${summary?.closedTrades || 0} closed positions`} positive={pnlPositive} />
         <Metric icon={Target} label="Win rate" value={`${(summary?.winRatePct || 0).toFixed(1)}%`} detail={`${summary?.profitFactor?.toFixed(2) || '0.00'} profit factor`} positive={(summary?.winRatePct || 0) >= 50} />
         <Metric icon={Wallet} label="Exposure" value={`${(risk?.totalExposure || 0).toFixed(2)} lots`} detail={`${money(risk?.totalRisk)} realized risk`} positive />
         <Metric icon={ShieldAlert} label="Value at risk" value={money(risk?.var95)} detail={`Expectancy ${money(summary?.expectancy)}/trade`} positive={false} />
       </section>
 
       {/* Equity + Sync pulse */}
-      <section className="mt-6 grid gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(300px,.7fr)]">
-        <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-5 shadow-2xl shadow-black/20 backdrop-blur-xl">
-          <div className="mb-5 flex items-start justify-between">
+      <section className="mt-6 grid gap-3 xl:grid-cols-[minmax(0,1.7fr)_minmax(300px,.7fr)]">
+        <div className="border border-[color:var(--border)] bg-[color:var(--card)]">
+          <div className="flex items-start justify-between border-b border-[color:var(--border)] px-4 py-3">
             <div>
-              <h2 className="font-semibold">Equity trajectory</h2>
-              <p className="mt-1 text-xs text-slate-400">Cumulative net P&L from closed positions</p>
+              <h2 className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">Equity trajectory</h2>
+              <p className="mt-1 text-xs text-[color:var(--muted-foreground)]">Cumulative net P&L from closed positions</p>
             </div>
-            <div className={`flex items-center gap-1 text-sm font-semibold ${pnlPositive ? 'text-emerald-300' : 'text-rose-300'}`}>
+            <div className={`flex items-center gap-1 text-sm font-mono font-semibold ${pnlPositive ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`}>
               {pnlPositive ? <ArrowUpRight className="h-4 w-4" /> : <ArrowDownRight className="h-4 w-4" />}
               {money(summary?.netProfit)}
             </div>
           </div>
-          <div className="h-72">
+          <div className="p-4" style={{ height: 280 }}>
             {chart.length ? (
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={chart}>
                   <defs>
                     <linearGradient id="equity" x1="0" x2="0" y1="0" y2="1">
-                      <stop offset="0%" stopColor="#22d3ee" stopOpacity={0.42} />
-                      <stop offset="100%" stopColor="#22d3ee" stopOpacity={0} />
+                      <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.2} />
+                      <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid stroke="#334155" strokeOpacity={0.32} vertical={false} />
-                  <XAxis dataKey="label" tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false} />
-                  <YAxis tickFormatter={(value) => `$${value}`} tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false} />
-                  <Tooltip contentStyle={{ background: '#0f172a', border: '1px solid #334155', borderRadius: 10 }} formatter={(value) => money(Number(value))} />
-                  <Area type="monotone" dataKey="equity" stroke="#22d3ee" strokeWidth={2.5} fill="url(#equity)" />
+                  <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
+                  <XAxis dataKey="label" tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
+                  <YAxis tickFormatter={(value) => `$${value}`} tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
+                  <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(value) => money(Number(value))} />
+                  <Area type="monotone" dataKey="equity" stroke="var(--primary)" strokeWidth={2} fill="url(#equity)" />
                 </AreaChart>
               </ResponsiveContainer>
             ) : (
@@ -290,60 +328,124 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <aside className="rounded-2xl border border-white/10 bg-slate-950/60 p-5 backdrop-blur-xl">
-          <div className="flex items-center justify-between">
+        <aside className="border border-[color:var(--border)] bg-[color:var(--card)]">
+          <div className="flex items-center justify-between border-b border-[color:var(--border)] px-4 py-3">
             <div>
-              <h2 className="font-semibold">Sync pulse</h2>
-              <p className="mt-1 text-xs text-slate-400">Automatic MT5 connection tracking</p>
+              <h2 className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">Sync pulse</h2>
+              <p className="mt-1 text-xs text-[color:var(--muted-foreground)]">Automatic MT5 connection tracking</p>
             </div>
-            <Radio className={`h-5 w-5 ${connected ? 'text-emerald-300' : 'text-slate-500'}`} />
+            <Radio className={`h-5 w-5 ${connected ? 'text-[color:var(--profit)]' : 'text-[color:var(--muted-foreground)]'}`} />
           </div>
-          <div className="mt-6 space-y-4">
+          <div className="p-4 space-y-4">
             <Pulse label="Terminal" value={status?.connections?.[0]?.terminal_version || 'MetaTrader 5'} />
             <Pulse label="Last heartbeat" value={clock(status?.connections?.[0]?.lastHeartbeat, profileTimezone)} />
             <Pulse label="Startup sync" value={`${status?.connections?.[0]?.synced_deals || 0} deals posted`} />
             <Pulse label="Account" value={status?.connections?.[0]?.account_login ? `#${status.connections[0].account_login}` : 'Awaiting account'} />
             <Pulse label="Server" value={status?.connections?.[0]?.account_server || '—'} />
             <Pulse label="EA version" value={status?.connections?.[0]?.ea_version || '—'} />
-            <div className="rounded-xl border border-cyan-300/15 bg-cyan-300/5 p-3 text-xs leading-relaxed text-slate-300">
+            <div className="border border-[color:var(--primary)]/30 bg-[color:var(--primary)]/5 p-3 text-xs leading-relaxed text-[color:var(--muted-foreground)]">
               Keep the TradeLogger expert attached to one MT5 chart. It syncs history once at launch, then sends live deals, account equity, and a heartbeat every 30 seconds.
             </div>
           </div>
         </aside>
       </section>
 
-      {/* Symbols + Deals */}
-      <section className="mt-6 grid gap-5 xl:grid-cols-[.8fr_1.2fr]">
-        <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-5 backdrop-blur-xl">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="font-semibold">Symbol performance</h2>
-              <p className="mt-1 text-xs text-slate-400">Closed-position result by market</p>
+      {/* P&L Performance + Win/Loss */}
+      <section className="mt-6 grid gap-3 xl:grid-cols-3">
+        <div className="xl:col-span-2 border border-[color:var(--border)] bg-[color:var(--card)]">
+          <div className="flex items-center justify-between border-b border-[color:var(--border)] px-4 py-3">
+            <span className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">P&L Performance</span>
+            <div className="flex gap-1">
+              {(['ALL', 'BUY', 'SELL'] as const).map((f) => (
+                <button
+                  key={f}
+                  onClick={() => setFilter(f)}
+                  className={`px-3 py-1 text-xs font-mono border transition-colors ${filter === f ? 'bg-[color:var(--primary)] text-[color:var(--primary-foreground)] border-[color:var(--primary)]' : 'border-[color:var(--border)] text-[color:var(--muted-foreground)] hover:border-[color:var(--primary)] hover:text-[color:var(--foreground)]'}`}
+                >
+                  {f}
+                </button>
+              ))}
             </div>
-            <ChevronRight className="h-4 w-4 text-slate-500" />
           </div>
-          <div className="space-y-3">
+          <div className="p-4" style={{ height: 220 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={dailyPnl} margin={{ top: 4, right: 4, bottom: 0, left: -8 }}>
+                <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
+                <XAxis dataKey="date" tick={{ fontSize: 10, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
+                <YAxis tickFormatter={(v) => `$${v}`} tick={{ fontSize: 10, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
+                <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(v) => fmtDollar(Number(v))} />
+                <Bar dataKey="pnl" radius={[1, 1, 0, 0]}>
+                  {dailyPnl.map((d, i) => <Cell key={i} fill={d.pnl >= 0 ? 'var(--profit)' : 'var(--loss)'} />)}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-3">
+          <div className="border border-[color:var(--border)] bg-[color:var(--card)]">
+            <div className="border-b border-[color:var(--border)] px-4 py-3">
+              <span className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">Win / Loss</span>
+            </div>
+            <div style={{ height: 160 }} className="p-2">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={winLossData} cx="50%" cy="50%" innerRadius={42} outerRadius={62} dataKey="value" paddingAngle={2}>
+                    {winLossData.map((d, i) => <Cell key={i} fill={d.color} />)}
+                  </Pie>
+                  <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="flex justify-center gap-4 pb-3 text-xs font-mono text-[color:var(--muted-foreground)]">
+              <span className="flex items-center gap-1.5"><span className="h-2 w-2 bg-[color:var(--profit)]" /> {wins}W</span>
+              <span className="flex items-center gap-1.5"><span className="h-2 w-2 bg-[color:var(--loss)]" /> {losses}L</span>
+            </div>
+          </div>
+          <div className="border border-[color:var(--border)] bg-[color:var(--card)] px-4 py-3 flex items-center justify-between">
+            <div>
+              <div className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">Best Trade</div>
+              <div className="font-mono font-semibold text-[color:var(--profit)] mt-0.5">{fmtDollar(summary?.largestWin || 0)}</div>
+              <div className="text-xs text-[color:var(--muted-foreground)] font-mono">Largest win</div>
+            </div>
+            <div className="text-[color:var(--profit)] opacity-30">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/><polyline points="17 6 23 6 23 12"/></svg>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Symbols + Deals */}
+      <section className="mt-6 grid gap-3 xl:grid-cols-[.8fr_1.2fr]">
+        <div className="border border-[color:var(--border)] bg-[color:var(--card)]">
+          <div className="flex items-center justify-between border-b border-[color:var(--border)] px-4 py-3">
+            <div>
+              <h2 className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">Symbol performance</h2>
+              <p className="mt-1 text-xs text-[color:var(--muted-foreground)]">Closed-position result by market</p>
+            </div>
+          </div>
+          <div className="divide-y divide-[color:var(--border)]">
             {summary?.bySymbol?.length ? (
               summary.bySymbol.slice(0, 5).map((item) => (
-                <div key={item.symbol} className="flex items-center justify-between rounded-xl bg-white/[.035] px-3 py-3">
+                <div key={item.symbol} className="flex items-center justify-between px-4 py-3 hover:bg-[color:var(--secondary)] transition-colors">
                   <div>
-                    <div className="font-mono text-sm text-slate-100">{item.symbol}</div>
-                    <div className="mt-1 text-xs text-slate-500">
+                    <div className="font-mono text-sm text-[color:var(--foreground)]">{item.symbol}</div>
+                    <div className="mt-1 text-xs font-mono text-[color:var(--muted-foreground)]">
                       {item.trades} trades · {item.wins} winners
                     </div>
                   </div>
-                  <div className={item.net >= 0 ? 'text-emerald-300' : 'text-rose-300'}>{money(item.net)}</div>
+                  <div className={`font-mono font-semibold ${item.net >= 0 ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`}>{fmtDollar(item.net)}</div>
                 </div>
               ))
             ) : (
-              <Empty label="No closed symbol data yet." />
+              <div className="p-4"><Empty label="No closed symbol data yet." /></div>
             )}
           </div>
           {connections.length === 0 && (
-            <div className="mt-4">
+            <div className="p-4">
               <Link
                 to="/connections"
-                className="block rounded-xl border border-cyan-300/20 bg-cyan-300/5 p-4 text-center text-sm text-cyan-200 hover:bg-cyan-300/10"
+                className="block border border-[color:var(--primary)]/30 bg-[color:var(--primary)]/5 p-4 text-center text-sm text-[color:var(--primary)] hover:bg-[color:var(--primary)]/10"
               >
                 Create your first MT5 connection to start syncing →
               </Link>
@@ -351,11 +453,11 @@ export default function Dashboard() {
           )}
         </div>
 
-        <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-5 backdrop-blur-xl">
-          <div className="mb-4 flex items-center justify-between">
+        <div className="border border-[color:var(--border)] bg-[color:var(--card)]">
+          <div className="flex items-center justify-between border-b border-[color:var(--border)] px-4 py-3">
             <div>
-              <h2 className="font-semibold">Recent MT5 activity</h2>
-              <p className="mt-1 text-xs text-slate-400">New data appears automatically every 10 seconds</p>
+              <h2 className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">Recent MT5 activity</h2>
+              <p className="mt-1 text-xs text-[color:var(--muted-foreground)]">New data appears automatically every 10 seconds</p>
             </div>
             <a
               href={apiUrl('/api/export.csv')}
@@ -386,7 +488,7 @@ export default function Dashboard() {
                   })
                   .catch(() => {});
               }}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-slate-300 hover:bg-white/10"
+              className="inline-flex items-center gap-1.5 border border-[color:var(--border)] px-3 py-2 text-xs font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]"
             >
               <Download className="h-3.5 w-3.5" />
               Export
@@ -394,43 +496,39 @@ export default function Dashboard() {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[550px] text-left text-sm">
-              <thead className="border-b border-white/10 text-xs uppercase tracking-wider text-slate-500">
+              <thead className="border-b border-[color:var(--border)] text-xs font-mono uppercase tracking-wider text-[color:var(--muted-foreground)]">
                 <tr>
-                  <th className="pb-3 font-medium">Market</th>
-                  <th className="pb-3 font-medium">Side</th>
-                  <th className="pb-3 font-medium">Volume</th>
-                  <th className="pb-3 font-medium">Time</th>
-                  <th className="pb-3 text-right font-medium">P&L</th>
+                  <th className="px-4 py-2 font-medium">Market</th>
+                  <th className="px-4 py-2 font-medium">Side</th>
+                  <th className="px-4 py-2 font-medium">Volume</th>
+                  <th className="px-4 py-2 font-medium">Time</th>
+                  <th className="px-4 py-2 text-right font-medium">P&L</th>
                 </tr>
               </thead>
               <tbody>
-                {deals.slice(0, 6).map((deal) => {
+                {filteredDeals.map((deal) => {
                   const net = (deal.profit || 0) + (deal.commission || 0) + (deal.swap || 0);
                   return (
-                    <tr key={`${deal.ticket}-${deal.time}`} className="border-b border-white/[.06]">
-                      <td className="py-3.5 font-mono text-slate-200">{deal.symbol}</td>
-                      <td className="py-3.5">
+                    <tr key={`${deal.ticket}-${deal.time}`} className="border-b border-[color:var(--border)] hover:bg-[color:var(--secondary)] transition-colors">
+                      <td className="px-4 py-3 font-mono text-[color:var(--foreground)]">{deal.symbol}</td>
+                      <td className="px-4 py-3">
                         <span
-                          className={`rounded-md px-2 py-1 text-[11px] font-medium ${
-                            deal.type?.startsWith('BUY')
-                              ? 'bg-emerald-400/10 text-emerald-300'
-                              : deal.type?.startsWith('SELL')
-                              ? 'bg-rose-400/10 text-rose-300'
-                              : 'bg-slate-700/10 text-slate-300'
+                          className={`text-xs font-mono px-1.5 py-0.5 border ${
+                            deal.type === 'BUY' ? 'border-[color:var(--profit)] text-[color:var(--profit)]' : 'border-[color:var(--loss)] text-[color:var(--loss)]'
                           }`}
                         >
-                          {deal.type || 'UNKNOWN'}
+                          {deal.type}
                         </span>
                       </td>
-                      <td className="py-3.5 text-slate-300">{deal.volume}</td>
-                      <td className="py-3.5 text-xs text-slate-400">{date(deal.time)}</td>
-                      <td className={`py-3.5 text-right font-medium ${net >= 0 ? 'text-emerald-300' : 'text-rose-300'}`}>{money(net)}</td>
+                      <td className="px-4 py-3 font-mono text-[color:var(--foreground)]">{deal.volume}</td>
+                      <td className="px-4 py-3 text-xs font-mono text-[color:var(--muted-foreground)]">{date(deal.time)}</td>
+                      <td className={`px-4 py-3 text-right font-mono font-semibold ${net >= 0 ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`}>{fmtDollar(net)}</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-            {!deals.length && <Empty label="No deals received yet. Create a connection and launch MT5 with the expert enabled." />}
+            {!deals.length && <div className="p-4"><Empty label="No deals received yet. Create a connection and launch MT5 with the expert enabled." /></div>}
           </div>
         </div>
       </section>
@@ -454,12 +552,12 @@ function AccountCard({
   suffix?: string;
 }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/[.03] p-4">
+    <div className="border border-[color:var(--border)] bg-[color:var(--background)] p-4">
       <div className="mb-4 flex items-center justify-between">
-        <span className="text-xs text-slate-400">{label}</span>
-        <Icon className="h-4 w-4 text-cyan-300" />
+        <span className="text-xs font-mono uppercase tracking-widest text-[color:var(--muted-foreground)]">{label}</span>
+        <Icon className="h-4 w-4 text-[color:var(--primary)]" />
       </div>
-      <div className="text-2xl font-semibold tracking-tight">
+      <div className="text-2xl font-semibold tracking-tight font-mono text-[color:var(--foreground)]">
         {value != null
           ? new Intl.NumberFormat('en-US', {
               style: 'currency',
@@ -468,7 +566,7 @@ function AccountCard({
             }).format(Number(value)) + (suffix || '')
           : '—'}
       </div>
-      <div className="mt-2 text-xs text-slate-500">{detail}</div>
+      <div className="mt-2 text-xs font-mono text-[color:var(--muted-foreground)]">{detail}</div>
     </div>
   );
 }
@@ -487,31 +585,32 @@ function Metric({
   positive: boolean;
 }) {
   return (
-    <div className="rounded-2xl border border-white/10 bg-slate-950/60 p-5 backdrop-blur-xl">
-      <div className="mb-5 flex items-center justify-between">
-        <span className="text-sm text-slate-400">{label}</span>
-        <Icon className={`h-4 w-4 ${positive ? 'text-cyan-300' : 'text-amber-300'}`} />
+    <div className="border border-[color:var(--border)] bg-[color:var(--card)] p-4 flex flex-col gap-3 hover:border-[color:var(--primary)] transition-colors duration-150">
+      <div className="flex items-center justify-between">
+        <span className="text-xs font-mono uppercase tracking-widest text-[color:var(--muted-foreground)]">{label}</span>
+        <Icon className={`h-4 w-4 ${positive ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`} />
       </div>
-      <div className="text-2xl font-semibold tracking-tight">{value}</div>
-      <div className="mt-2 text-xs text-slate-500">{detail}</div>
+      <div>
+        <div className={`text-2xl font-semibold tracking-tight font-mono ${positive ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`}>{value}</div>
+        <div className="text-xs font-mono text-[color:var(--muted-foreground)] mt-0.5">{detail}</div>
+      </div>
     </div>
   );
 }
 
 function Pulse({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex items-center justify-between border-b border-white/[.07] pb-3 text-sm">
-      <span className="text-slate-400">{label}</span>
-      <span className="text-right text-slate-200">{value}</span>
+    <div className="flex items-center justify-between border-b border-[color:var(--border)] pb-3 text-sm">
+      <span className="text-xs font-mono uppercase tracking-widest text-[color:var(--muted-foreground)]">{label}</span>
+      <span className="text-right font-mono text-[color:var(--foreground)]">{value}</span>
     </div>
   );
 }
 
 function Empty({ label }: { label: string }) {
   return (
-    <div className="grid min-h-28 place-items-center rounded-xl border border-dashed border-white/10 p-5 text-center text-sm text-slate-500">
+    <div className="grid min-h-28 place-items-center border border-dashed border-[color:var(--border)] p-5 text-center text-sm text-[color:var(--muted-foreground)]">
       {label}
     </div>
   );
 }
-

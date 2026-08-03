@@ -24,36 +24,36 @@ export default function ConfirmDialog({
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 p-4 backdrop-blur-sm" onClick={onCancel}>
       <div
-        className="w-full max-w-md rounded-2xl border border-white/10 bg-slate-950 p-6 shadow-2xl shadow-black/40"
+        className="w-full max-w-md border border-[color:var(--border)] bg-[color:var(--card)] p-6 shadow-2xl shadow-black/40"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-start justify-between">
           <div className="flex items-center gap-3">
             <span
-              className={`grid h-10 w-10 place-items-center rounded-full ${
-                danger ? 'bg-rose-500/15 text-rose-300' : 'bg-amber-500/15 text-amber-300'
+              className={`grid h-10 w-10 place-items-center ${
+                danger ? 'bg-[color:var(--loss)]/15 text-[color:var(--loss)]' : 'bg-[color:var(--primary)]/15 text-[color:var(--primary)]'
               }`}
             >
               <AlertTriangle className="h-5 w-5" />
             </span>
-            <h2 className="text-lg font-semibold text-slate-100">{title}</h2>
+            <h2 className="text-lg font-semibold text-[color:var(--foreground)]">{title}</h2>
           </div>
-          <button onClick={onCancel} className="rounded-lg p-1 text-slate-400 hover:bg-white/10 hover:text-slate-200">
+          <button onClick={onCancel} className="p-1 text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)] hover:text-[color:var(--foreground)]">
             <X className="h-5 w-5" />
           </button>
         </div>
-        <p className="mb-6 text-sm leading-relaxed text-slate-400">{message}</p>
+        <p className="mb-6 text-sm leading-relaxed text-[color:var(--muted-foreground)]">{message}</p>
         <div className="flex justify-end gap-3">
           <button
             onClick={onCancel}
-            className="rounded-lg border border-white/10 px-4 py-2 text-sm text-slate-300 hover:bg-white/10"
+            className="border border-[color:var(--border)] px-4 py-2 text-sm font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]"
           >
             {cancelLabel}
           </button>
           <button
             onClick={onConfirm}
-            className={`rounded-lg px-4 py-2 text-sm font-semibold text-white ${
-              danger ? 'bg-rose-500 hover:bg-rose-400' : 'bg-cyan-500 hover:bg-cyan-400'
+            className={`px-4 py-2 text-sm font-mono text-white ${
+              danger ? 'bg-[color:var(--loss)] hover:opacity-90' : 'bg-[color:var(--primary)] hover:opacity-90'
             }`}
           >
             {confirmLabel}

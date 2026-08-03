@@ -37,11 +37,8 @@ bool CaptureDeal(const ulong dealTicket, DealRecord &out)
 
 bool PassesLogFilters(const DealRecord &d)
 {
-   // Only real trade deals and pending orders — skip balance/credit noise in the journal.
-   if(d.type != DEAL_TYPE_BUY && d.type != DEAL_TYPE_SELL
-      && d.type != DEAL_TYPE_BUY_LIMIT && d.type != DEAL_TYPE_SELL_LIMIT
-      && d.type != DEAL_TYPE_BUY_STOP && d.type != DEAL_TYPE_SELL_STOP
-      && d.type != DEAL_TYPE_BUY_STOP_LIMIT && d.type != DEAL_TYPE_SELL_STOP_LIMIT)
+   // Only real trade deals (buy/sell) — skip balance/credit noise in the journal.
+   if(d.type != DEAL_TYPE_BUY && d.type != DEAL_TYPE_SELL)
       return false;
 
    if(InpMagicFilter != 0 && d.magic != InpMagicFilter)
@@ -82,10 +79,7 @@ string SummarySymbolFilter()
 
 bool IsTradeDealType(ENUM_DEAL_TYPE t)
 {
-   return (t == DEAL_TYPE_BUY || t == DEAL_TYPE_SELL
-           || t == DEAL_TYPE_BUY_LIMIT || t == DEAL_TYPE_SELL_LIMIT
-           || t == DEAL_TYPE_BUY_STOP || t == DEAL_TYPE_SELL_STOP
-           || t == DEAL_TYPE_BUY_STOP_LIMIT || t == DEAL_TYPE_SELL_STOP_LIMIT);
+   return (t == DEAL_TYPE_BUY || t == DEAL_TYPE_SELL);
 }
 
 void ResetSummary(PeriodSummary &s)

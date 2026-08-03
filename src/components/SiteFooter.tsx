@@ -63,7 +63,7 @@ const socials = [
 
 export default function SiteFooter() {
   return (
-    <footer className="relative overflow-hidden border-t border-slate-200 bg-slate-50/80 text-slate-600 dark:border-white/10 dark:bg-[#05060a] dark:text-slate-400">
+    <footer className="relative overflow-hidden border-t border-[color:var(--border)] bg-[color:var(--background)] text-[color:var(--muted-foreground)]">
       <div className="pointer-events-none absolute -top-32 left-1/2 h-64 w-[36rem] -translate-x-1/2 rounded-full bg-cyan-400/10 blur-[120px]" />
 
       <div className="relative mx-auto max-w-7xl px-6 pt-16 pb-8 sm:px-8 lg:px-10">
@@ -73,10 +73,10 @@ export default function SiteFooter() {
             <a href="/" target="_blank" rel="noreferrer" className="inline-flex items-center gap-3">
               <Logo size={40} />
               <div>
-                <div className="font-display text-lg font-semibold tracking-tight text-slate-900 dark:text-white">
+                <div className="font-mono text-lg font-semibold tracking-tight text-[color:var(--foreground)]">
                   TradeLogger
                 </div>
-                <div className="text-xs text-slate-500 dark:text-slate-500">
+                <div className="text-xs font-mono text-[color:var(--muted-foreground)]">
                   MT5 intelligence workspace
                 </div>
               </div>
@@ -89,17 +89,17 @@ export default function SiteFooter() {
             {/* Newsletter */}
             <form
               onSubmit={(e) => e.preventDefault()}
-              className="flex max-w-sm items-center gap-2 rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm dark:border-white/10 dark:bg-white/5"
+              className="flex max-w-sm items-center gap-2 border border-[color:var(--border)] bg-[color:var(--card)] p-1.5"
             >
               <input
                 type="email"
                 required
                 placeholder="you@example.com"
-                className="min-w-0 flex-1 bg-transparent px-3 py-1.5 text-sm text-slate-800 outline-none placeholder:text-slate-400 dark:text-slate-100"
+                className="min-w-0 flex-1 bg-transparent px-3 py-1.5 text-sm text-[color:var(--foreground)] outline-none placeholder:text-[color:var(--muted-foreground)]"
               />
               <button
                 type="submit"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-cyan-500 dark:bg-white dark:text-slate-900 dark:hover:bg-cyan-200"
+                className="inline-flex shrink-0 items-center gap-1.5 bg-[color:var(--primary)] px-3.5 py-2 text-xs font-mono text-[color:var(--primary-foreground)] hover:opacity-90"
               >
                 <Send className="h-3.5 w-3.5" />
                 Subscribe
@@ -113,7 +113,7 @@ export default function SiteFooter() {
                   href="#"
                   aria-label={label}
                   title={label}
-                  className="grid h-9 w-9 place-items-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:border-cyan-400/40 hover:text-cyan-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-400 dark:hover:text-cyan-300"
+                  className="grid h-9 w-9 place-items-center border border-[color:var(--border)] bg-[color:var(--card)] text-[color:var(--muted-foreground)] transition hover:border-[color:var(--primary)] hover:text-[color:var(--primary)]"
                 >
                   <Icon className="h-4 w-4" />
                 </a>
@@ -125,7 +125,7 @@ export default function SiteFooter() {
           <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
             {columns.map((col) => (
               <div key={col.title}>
-                <h2 className="mb-4 text-xs font-semibold uppercase tracking-[0.18em] text-slate-800 dark:text-slate-200">
+                <h2 className="mb-4 text-xs font-mono uppercase tracking-[0.18em] text-[color:var(--foreground)]">
                   {col.title}
                 </h2>
                 <ul className="space-y-2.5">
@@ -135,7 +135,7 @@ export default function SiteFooter() {
                         href={link.to}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-sm transition hover:text-cyan-600 dark:hover:text-cyan-300"
+                        className="text-sm transition hover:text-[color:var(--primary)]"
                       >
                         {link.label}
                       </a>
@@ -148,11 +148,11 @@ export default function SiteFooter() {
         </div>
 
         {/* Bottom bar */}
-        <div className="mt-14 flex flex-col items-center gap-4 border-t border-slate-200 pt-6 text-center text-xs text-slate-500 dark:border-white/10 sm:flex-row sm:justify-between sm:text-left">
+        <div className="mt-14 flex flex-col items-center gap-4 border-t border-[color:var(--border)] pt-6 text-center text-xs font-mono text-[color:var(--muted-foreground)] sm:flex-row sm:justify-between sm:text-left">
           <p>© {new Date().getFullYear()} TradeLogger. All rights reserved.</p>
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-300">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+            <span className="inline-flex items-center gap-1.5 border border-[color:var(--profit)]/30 bg-[color:var(--profit)]/10 px-2.5 py-1 text-[11px] font-mono text-[color:var(--profit)]">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[color:var(--profit)]" />
               All systems operational
             </span>
           </div>
@@ -161,4 +161,3 @@ export default function SiteFooter() {
     </footer>
   );
 }
-

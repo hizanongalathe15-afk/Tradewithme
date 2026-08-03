@@ -5,7 +5,7 @@
 export default function Logo({ size = 40 }: { size?: number }) {
   return (
     <div
-      className="tl-brand-mark relative grid place-items-center overflow-hidden rounded-2xl border border-cyan-400/20 bg-slate-950/70 shadow-[0_0_40px_rgba(34,211,238,0.16)]"
+      className="tl-brand-mark relative grid place-items-center overflow-hidden border border-[color:var(--primary)]/20 bg-[color:var(--card)] shadow-[0_0_40px_rgba(34,211,238,0.16)]"
       style={{ width: size, height: size }}
       aria-label="TradeLogger logo"
     >
@@ -18,4 +18,3 @@ export default function Logo({ size = 40 }: { size?: number }) {
     </div>
   );
 }
-

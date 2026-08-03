@@ -73,30 +73,30 @@ export default function SearchDialog({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-start justify-center bg-slate-950/60 px-4 pt-[12vh] backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex items-start justify-center bg-black/60 px-4 pt-[12vh] backdrop-blur-sm"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-[#0b0f1a]"
+        className="w-full max-w-xl overflow-hidden border border-[color:var(--border)] bg-[color:var(--card)] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 dark:border-white/10">
-          <Search className="h-4 w-4 shrink-0 text-slate-400" />
+        <div className="flex items-center gap-3 border-b border-[color:var(--border)] px-4 py-3">
+          <Search className="h-4 w-4 shrink-0 text-[color:var(--muted-foreground)]" />
           <input
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search pages, guides, settings…"
-            className="w-full bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400 dark:text-slate-100"
+            className="w-full bg-transparent text-sm text-[color:var(--foreground)] outline-none placeholder:text-[color:var(--muted-foreground)]"
           />
-          <button onClick={onClose} className="rounded-md p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10">
+          <button onClick={onClose} className="p-1 text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]">
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="max-h-[50vh] overflow-y-auto p-2">
           {results.length === 0 ? (
-            <div className="px-4 py-10 text-center text-sm text-slate-500">
+            <div className="px-4 py-10 text-center text-sm text-[color:var(--muted-foreground)]">
               No results for “{query}”. Try “connections”, “drawdown”, or “notifications”.
             </div>
           ) : (
@@ -104,17 +104,17 @@ export default function SearchDialog({
               <button
                 key={r.label}
                 onClick={() => go(r.to)}
-                className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-slate-100 dark:hover:bg-white/5"
+                className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition hover:bg-[color:var(--secondary)]"
               >
-                <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-cyan-500/10 text-cyan-600 dark:text-cyan-300">
+                <span className="grid h-8 w-8 shrink-0 place-items-center border border-[color:var(--primary)]/30 bg-[color:var(--primary)]/10 text-[color:var(--primary)]">
                   <FileText className="h-4 w-4" />
                 </span>
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium text-slate-800 dark:text-slate-100">
+                  <span className="block truncate text-sm font-medium text-[color:var(--foreground)]">
                     {r.label}
                   </span>
                   {r.hint && (
-                    <span className="block truncate text-xs text-slate-500">{r.hint}</span>
+                    <span className="block truncate text-xs text-[color:var(--muted-foreground)]">{r.hint}</span>
                   )}
                 </span>
               </button>
@@ -122,9 +122,9 @@ export default function SearchDialog({
           )}
         </div>
 
-        <div className="flex items-center gap-4 border-t border-slate-100 px-4 py-2.5 text-[11px] text-slate-400 dark:border-white/10">
-          <span><kbd className="rounded border border-slate-200 px-1.5 dark:border-white/15">↵</kbd> open</span>
-          <span><kbd className="rounded border border-slate-200 px-1.5 dark:border-white/15">esc</kbd> close</span>
+        <div className="flex items-center gap-4 border-t border-[color:var(--border)] px-4 py-2.5 text-[11px] font-mono text-[color:var(--muted-foreground)]">
+          <span><kbd className="border border-[color:var(--border)] px-1.5">↵</kbd> open</span>
+          <span><kbd className="border border-[color:var(--border)] px-1.5">esc</kbd> close</span>
           <span className="ml-auto hidden sm:inline">⌘K anywhere</span>
         </div>
       </div>
@@ -145,4 +145,3 @@ export function useSearchShortcut(onOpen: () => void) {
     return () => window.removeEventListener('keydown', onKey);
   }, [onOpen]);
 }
-
