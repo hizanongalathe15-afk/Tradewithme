@@ -603,6 +603,79 @@ async function handleDeals(req, res, user) {
   }
 }
 
+/** Convert a JSON deal id to a safe BigInt, or null for invalid values. */
+function toDealIdBigInt(value) {
+  try {
+    const n = BigInt(value);
+    return n;
+  } catch {
+    return null;
+  }
+}
+
+async function handleMarkDealsRead(req, res, user) {
+  const prisma = getPrisma();
+  let body = {};
+  try {
+    body = await readBody(req);
+  } catch (err) {
+    return sendError(res, err);
+  }
+
+  try {
+    const where = { userId: user.sub };
+    if (Array.isArray(body.ids) && body.ids.length) {
+      const ids = body.ids.map(toDealIdBigInt).filter((n) => n !== null);
+      where.id = { in: ids };
+    }
+
+    const result = await prisma.deal.updateMany({
+      where,
+      data: { read: true },
+    });
+
+    await auditLog({
+      userId: user.sub,
+      action: 'deals_marked_read',
+      detail: { count: result.count, ids: body.ids || null },
+    });
+
+    sendJson(res, { ok: true, count: result.count });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
+async function handleDeleteDeals(req, res, user) {
+  const prisma = getPrisma();
+  let body = {};
+  try {
+    body = await readBody(req);
+  } catch (err) {
+    return sendError(res, err);
+  }
+
+  try {
+    const where = { userId: user.sub };
+    if (Array.isArray(body.ids) && body.ids.length) {
+      const ids = body.ids.map(toDealIdBigInt).filter((n) => n !== null);
+      where.id = { in: ids };
+    }
+
+    const result = await prisma.deal.deleteMany({ where });
+
+    await auditLog({
+      userId: user.sub,
+      action: 'deals_deleted',
+      detail: { count: result.count, ids: body.ids || null },
+    });
+
+    sendJson(res, { ok: true, count: result.count });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
 async function handleSummary(req, res, user) {
   try {
     const from = toIntOrNull(req.query.from) ?? 0;
@@ -1451,6 +1524,8 @@ module.exports = async function handler(req, res) {
   if (req.method === 'DELETE' && connMatch) return handleDeleteConnection(req, res, user, connMatch[1]);
 
   if (req.method === 'GET' && p === '/api/deals') return handleDeals(req, res, user);
+  if (req.method === 'POST' && p === '/api/deals/read') return handleMarkDealsRead(req, res, user);
+  if (req.method === 'POST' && p === '/api/deals/delete') return handleDeleteDeals(req, res, user);
   if (req.method === 'GET' && p === '/api/summary') return handleSummary(req, res, user);
   if (req.method === 'GET' && p === '/api/advanced-stats') return handleAdvancedStats(req, res, user);
   if (req.method === 'GET' && p === '/api/time-analysis') return handleTimeAnalysis(req, res, user);

@@ -1,16 +1,19 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import ConfirmDialog from './ConfirmDialog';
-import { useTheme } from '../lib/ThemeContext';
 import {
   Activity,
   Bell,
+  ChevronDown,
   LayoutDashboard,
+  ListTree,
   LogOut,
+  Menu,
+  PanelLeftClose,
   Radio,
   Search,
   Settings as SettingsIcon,
-  Menu,
+  User,
   X,
 } from 'lucide-react';
 import { useAuth } from '../lib/AuthContext';
@@ -21,6 +24,7 @@ import SiteFooter from './SiteFooter';
 
 const navItems = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/activity', label: 'Activity', icon: ListTree, end: false },
   { to: '/connections', label: 'Connections', icon: Radio, end: false },
   { to: '/analytics', label: 'Analytics', icon: Activity, end: false },
   { to: '/notifications', label: 'Alerts', icon: Bell, end: false },
@@ -29,12 +33,22 @@ const navItems = [
 
 export default function Layout({ children }: { children: ReactNode }) {
   const { user, signOut } = useAuth();
-  const { accentColor } = useTheme();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const accountRef = useRef<HTMLDivElement>(null);
   useSearchShortcut(() => setSearchOpen(true));
+
+  useEffect(() => {
+    const closeOnOutsideClick = (event: MouseEvent) => {
+      if (accountRef.current && !accountRef.current.contains(event.target as Node)) setAccountOpen(false);
+    };
+    document.addEventListener('mousedown', closeOnOutsideClick);
+    return () => document.removeEventListener('mousedown', closeOnOutsideClick);
+  }, []);
 
   async function handleSignOut() {
     setConfirmSignOut(false);
@@ -42,158 +56,127 @@ export default function Layout({ children }: { children: ReactNode }) {
     navigate('/login');
   }
 
-  const sidebar = (
-    <div className="flex h-full flex-col gap-6">
-      <div className="flex items-center gap-3 px-2">
-        <Logo size={40} />
-        <div>
-          <div className="font-mono font-semibold tracking-tight text-[color:var(--foreground)]">TradeLogger</div>
-          <div className="text-xs font-mono text-[color:var(--muted-foreground)]">MT5 intelligence</div>
-        </div>
+  const userName = user?.username || user?.email?.split('@')[0] || 'Trader';
+  const initial = userName.slice(0, 1).toUpperCase();
+  const closeNavigation = () => setMobileOpen(false);
+
+  const sidebar = (compact = false) => (
+    <div className="flex h-full flex-col">
+      <div className={`flex h-20 items-center ${compact ? 'justify-center px-3' : 'gap-3 px-4'}`}>
+        <Logo size={compact ? 34 : 38} />
+        {!compact && (
+          <div className="min-w-0">
+            <div className="font-semibold tracking-tight text-[color:var(--foreground)]">TradeLogger</div>
+            <div className="text-xs text-[color:var(--muted-foreground)]">Trading workspace</div>
+          </div>
+        )}
       </div>
 
-      <nav className="flex flex-col gap-1">
+      <nav className="flex flex-1 flex-col gap-1 px-3 py-3" aria-label="Workspace navigation">
+        {!compact && <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-[color:var(--muted-foreground)]">Workspace</p>}
         {navItems.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
             to={to}
             end={end}
-            onClick={() => setMobileOpen(false)}
+            onClick={closeNavigation}
+            title={compact ? label : undefined}
             className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2.5 text-sm font-medium transition ${
-                isActive
-                  ? 'text-[color:var(--primary-foreground)] shadow-sm'
-                  : 'text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)] hover:text-[color:var(--foreground)]'
-              }`
+              `workspace-nav-item ${compact ? 'justify-center px-2' : 'gap-3 px-3'} ${isActive ? 'workspace-nav-item-active' : ''}`
             }
-            style={({ isActive }) => ({
-              backgroundColor: isActive ? accentColor : undefined,
-            })}
           >
-            <Icon className="h-4 w-4" />
-            {label}
+            <Icon className="h-[18px] w-[18px] shrink-0" />
+            {!compact && <span>{label}</span>}
           </NavLink>
         ))}
       </nav>
 
-      <div className="mt-auto">
-        <div className="mb-3 flex items-center gap-3 border border-[color:var(--border)] bg-[color:var(--card)] px-3 py-2.5">
-          <div className="grid h-8 w-8 place-items-center bg-[color:var(--primary)] text-sm font-semibold text-[color:var(--primary-foreground)]">
-            {(user?.username || user?.email || 'T').slice(0, 1).toUpperCase()}
-          </div>
-          <div className="min-w-0">
-            <div className="truncate text-sm text-[color:var(--foreground)]">
-              {user?.username || user?.email}
-            </div>
-            <div className="text-xs font-mono text-[color:var(--muted-foreground)]">Signed in</div>
-          </div>
-        </div>
-        <button
-          onClick={() => setConfirmSignOut(true)}
-          className="flex w-full items-center gap-3 px-3 py-2.5 text-sm font-medium text-[color:var(--muted-foreground)] transition hover:bg-[color:var(--loss)]/10 hover:text-[color:var(--loss)]"
+      <div className="border-t border-[color:var(--border)] p-3">
+        <NavLink
+          to="/settings"
+          onClick={closeNavigation}
+          title={compact ? 'Account settings' : undefined}
+          className={({ isActive }) => `workspace-nav-item ${compact ? 'justify-center px-2' : 'gap-3 px-3'} ${isActive ? 'workspace-nav-item-active' : ''}`}
         >
-          <LogOut className="h-4 w-4" />
-          Sign out
-        </button>
+          <div className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[color:var(--primary)] text-xs font-bold text-[color:var(--primary-foreground)]">{initial}</div>
+          {!compact && <span className="min-w-0 truncate">{userName}</span>}
+        </NavLink>
       </div>
     </div>
   );
 
   return (
-    <div className="min-h-screen bg-[color:var(--background)] text-[color:var(--foreground)]">
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="absolute -left-40 -top-40 h-[36rem] w-[36rem] rounded-full bg-cyan-400/10 blur-[130px] dark:bg-cyan-500/10" />
-        <div className="absolute -right-32 top-1/3 h-[32rem] w-[32rem] rounded-full bg-violet-400/10 blur-[130px] dark:bg-violet-500/10" />
-        <div className="bg-grid absolute inset-0 opacity-60 dark:opacity-[0.18]" />
-      </div>
-
-      {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 border-r border-[color:var(--border)] bg-[color:var(--card)] p-4 lg:block">
-        {sidebar}
+    <div className="workspace-shell min-h-screen bg-[color:var(--background)] text-[color:var(--foreground)]">
+      <aside className={`workspace-sidebar fixed inset-y-0 left-0 z-40 hidden transition-[width] duration-300 lg:block ${sidebarCollapsed ? 'w-[76px]' : 'w-[272px]'}`}>
+        {sidebar(sidebarCollapsed)}
       </aside>
 
-      {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-[color:var(--border)] bg-[color:var(--card)] px-4 py-3 lg:hidden">
-        <div className="flex items-center gap-2">
-          <Logo size={32} />
-          <span className="font-mono font-semibold">TradeLogger</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setSearchOpen(true)}
-            className="border border-[color:var(--border)] p-2 text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]"
-            aria-label="Search"
-          >
-            <Search className="h-4 w-4" />
-          </button>
-          <ThemeToggle />
-          <button
-            onClick={() => setMobileOpen(!mobileOpen)}
-            className="border border-[color:var(--border)] p-2 text-[color:var(--muted-foreground)]"
-          >
-            {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
-          </button>
-        </div>
-      </header>
-
-      {/* Desktop top search bar */}
-      <div className="sticky top-0 z-20 hidden border-b border-[color:var(--border)] bg-[color:var(--card)] px-6 py-3 lg:block lg:pl-60">
-        <div className="flex items-center justify-between">
-          <button
-            onClick={() => setSearchOpen(true)}
-            className="flex w-full max-w-sm items-center gap-3 border border-[color:var(--border)] bg-[color:var(--background)] px-3 py-2 text-sm text-[color:var(--muted-foreground)] hover:border-[color:var(--primary)]"
-          >
-            <Search className="h-4 w-4" />
-            <span>Search…</span>
-            <kbd className="ml-auto border border-[color:var(--border)] px-1.5 py-0.5 text-[10px] text-[color:var(--muted-foreground)]">⌘K</kbd>
-          </button>
-          <div className="flex items-center gap-2">
+      <div className={`min-h-screen transition-[padding] duration-300 ${sidebarCollapsed ? 'lg:pl-[76px]' : 'lg:pl-[272px]'}`}>
+        <header className="workspace-topbar sticky top-0 z-30">
+          <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed((value) => !value)}
+              className="workspace-icon-button hidden lg:grid"
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              <PanelLeftClose className={`h-5 w-5 transition-transform ${sidebarCollapsed ? 'rotate-180' : ''}`} />
+            </button>
+            <button type="button" onClick={() => setMobileOpen(true)} className="workspace-icon-button grid lg:hidden" aria-label="Open navigation">
+              <Menu className="h-5 w-5" />
+            </button>
+            <div className="hidden min-w-0 sm:block">
+              <p className="text-sm font-semibold text-[color:var(--foreground)]">Trading overview</p>
+              <p className="text-xs text-[color:var(--muted-foreground)]">Your live performance workspace</p>
+            </div>
+            <button onClick={() => setSearchOpen(true)} className="workspace-search ml-auto hidden max-w-md md:flex" aria-label="Search">
+              <Search className="h-4 w-4" />
+              <span>Search your workspace</span>
+              <kbd>⌘ K</kbd>
+            </button>
+            <button onClick={() => setSearchOpen(true)} className="workspace-icon-button ml-auto grid md:hidden" aria-label="Search"><Search className="h-5 w-5" /></button>
             <ThemeToggle />
+            <div className="relative" ref={accountRef}>
+              <button type="button" onClick={() => setAccountOpen((open) => !open)} className="workspace-account-trigger" aria-expanded={accountOpen}>
+                <div className="grid h-8 w-8 place-items-center rounded-full bg-[color:var(--primary)] text-xs font-bold text-[color:var(--primary-foreground)]">{initial}</div>
+                <span className="hidden max-w-32 truncate text-sm font-medium sm:block">{userName}</span>
+                <ChevronDown className={`hidden h-4 w-4 text-[color:var(--muted-foreground)] transition-transform sm:block ${accountOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {accountOpen && (
+                <div className="workspace-account-menu">
+                  <div className="border-b border-[color:var(--border)] px-4 pb-3">
+                    <p className="font-semibold text-[color:var(--foreground)]">{userName}</p>
+                    <p className="mt-0.5 truncate text-xs text-[color:var(--muted-foreground)]">{user?.email || 'Trading account'}</p>
+                    <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-[color:var(--profit)]"><span className="h-1.5 w-1.5 rounded-full bg-[color:var(--profit)]" /> Active session</p>
+                  </div>
+                  <div className="space-y-1 p-2">
+                    <button onClick={() => { setAccountOpen(false); navigate('/settings'); }} className="workspace-menu-row"><User className="h-4 w-4" />Account settings</button>
+                    <button onClick={() => { setAccountOpen(false); setConfirmSignOut(true); }} className="workspace-menu-row workspace-menu-row-danger"><LogOut className="h-4 w-4" />Sign out</button>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+        </header>
+
+        <main className="relative">
+          <div className="mx-auto max-w-[1540px] px-4 py-6 sm:px-6 lg:px-8">{children}</div>
+          <SiteFooter />
+        </main>
       </div>
 
       {mobileOpen && (
-        <div className="fixed inset-0 z-40 bg-[color:var(--background)] p-4 lg:hidden">
-          <div className="mb-4 flex justify-end">
-            <button onClick={() => setMobileOpen(false)} className="border border-[color:var(--border)] p-2 text-[color:var(--muted-foreground)]">
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-          <div className="flex flex-col gap-3">
-            {sidebar}
-            <button
-              onClick={() => {
-                setMobileOpen(false);
-                setConfirmSignOut(true);
-              }}
-              className="flex items-center justify-center gap-2 bg-[color:var(--loss)]/10 px-3 py-2.5 text-sm font-medium text-[color:var(--loss)]"
-            >
-              <LogOut className="h-4 w-4" />
-              Log out
-            </button>
-          </div>
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
+          <button type="button" onClick={closeNavigation} className="absolute inset-0 bg-slate-950/30 backdrop-blur-sm" aria-label="Close navigation" />
+          <aside className="workspace-sidebar relative h-full w-[286px] animate-[slideIn_.22s_ease-out]">
+            <button type="button" onClick={closeNavigation} className="workspace-icon-button absolute right-4 top-5 z-10"><X className="h-5 w-5" /></button>
+            {sidebar(false)}
+          </aside>
         </div>
       )}
 
-      <main className="relative lg:pl-60">
-        <div className="mx-auto max-w-[1400px] px-4 py-6 sm:px-7 lg:px-10">
-          {children}
-        </div>
-        <SiteFooter />
-      </main>
-
       <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
-
-      <ConfirmDialog
-        open={confirmSignOut}
-        title="Sign out?"
-        message="You'll need to sign in again to access your trading data. Continue?"
-        confirmLabel="Sign out"
-        danger
-        onConfirm={handleSignOut}
-        onCancel={() => setConfirmSignOut(false)}
-      />
+      <ConfirmDialog open={confirmSignOut} title="Sign out?" message="You'll need to sign in again to access your trading data. Continue?" confirmLabel="Sign out" danger onConfirm={handleSignOut} onCancel={() => setConfirmSignOut(false)} />
     </div>
   );
 }

@@ -8,6 +8,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 import Layout from './components/Layout';
 import AuthPage from './components/AuthPage';
 import Dashboard from './pages/Dashboard';
+import Activity from './pages/Activity';
 import Connections from './pages/Connections';
 import Analytics from './pages/Analytics';
 import Notifications from './pages/Notifications';
@@ -50,6 +51,16 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
                 <ProtectedRoute>
                   <Layout>
                     <Dashboard />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/activity"
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <Activity />
                   </Layout>
                 </ProtectedRoute>
               }

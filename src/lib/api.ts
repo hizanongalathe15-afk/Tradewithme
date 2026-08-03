@@ -105,6 +105,10 @@ const api = {
   // Data
   deals: (filters: DealFilters = {}) =>
     getJson<Deal[]>(`/api/deals${filterParams({ ...filters })}`),
+  markDealsRead: (ids?: number[]) =>
+    postJson<{ ok: boolean; count: number }>('/api/deals/read', { ids }),
+  deleteDeals: (ids?: number[]) =>
+    postJson<{ ok: boolean; count: number }>('/api/deals/delete', { ids }),
   summary: (filters: DealFilters = {}) =>
     getJson<Summary>(`/api/summary${filterParams({ ...filters, from: filters.from ?? 0, to: filters.to ?? 9999999999 })}`),
   advancedStats: (filters: DealFilters = {}) =>

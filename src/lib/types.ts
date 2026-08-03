@@ -54,6 +54,7 @@ export interface Deal {
   fee?: number | null;
   comment?: string | null;
   reason?: string | null;
+  read?: boolean;
 }
 
 export interface Summary {
