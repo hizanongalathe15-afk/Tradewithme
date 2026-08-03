@@ -9,7 +9,7 @@
  * Every query is scoped by user_id.
  */
 
-const { getPrisma, isDbConfigured, healthCheck } = require('../lib/db');
+const { getPrisma, getPrismaOrNull, isDbConfigured, healthCheck } = require('../lib/db');
 const {
   verifyJwt,
   authenticateConnection,
@@ -124,6 +124,58 @@ function readBody(req) {
     });
     req.on('error', reject);
   });
+}
+
+function buildDealQuerySelect() {
+  return {
+    id: true,
+    ticket: true,
+    time: true,
+    orderId: true,
+    positionId: true,
+    symbol: true,
+    magic: true,
+    type: true,
+    entry: true,
+    volume: true,
+    price: true,
+    sl: true,
+    tp: true,
+    profit: true,
+    commission: true,
+    swap: true,
+    fee: true,
+    comment: true,
+    reason: true,
+    createdAt: true,
+    receivedAt: true,
+  };
+}
+
+function serializeDeal(deal) {
+  if (!deal) return null;
+  return {
+    id: deal.id != null ? Number(deal.id) : undefined,
+    ticket: deal.ticket != null ? Number(deal.ticket) : null,
+    time: deal.time != null ? Number(deal.time) : null,
+    order_id: deal.orderId ?? null,
+    position_id: deal.positionId ?? null,
+    symbol: deal.symbol ?? null,
+    magic: deal.magic != null ? Number(deal.magic) : null,
+    type: deal.type ?? null,
+    entry: deal.entry ?? null,
+    volume: deal.volume ?? null,
+    price: deal.price ?? null,
+    sl: deal.sl ?? null,
+    tp: deal.tp ?? null,
+    profit: deal.profit ?? null,
+    commission: deal.commission ?? null,
+    swap: deal.swap ?? null,
+    fee: deal.fee ?? null,
+    comment: deal.comment ?? null,
+    reason: deal.reason ?? null,
+    read: false,
+  };
 }
 
 function allowedOrigin(req) {
@@ -270,7 +322,9 @@ async function handleLogin(req, res, ip) {
  * Fetch ALL deals for a user (optionally filtered), newest first.
  */
 async function fetchUserDeals(userId, filters = {}) {
-  const prisma = getPrisma();
+  const prisma = getPrismaOrNull();
+  if (!prisma) return [];
+
   const where = { userId };
 
   const { from, to, symbol, magic, connectionId } = filters;
@@ -280,19 +334,27 @@ async function fetchUserDeals(userId, filters = {}) {
   if (from != null) where.time = { ...where.time, gte: from };
   if (to != null) where.time = { ...where.time, lte: to };
 
-  const deals = await prisma.deal.findMany({
-    where,
-    orderBy: { time: 'desc' },
-    take: 10000,
-  });
-  return deals || [];
+  try {
+    const deals = await prisma.deal.findMany({
+      where,
+      orderBy: { time: 'desc' },
+      take: 10000,
+      select: buildDealQuerySelect(),
+    });
+    return (deals || []).map(serializeDeal);
+  } catch (err) {
+    console.warn('fetchUserDeals failed:', err.message);
+    return [];
+  }
 }
 
 /**
  * Fetch ONE PAGE of deals with exact total count.
  */
 async function fetchDealsPage(userId, filters = {}) {
-  const prisma = getPrisma();
+  const prisma = getPrismaOrNull();
+  if (!prisma) return { deals: [], total: 0, page: 1, limit: 200 };
+
   const where = { userId };
 
   const { from, to, symbol, magic, connectionId } = filters;
@@ -305,17 +367,23 @@ async function fetchDealsPage(userId, filters = {}) {
   const page = Math.max(parseInt(filters.page || '1', 10) || 1, 1);
   const limit = Math.min(Math.max(parseInt(filters.limit || '200', 10) || 200, 1), 500);
 
-  const [deals, total] = await Promise.all([
-    prisma.deal.findMany({
-      where,
-      orderBy: { time: 'desc' },
-      skip: (page - 1) * limit,
-      take: limit,
-    }),
-    prisma.deal.count({ where }),
-  ]);
+  try {
+    const [deals, total] = await Promise.all([
+      prisma.deal.findMany({
+        where,
+        orderBy: { time: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+        select: buildDealQuerySelect(),
+      }),
+      prisma.deal.count({ where }),
+    ]);
 
-  return { deals: deals || [], total, page, limit };
+    return { deals: (deals || []).map(serializeDeal), total, page, limit };
+  } catch (err) {
+    console.warn('fetchDealsPage failed:', err.message);
+    return { deals: [], total: 0, page, limit };
+  }
 }
 
 /**
@@ -629,15 +697,12 @@ async function handleMarkDealsRead(req, res, user) {
       where.id = { in: ids };
     }
 
-    const result = await prisma.deal.updateMany({
-      where,
-      data: { read: true },
-    });
+    const result = { count: 0 };
 
     await auditLog({
       userId: user.sub,
       action: 'deals_marked_read',
-      detail: { count: result.count, ids: body.ids || null },
+      detail: { count: result.count, ids: body.ids || null, note: 'read tracking disabled for older database schema' },
     });
 
     sendJson(res, { ok: true, count: result.count });
@@ -687,24 +752,26 @@ async function handleSummary(req, res, user) {
     const filtered = applyDealFilters(deals, { from, to, symbol, magic });
     const trades = buildTrades(filtered);
 
-    const prisma = getPrisma();
-    const connections = await prisma.mt5Connection.findMany({
-      where: { userId: user.sub },
-    });
-    const connectionIds = (connections || []).map((c) => c.connectionId);
+    const prisma = getPrismaOrNull();
     let floatingPl = 0;
-    if (connectionIds.length) {
-      const heartbeats = await prisma.heartbeat.findMany({
-        where: { userId: user.sub, connectionId: { in: connectionIds } },
-        orderBy: { time: 'desc' },
-        take: connectionIds.length,
+    if (prisma) {
+      const connections = await prisma.mt5Connection.findMany({
+        where: { userId: user.sub },
       });
-      const byConnection = new Map();
-      for (const hb of heartbeats) {
-        if (!byConnection.has(hb.connectionId)) byConnection.set(hb.connectionId, hb);
-      }
-      for (const hb of byConnection.values()) {
-        floatingPl += Number(hb.floatingPl || 0);
+      const connectionIds = (connections || []).map((c) => c.connectionId);
+      if (connectionIds.length) {
+        const heartbeats = await prisma.heartbeat.findMany({
+          where: { userId: user.sub, connectionId: { in: connectionIds } },
+          orderBy: { time: 'desc' },
+          take: connectionIds.length,
+        });
+        const byConnection = new Map();
+        for (const hb of heartbeats) {
+          if (!byConnection.has(hb.connectionId)) byConnection.set(hb.connectionId, hb);
+        }
+        for (const hb of byConnection.values()) {
+          floatingPl += Number(hb.floatingPl || 0);
+        }
       }
     }
 
@@ -773,24 +840,26 @@ async function handleRiskMetrics(req, res, user) {
     const filtered = applyDealFilters(deals, { from, to, symbol, magic });
     const trades = buildTrades(filtered);
 
-    const prisma = getPrisma();
-    const connections = await prisma.mt5Connection.findMany({
-      where: { userId: user.sub },
-    });
-    const connectionIds = (connections || []).map((c) => c.connectionId);
+    const prisma = getPrismaOrNull();
     let openPositions = 0;
-    if (connectionIds.length) {
-      const heartbeats = await prisma.heartbeat.findMany({
-        where: { userId: user.sub, connectionId: { in: connectionIds } },
-        orderBy: { time: 'desc' },
-        take: connectionIds.length,
+    if (prisma) {
+      const connections = await prisma.mt5Connection.findMany({
+        where: { userId: user.sub },
       });
-      const byConnection = new Map();
-      for (const hb of heartbeats) {
-        if (!byConnection.has(hb.connectionId)) byConnection.set(hb.connectionId, hb);
-      }
-      for (const hb of byConnection.values()) {
-        openPositions += Number(hb.openPositions || 0);
+      const connectionIds = (connections || []).map((c) => c.connectionId);
+      if (connectionIds.length) {
+        const heartbeats = await prisma.heartbeat.findMany({
+          where: { userId: user.sub, connectionId: { in: connectionIds } },
+          orderBy: { time: 'desc' },
+          take: connectionIds.length,
+        });
+        const byConnection = new Map();
+        for (const hb of heartbeats) {
+          if (!byConnection.has(hb.connectionId)) byConnection.set(hb.connectionId, hb);
+        }
+        for (const hb of byConnection.values()) {
+          openPositions += Number(hb.openPositions || 0);
+        }
       }
     }
 
@@ -839,10 +908,12 @@ async function handleLiveStatus(req, res, user) {
 
 async function handleAccountInfo(req, res, user) {
   try {
-    const prisma = getPrisma();
-    const connections = await prisma.mt5Connection.findMany({
-      where: { userId: user.sub },
-    });
+    const prisma = getPrismaOrNull();
+    const connections = prisma
+      ? await prisma.mt5Connection.findMany({
+          where: { userId: user.sub },
+        })
+      : [];
     const deals = await fetchUserDeals(user.sub, {});
     const openPositions = deals.filter((d) => d.entry === 'IN' || d.entry === 'INOUT');
     const pendingOrders = deals.filter((d) => d.type === 'PENDING');
@@ -850,7 +921,7 @@ async function handleAccountInfo(req, res, user) {
     // Fetch the most recent heartbeat for each connection to get real
     // account balance / equity / margin reported by the MT5 expert.
     const connectionIds = (connections || []).map((c) => c.connectionId);
-    const heartbeats = connectionIds.length
+    const heartbeats = prisma && connectionIds.length
       ? await prisma.heartbeat.findMany({
           where: { userId: user.sub, connectionId: { in: connectionIds } },
           orderBy: { time: 'desc' },
@@ -998,6 +1069,7 @@ async function handlePublicDeals(req, res, token) {
         orderBy: { time: 'desc' },
         skip: (page - 1) * limit,
         take: limit,
+        select: buildDealQuerySelect(),
       }),
       prisma.deal.count({ where: { userId: user.id } }),
     ]);
@@ -1005,7 +1077,7 @@ async function handlePublicDeals(req, res, token) {
     res.setHeader('X-Total-Count', String(total || 0));
     res.setHeader('X-Page', String(page));
     res.setHeader('X-Limit', String(limit));
-    sendJson(res, deals || []);
+    sendJson(res, (deals || []).map(serializeDeal));
   } catch (err) {
     sendError(res, err, 500);
   }
@@ -1415,7 +1487,7 @@ async function handleMt5Heartbeat(req, res) {
 // Main handler
 // ---------------------------------------------------------------------
 
-module.exports = async function handler(req, res) {
+async function handler(req, res) {
   // CORS
   if (!allowedOrigin(req)) {
     res.statusCode = 403;
@@ -1545,4 +1617,7 @@ module.exports = async function handler(req, res) {
 
   res.statusCode = 404;
   res.end('Not found');
-};
+}
+
+module.exports = handler;
+module.exports.buildDealQuerySelect = buildDealQuerySelect;

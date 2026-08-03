@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { apiUrl } from '../lib/config';
 import { useAuth } from '../lib/AuthContext';
+import { useTheme } from '../lib/ThemeContext';
 import {
   markWelcomePending,
   PASSWORD_RULES,
@@ -96,7 +97,7 @@ function FieldShell({
     <div className="anim-stagger" style={{ animationDelay: '120ms' }}>
       <label
         htmlFor={htmlFor}
-        className="mb-1.5 block text-xs font-medium uppercase tracking-[0.08em] text-black/40"
+        className="mb-1.5 block text-xs font-medium uppercase tracking-[0.08em] text-black/40 dark:text-[var(--muted-foreground)]"
       >
         {label}
       </label>
@@ -106,7 +107,7 @@ function FieldShell({
 }
 
 const inputClass =
-  'w-full rounded-lg border bg-white px-4 py-3 text-sm text-black/90 outline-none placeholder:text-black/30 transition focus:border-violet-500/40 focus:ring-2 focus:ring-violet-500/15';
+  'w-full rounded-lg border bg-white px-4 py-3 text-sm text-black/90 outline-none placeholder:text-black/30 transition focus:border-violet-500/40 focus:ring-2 focus:ring-violet-500/15 dark:bg-[var(--background)] dark:text-[var(--foreground)] dark:placeholder:text-[var(--muted-foreground)] dark:focus:border-violet-500/40';
 
 export default function AuthPage({ mode }: { mode: Mode }) {
   const [username, setUsername] = useState('');
@@ -123,6 +124,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const navigate = useNavigate();
   const { recoveryMode, user, loading: authLoading, login } = useAuth();
+  const { theme } = useTheme();
 
   const isLogin = mode === 'login';
   const isSignup = mode === 'signup';
@@ -275,7 +277,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   const isAuthPage = isLogin || isSignup;
 
   return (
-    <div className="relative min-h-screen w-full overflow-hidden bg-[#f5f5f7] text-black">
+    <div className="auth-shell relative min-h-screen w-full overflow-hidden bg-[#f5f5f7] text-black dark:bg-[var(--background)] dark:text-[var(--foreground)]">
       {/* Animated grain */}
       <canvas
         ref={canvasRef}
@@ -311,31 +313,31 @@ export default function AuthPage({ mode }: { mode: Mode }) {
         />
       </div>
 
-      {/* Dark header nav with landing page buttons */}
-      <nav className="relative z-20 border-b border-black/10 bg-white/70 px-4 py-3 backdrop-blur-xl sm:px-6">
+      {/* Header nav */}
+      <nav className="auth-nav relative z-20 border-b border-black/10 bg-white/70 px-4 py-3 backdrop-blur-xl dark:border-[var(--border)] dark:bg-[var(--card)]/70 sm:px-6">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
           <Link to="/" className="flex items-center gap-3">
             <Logo size={36} />
             <div className="hidden sm:block">
-              <div className="font-display text-sm font-bold text-black">TradeLogger</div>
-              <div className="text-[10px] uppercase tracking-[0.22em] text-black/40">
+              <div className="font-display text-sm font-bold text-black dark:text-[var(--foreground)]">TradeLogger</div>
+              <div className="text-[10px] uppercase tracking-[0.22em] text-black/40 dark:text-[var(--muted-foreground)]">
                 {isLogin ? 'Sign in' : isSignup ? 'Create account' : 'Account'}
               </div>
             </div>
           </Link>
           <div className="hidden items-center gap-1 lg:flex">
-            <a href="/#features" className="rounded-lg px-3 py-2 text-sm text-black/50 transition hover:bg-black/5 hover:text-black">Features</a>
-            <a href="/#how-it-works" className="rounded-lg px-3 py-2 text-sm text-black/50 transition hover:bg-black/5 hover:text-black">How it works</a>
-            <a href="/#pricing" className="rounded-lg px-3 py-2 text-sm text-black/50 transition hover:bg-black/5 hover:text-black">Pricing</a>
-            <Link to="/help" className="rounded-lg px-3 py-2 text-sm text-black/50 transition hover:bg-black/5 hover:text-black">Help</Link>
-            <Link to="/contact" className="rounded-lg px-3 py-2 text-sm text-black/50 transition hover:bg-black/5 hover:text-black">Contact</Link>
+            <a href="/#features" className="rounded-lg px-3 py-2 text-sm text-black/50 transition hover:bg-black/5 hover:text-black dark:text-[var(--muted-foreground)] dark:hover:bg-[var(--secondary)] dark:hover:text-[var(--foreground)]">Features</a>
+            <a href="/#how-it-works" className="rounded-lg px-3 py-2 text-sm text-black/50 transition hover:bg-black/5 hover:text-black dark:text-[var(--muted-foreground)] dark:hover:bg-[var(--secondary)] dark:hover:text-[var(--foreground)]">How it works</a>
+            <a href="/#pricing" className="rounded-lg px-3 py-2 text-sm text-black/50 transition hover:bg-black/5 hover:text-black dark:text-[var(--muted-foreground)] dark:hover:bg-[var(--secondary)] dark:hover:text-[var(--foreground)]">Pricing</a>
+            <Link to="/help" className="rounded-lg px-3 py-2 text-sm text-black/50 transition hover:bg-black/5 hover:text-black dark:text-[var(--muted-foreground)] dark:hover:bg-[var(--secondary)] dark:hover:text-[var(--foreground)]">Help</Link>
+            <Link to="/contact" className="rounded-lg px-3 py-2 text-sm text-black/50 transition hover:bg-black/5 hover:text-black dark:text-[var(--muted-foreground)] dark:hover:bg-[var(--secondary)] dark:hover:text-[var(--foreground)]">Contact</Link>
           </div>
           <div className="flex items-center gap-2">
             <ThemeToggle />
             {!isLogin && (
               <Link
                 to="/login"
-                className="btn-vibrate rounded-lg border border-black/10 px-4 py-2 text-sm text-black/60 transition hover:bg-black/5"
+                className="btn-vibrate rounded-lg border border-black/10 px-4 py-2 text-sm text-black/60 transition hover:bg-black/5 dark:border-[var(--border)] dark:text-[var(--muted-foreground)] dark:hover:bg-[var(--secondary)]"
               >
                 Sign in
               </Link>
@@ -355,20 +357,20 @@ export default function AuthPage({ mode }: { mode: Mode }) {
       {/* Split layout */}
       <div className="relative z-10 flex min-h-[calc(100vh-4.5rem)] w-full">
         {/* Left — branding panel (hidden on mobile) */}
-        <div className="hidden w-[46%] flex-col justify-between border-r border-black/10 px-16 py-14 lg:flex">
+        <div className="hidden w-[46%] flex-col justify-between border-r border-black/10 px-16 py-14 lg:flex dark:border-[var(--border)]">
           <div>
             <Logo size={38} />
           </div>
 
           <div>
-            <blockquote className="mb-8 font-serif text-4xl font-light leading-snug tracking-tight text-black/85">
+            <blockquote className="mb-8 font-serif text-4xl font-light leading-snug tracking-tight text-black/85 dark:text-[var(--foreground)]">
               "The simplest design<br />
               <em>is the hardest</em><br />
               to achieve."
             </blockquote>
             <div className="flex items-center gap-3">
               <div className="h-[1px] w-8 bg-[#6452f0]" />
-              <span className="text-xs uppercase tracking-widest text-black/40">Dieter Rams</span>
+              <span className="text-xs uppercase tracking-widest text-black/40 dark:text-[var(--muted-foreground)]">Dieter Rams</span>
             </div>
           </div>
 
@@ -377,7 +379,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
               <Link
                 key={t}
                 to={t === 'Help' ? '/help' : '/help'}
-                className="btn-vibrate text-xs text-black/40 transition-colors duration-200 hover:text-black"
+                className="btn-vibrate text-xs text-black/40 transition-colors duration-200 hover:text-black dark:text-[var(--muted-foreground)] dark:hover:text-[var(--foreground)]"
               >
                 {t}
               </Link>
@@ -397,7 +399,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
               <>
                 {/* Mode toggle */}
                 <div
-                  className="mb-10 flex rounded-xl border border-black/10 bg-white p-[3px]"
+                  className="mb-10 flex rounded-xl border border-black/10 bg-white p-[3px] dark:border-[var(--border)] dark:bg-[var(--card)]"
                   style={{ boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}
                 >
                   <ModeTab active={isLogin} onClick={() => navigate('/login')}>Sign in</ModeTab>
@@ -406,10 +408,10 @@ export default function AuthPage({ mode }: { mode: Mode }) {
 
                 {/* Heading */}
                 <div className="mb-8">
-                  <h1 className="mb-2 font-serif text-[28px] font-light leading-tight tracking-[-0.02em] text-black/95">
+                  <h1 className="mb-2 font-serif text-[28px] font-light leading-tight tracking-[-0.02em] text-black/95 dark:text-[var(--foreground)]">
                     {title}
                   </h1>
-                  <p className="text-sm text-black/40">{subtitle}</p>
+                  <p className="text-sm text-black/40 dark:text-[var(--muted-foreground)]">{subtitle}</p>
                 </div>
 
                 {/* Social buttons */}
@@ -421,16 +423,16 @@ export default function AuthPage({ mode }: { mode: Mode }) {
                 {/* Divider */}
                 <div className="mb-6 flex items-center gap-4">
                   <div className="h-[1px] flex-1 bg-black/10" />
-                  <span className="text-xs tracking-[0.06em] text-black/40">or</span>
+                  <span className="text-xs tracking-[0.06em] text-black/40 dark:text-[var(--muted-foreground)]">or</span>
                   <div className="h-[1px] flex-1 bg-black/10" />
                 </div>
               </>
             ) : (
               <div className="mb-10">
-                <h1 className="mb-2 font-serif text-[28px] font-light leading-tight tracking-[-0.02em] text-black/95">
+                <h1 className="mb-2 font-serif text-[28px] font-light leading-tight tracking-[-0.02em] text-black/95 dark:text-[var(--foreground)]">
                   {title}
                 </h1>
-                <p className="text-sm text-black/40">{subtitle}</p>
+                <p className="text-sm text-black/40 dark:text-[var(--muted-foreground)]">{subtitle}</p>
               </div>
             )}
 
@@ -455,9 +457,9 @@ export default function AuthPage({ mode }: { mode: Mode }) {
               {isSignup && (
                 <FieldShell label="Display name" htmlFor="displayName">
                   <div className="relative">
-                    <UserIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-black/30" />
-                    <input
-                      id="displayName"
+                     <UserIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-black/30 dark:text-[var(--muted-foreground)]" />
+                     <input
+                       id="displayName"
                       type="text"
                       autoComplete="nickname"
                       value={displayName}
@@ -468,7 +470,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
                       onBlur={() => setFocused(null)}
                       className={`${inputClass} pl-10`}
                       style={{
-                        borderColor: focused === 'displayName' ? 'rgba(100,82,240,0.4)' : 'rgba(0,0,0,0.1)',
+                        borderColor: focused === 'displayName' ? 'rgba(100,82,240,0.4)' : 'var(--border)',
                         boxShadow: focused === 'displayName' ? '0 0 0 3px rgba(123,110,246,0.12)' : 'none',
                       }}
                     />
@@ -479,9 +481,9 @@ export default function AuthPage({ mode }: { mode: Mode }) {
               {!isUpdatePassword && !isReset && (
                 <FieldShell label="Username" htmlFor="username">
                   <div className="relative">
-                    <UserIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-black/30" />
-                    <input
-                      id="username"
+                     <UserIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-black/30 dark:text-[var(--muted-foreground)]" />
+                     <input
+                       id="username"
                       type="text"
                       required
                       autoComplete="username"
@@ -493,7 +495,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
                       onBlur={() => setFocused(null)}
                       className={`${inputClass} pl-10`}
                       style={{
-                        borderColor: focused === 'username' ? 'rgba(100,82,240,0.4)' : 'rgba(0,0,0,0.1)',
+                        borderColor: focused === 'username' ? 'rgba(100,82,240,0.4)' : 'var(--border)',
                         boxShadow: focused === 'username' ? '0 0 0 3px rgba(123,110,246,0.12)' : 'none',
                       }}
                     />
@@ -504,45 +506,45 @@ export default function AuthPage({ mode }: { mode: Mode }) {
               {!isReset && (
                 <div>
                   <div className="mb-1.5 flex items-center justify-between">
-                    <label className="text-xs font-medium tracking-[0.04em] text-black/40" htmlFor="password">
+                    <label className="text-xs font-medium tracking-[0.04em] text-black/40 dark:text-[var(--muted-foreground)]" htmlFor="password">
                       Password
                     </label>
                     {isLogin && (
                       <Link
                         to="/reset"
                         className="btn-vibrate text-xs transition-colors duration-150 hover:text-[#7b6ef6]"
-                        style={{ color: '#6452f0', textDecoration: 'none' }}
+                        style={{ color: 'var(--primary)', textDecoration: 'none' }}
                       >
                         Forgot password?
                       </Link>
                     )}
                   </div>
                   <div className="relative">
-                    <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-black/30" />
-                    <input
-                      id="password"
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      minLength={isSignup || isUpdatePassword ? 10 : 1}
-                      autoComplete={isLogin ? 'current-password' : 'new-password'}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••••••"
-                      disabled={loading}
-                      onFocus={() => setFocused('pass')}
-                      onBlur={() => setFocused(null)}
-                      className={`${inputClass} pl-10 pr-11`}
+                     <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-black/30 dark:text-[var(--muted-foreground)]" />
+                     <input
+                       id="password"
+                       type={showPassword ? 'text' : 'password'}
+                       required
+                       minLength={isSignup || isUpdatePassword ? 10 : 1}
+                       autoComplete={isLogin ? 'current-password' : 'new-password'}
+                       value={password}
+                       onChange={(e) => setPassword(e.target.value)}
+                       placeholder="••••••••••••"
+                       disabled={loading}
+                       onFocus={() => setFocused('pass')}
+                       onBlur={() => setFocused(null)}
+                       className={`${inputClass} pl-10 pr-11`}
                       style={{
-                        borderColor: focused === 'pass' ? 'rgba(100,82,240,0.4)' : 'rgba(0,0,0,0.1)',
+                        borderColor: focused === 'pass' ? 'rgba(100,82,240,0.4)' : 'var(--border)',
                         boxShadow: focused === 'pass' ? '0 0 0 3px rgba(123,110,246,0.12)' : 'none',
                       }}
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((v) => !v)}
-                      className="btn-vibrate absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-black/40 transition hover:text-black/70"
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    >
+                     />
+                     <button
+                       type="button"
+                       onClick={() => setShowPassword((v) => !v)}
+                       className="btn-vibrate absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-black/40 transition hover:text-black/70 dark:text-[var(--muted-foreground)] dark:hover:text-[var(--foreground)]"
+                       aria-label={showPassword ? 'Hide password' : 'Show password'}
+                     >
                       {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </button>
                   </div>
@@ -553,7 +555,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
               {(isSignup || isUpdatePassword) && (
                 <FieldShell label="Confirm password" htmlFor="confirmPassword">
                   <div className="relative">
-                    <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-black/30" />
+                    <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-black/30 dark:text-[var(--muted-foreground)]" />
                     <input
                       id="confirmPassword"
                       type={showConfirm ? 'text' : 'password'}
@@ -568,14 +570,14 @@ export default function AuthPage({ mode }: { mode: Mode }) {
                       onBlur={() => setFocused(null)}
                       className={`${inputClass} pl-10 pr-11`}
                       style={{
-                        borderColor: focused === 'confirm' ? 'rgba(100,82,240,0.4)' : 'rgba(0,0,0,0.1)',
+                        borderColor: focused === 'confirm' ? 'rgba(100,82,240,0.4)' : 'var(--border)',
                         boxShadow: focused === 'confirm' ? '0 0 0 3px rgba(123,110,246,0.12)' : 'none',
                       }}
                     />
                     <button
                       type="button"
                       onClick={() => setShowConfirm((v) => !v)}
-                      className="btn-vibrate absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-black/40 transition hover:text-black/70"
+                      className="btn-vibrate absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-black/40 transition hover:text-black/70 dark:text-[var(--muted-foreground)] dark:hover:text-[var(--foreground)]"
                       aria-label={showConfirm ? 'Hide password' : 'Show password'}
                     >
                       {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
@@ -588,11 +590,11 @@ export default function AuthPage({ mode }: { mode: Mode }) {
               )}
 
               {isSignup && (
-                <p className="text-xs leading-relaxed text-black/40">
+                <p className="text-xs leading-relaxed text-black/40 dark:text-[var(--muted-foreground)]">
                   By creating an account you agree to our{' '}
-                  <a href="/help" style={{ color: '#6452f0', textDecoration: 'none' }} className="hover:text-[#7b6ef6]">Terms</a>
-                  {' '}and{' '}
-                  <a href="/help" style={{ color: '#6452f0', textDecoration: 'none' }} className="hover:text-[#7b6ef6]">Privacy Policy</a>.
+                  <a href="/help" style={{ color: 'var(--primary)', textDecoration: 'none' }} className="hover:text-[#7b6ef6]">Terms</a>
+                   {' '}and{' '}
+                  <a href="/help" style={{ color: 'var(--primary)', textDecoration: 'none' }} className="hover:text-[#7b6ef6]">Privacy Policy</a>.
                 </p>
               )}
 
@@ -630,7 +632,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
               </button>
             </form>
 
-            <p className="mt-8 text-center text-xs text-black/40">
+            <p className="mt-8 text-center text-xs text-black/40 dark:text-[var(--muted-foreground)]">
               {isLogin ? "Don't have an account? " : 'Already have an account? '}
               <button
                 onClick={() => navigate(isLogin ? '/signup' : '/login')}
@@ -655,8 +657,8 @@ function ModeTab({ active, onClick, children }: { active: boolean; onClick: () =
       onClick={onClick}
       className="btn-vibrate flex-1 rounded-lg px-3 py-2 text-[13px] transition-all duration-200"
       style={{
-        background: active ? '#ffffff' : 'transparent',
-        color: active ? 'rgba(0,0,0,0.92)' : 'rgba(0,0,0,0.38)',
+        background: active ? 'var(--card)' : 'transparent',
+        color: active ? 'var(--foreground)' : 'var(--muted-foreground)',
         fontWeight: active ? 500 : 400,
         cursor: 'pointer',
         boxShadow: active ? '0 1px 4px rgba(0,0,0,0.12)' : 'none',
@@ -676,9 +678,9 @@ function SocialButton({ icon, label }: { icon: ReactNode; label: string }) {
       onMouseLeave={() => setHov(false)}
       className="btn-vibrate flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-[13px]"
       style={{
-        border: `1px solid ${hov ? 'rgba(100,82,240,0.4)' : 'rgba(0,0,0,0.1)'}`,
-        background: hov ? '#ffffff' : 'transparent',
-        color: 'rgba(0,0,0,0.75)',
+        border: `1px solid ${hov ? 'rgba(100,82,240,0.4)' : 'var(--border)'}`,
+        background: hov ? 'var(--card)' : 'transparent',
+        color: 'var(--foreground)',
         fontFamily: 'inherit',
         cursor: 'pointer',
         transition: 'all 0.18s',

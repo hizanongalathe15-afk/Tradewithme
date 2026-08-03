@@ -522,3 +522,154 @@ html.theme-anim *::after {
     opacity: 1 !important;
   }
 }
+
+/* Light mode overrides for dark-themed pages */
+html.light .landing-shell {
+  background: var(--background);
+  color: var(--foreground);
+}
+html.light .landing-shell .text-white {
+  color: var(--foreground);
+}
+html.light .landing-shell .text-slate-300 {
+  color: var(--muted-foreground);
+}
+html.light .landing-shell .text-slate-400 {
+  color: var(--muted-foreground);
+}
+html.light .landing-shell .text-slate-500 {
+  color: var(--muted-foreground);
+}
+html.light .landing-shell .landing-stat-card {
+  background: var(--card);
+  border-color: var(--border);
+}
+html.light .landing-shell .landing-equity-chart {
+  background: var(--card);
+  border-color: var(--border);
+}
+html.light .landing-shell .landing-nav-link {
+  color: var(--muted-foreground);
+}
+html.light .landing-shell .landing-nav-link:hover {
+  background: var(--secondary);
+  color: var(--foreground);
+}
+html.light .landing-shell .landing-capsule-secondary {
+  background: var(--secondary);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+html.light .landing-shell .landing-capsule-secondary:hover {
+  background: var(--secondary);
+  border-color: var(--primary);
+  color: var(--primary);
+}
+html.light .landing-shell .landing-search {
+  background: var(--secondary);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+html.light .landing-shell .landing-search kbd {
+  border-color: var(--border);
+  color: var(--muted-foreground);
+}
+html.light .landing-shell .landing-theme-toggle {
+  border-color: var(--border) !important;
+  background: var(--secondary) !important;
+  color: var(--foreground) !important;
+}
+html.light .landing-shell .landing-theme-toggle:hover {
+  border-color: var(--primary) !important;
+  background: var(--secondary) !important;
+}
+html.light .landing-shell .feature-card,
+html.light .landing-shell [class*="border-white/10"] {
+  border-color: var(--border);
+}
+html.light .landing-shell [class*="bg-white/[.03]"],
+html.light .landing-shell [class*="bg-white/[.04]"],
+html.light .landing-shell .bg-white {
+  background: var(--card);
+}
+
+/* Help / Contact light mode */
+html.light .help-shell,
+html.light .contact-shell {
+  background: var(--background);
+  color: var(--foreground);
+}
+html.light .help-shell .text-white,
+html.light .contact-shell .text-white {
+  color: var(--foreground);
+}
+html.light .help-shell .text-slate-200,
+html.light .contact-shell .text-slate-200 {
+  color: var(--foreground);
+}
+html.light .help-shell .text-slate-300,
+html.light .contact-shell .text-slate-300 {
+  color: var(--muted-foreground);
+}
+html.light .help-shell .text-slate-400,
+html.light .contact-shell .text-slate-400 {
+  color: var(--muted-foreground);
+}
+html.light .help-shell .text-slate-500,
+html.light .contact-shell .text-slate-500 {
+  color: var(--muted-foreground);
+}
+html.light .help-shell .border-white\/10,
+html.light .contact-shell .border-white\/10 {
+  border-color: var(--border);
+}
+html.light .help-shell [class*="bg-white/"],
+html.light .contact-shell [class*="bg-white/"],
+html.light .help-shell .bg-white,
+html.light .contact-shell .bg-white {
+  background: var(--card);
+}
+html.light .help-shell input,
+html.light .contact-shell input,
+html.light .help-shell textarea,
+html.light .contact-shell textarea {
+  background: var(--background);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+html.light .help-shell input::placeholder,
+html.light .contact-shell input::placeholder,
+html.light .help-shell textarea::placeholder,
+html.light .contact-shell textarea::placeholder {
+  color: var(--muted-foreground);
+}
+
+/* PublicShare light mode */
+html.light .public-share-shell {
+  background: var(--background);
+  color: var(--foreground);
+}
+html.light .public-share-shell .text-slate-100 {
+  color: var(--foreground);
+}
+html.light .public-share-shell .text-slate-200 {
+  color: var(--foreground);
+}
+html.light .public-share-shell .text-slate-300 {
+  color: var(--muted-foreground);
+}
+html.light .public-share-shell .text-slate-400 {
+  color: var(--muted-foreground);
+}
+html.light .public-share-shell .text-slate-500 {
+  color: var(--muted-foreground);
+}
+html.light .public-share-shell .text-slate-600 {
+  color: var(--muted-foreground);
+}
+html.light .public-share-shell .border-white\/10 {
+  border-color: var(--border);
+}
+html.light .public-share-shell [class*="bg-white/"] {
+  background: var(--card);
+}

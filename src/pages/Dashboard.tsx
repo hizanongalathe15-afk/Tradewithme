@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Area,
   AreaChart,
@@ -27,6 +27,7 @@ import {
   ShieldAlert,
   Target,
   Wallet,
+  X,
 } from 'lucide-react';
 import api from '../lib/api';
 import { apiUrl } from '../lib/config';
@@ -49,6 +50,7 @@ const date = (time: number, timezone?: string | null) =>
 type Filter = 'ALL' | 'BUY' | 'SELL';
 
 export default function Dashboard() {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const { unreadCount: unread } = useNotifications();
   const [profileTimezone, setProfileTimezone] = useState<string | null>(null);
@@ -183,6 +185,20 @@ export default function Dashboard() {
       .slice(-14);
   }, [deals, profileTimezone]);
 
+  const bestSymbol = useMemo(() => {
+    return [...(summary?.bySymbol || [])].sort((a, b) => b.net - a.net)[0];
+  }, [summary]);
+
+  const worstSymbol = useMemo(() => {
+    return [...(summary?.bySymbol || [])].sort((a, b) => a.net - b.net)[0];
+  }, [summary]);
+
+  const latestDeal = useMemo(() => {
+    return [...deals].sort((a, b) => (b.time || 0) - (a.time || 0))[0];
+  }, [deals]);
+
+  const goToDetail = (view: string) => navigate(`/dashboard/${view}`);
+
   // Win/loss data for pie chart
   const wins = summary?.wins || 0;
   const losses = summary?.losses || 0;
@@ -289,6 +305,7 @@ export default function Dashboard() {
                 ? `Updated ${clock(account.connections[0].lastUpdate, profileTimezone)}`
                 : 'Waiting for first MT5 heartbeat'
             }
+            onClick={() => goToDetail('balance')}
           />
           <AccountCard
             icon={Activity}
@@ -296,6 +313,7 @@ export default function Dashboard() {
             value={account?.connections?.[0]?.equity ?? null}
             currency={account?.connections?.[0]?.account_currency || 'USD'}
             detail={`${account?.openPositions ?? 0} open positions${floatingPl != null ? ` · Floating P&L ${fmtDollar(floatingPl)}` : ''}`}
+            onClick={() => goToDetail('equity')}
           />
           <AccountCard
             icon={CircleDollarSign}
@@ -307,6 +325,7 @@ export default function Dashboard() {
                 ? `${money(account.connections[0].margin)} in use`
                 : 'Waiting for MT5'
             }
+            onClick={() => goToDetail('margin')}
           />
           <AccountCard
             icon={ShieldAlert}
@@ -315,6 +334,7 @@ export default function Dashboard() {
             currency={account?.connections?.[0]?.account_currency || 'USD'}
             suffix="%"
             detail={connected ? 'Live from MT5' : 'Awaiting MT5 heartbeat'}
+            onClick={() => goToDetail('marginLevel')}
           />
         </div>
       </section>
@@ -332,10 +352,10 @@ export default function Dashboard() {
 
       {/* Metrics */}
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric icon={CircleDollarSign} label="Net P&L" value={fmtDollar(summary?.netProfit || 0)} detail={`${summary?.closedTrades || 0} closed positions`} positive={pnlPositive} />
-        <Metric icon={Target} label="Win rate" value={`${(summary?.winRatePct || 0).toFixed(1)}%`} detail={`${summary?.profitFactor?.toFixed(2) || '0.00'} profit factor`} positive={(summary?.winRatePct || 0) >= 50} />
-        <Metric icon={Wallet} label="Exposure" value={`${(risk?.totalExposure || 0).toFixed(2)} lots`} detail={`${money(risk?.totalRisk)} realized risk`} positive />
-        <Metric icon={ShieldAlert} label="Value at risk" value={money(risk?.var95)} detail={`Expectancy ${money(summary?.expectancy)}/trade`} positive={false} />
+        <Metric icon={CircleDollarSign} label="Net P&L" value={fmtDollar(summary?.netProfit || 0)} detail={`${summary?.closedTrades || 0} closed positions`} positive={pnlPositive} onClick={() => goToDetail('pnl')} />
+        <Metric icon={Target} label="Win rate" value={`${(summary?.winRatePct || 0).toFixed(1)}%`} detail={`${summary?.profitFactor?.toFixed(2) || '0.00'} profit factor`} positive={(summary?.winRatePct || 0) >= 50} onClick={() => goToDetail('winrate')} />
+        <Metric icon={Wallet} label="Exposure" value={`${(risk?.totalExposure || 0).toFixed(2)} lots`} detail={`${money(risk?.totalRisk)} realized risk`} positive onClick={() => goToDetail('exposure')} />
+        <Metric icon={ShieldAlert} label="Value at risk" value={money(risk?.var95)} detail={`Expectancy ${money(summary?.expectancy)}/trade`} positive={false} onClick={() => goToDetail('var')} />
       </section>
 
       {/* Equity + Sync pulse */}
@@ -365,7 +385,7 @@ export default function Dashboard() {
                   <XAxis dataKey="label" tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
                   <YAxis tickFormatter={(value) => `$${value}`} tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
                   <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(value) => money(Number(value))} />
-                  <Area type="monotone" dataKey="equity" stroke="var(--primary)" strokeWidth={2} fill="url(#equity)" />
+                  <Area type="monotone" dataKey="equity" stroke="var(--primary)" strokeWidth={2} fill="url(#equity)" isAnimationActive animationDuration={500} animationEasing="ease-out" />
                 </AreaChart>
               </ResponsiveContainer>
             ) : (
@@ -420,7 +440,7 @@ export default function Dashboard() {
                 <XAxis dataKey="date" tick={{ fontSize: 10, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
                 <YAxis tickFormatter={(v) => `$${v}`} tick={{ fontSize: 10, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
                 <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(v) => fmtDollar(Number(v))} />
-                <Bar dataKey="pnl" radius={[1, 1, 0, 0]}>
+                <Bar dataKey="pnl" radius={[1, 1, 0, 0]} isAnimationActive animationDuration={450} animationEasing="ease-out">
                   {dailyPnl.map((d, i) => <Cell key={i} fill={d.pnl >= 0 ? 'var(--profit)' : 'var(--loss)'} />)}
                 </Bar>
               </BarChart>
@@ -436,7 +456,7 @@ export default function Dashboard() {
             <div style={{ height: 160 }} className="p-2">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie data={winLossData} cx="50%" cy="50%" innerRadius={42} outerRadius={62} dataKey="value" paddingAngle={2}>
+                  <Pie data={winLossData} cx="50%" cy="50%" innerRadius={42} outerRadius={62} dataKey="value" paddingAngle={2} isAnimationActive animationDuration={500}>
                     {winLossData.map((d, i) => <Cell key={i} fill={d.color} />)}
                   </Pie>
                   <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} />
@@ -594,6 +614,7 @@ function AccountCard({
   currency,
   detail,
   suffix,
+  onClick,
 }: {
   icon: typeof Activity;
   label: string;
@@ -601,9 +622,10 @@ function AccountCard({
   currency: string;
   detail: string;
   suffix?: string;
+  onClick?: () => void;
 }) {
   return (
-    <div className="border border-[color:var(--border)] bg-[color:var(--background)] p-4">
+    <button type="button" onClick={onClick} className="w-full border border-[color:var(--border)] bg-[color:var(--background)] p-4 text-left transition-colors duration-150 hover:border-[color:var(--primary)] hover:bg-[color:var(--secondary)]">
       <div className="mb-4 flex items-center justify-between">
         <span className="text-xs font-mono uppercase tracking-widest text-[color:var(--muted-foreground)]">{label}</span>
         <Icon className="h-4 w-4 text-[color:var(--primary)]" />
@@ -618,7 +640,7 @@ function AccountCard({
           : '—'}
       </div>
       <div className="mt-2 text-xs font-mono text-[color:var(--muted-foreground)]">{detail}</div>
-    </div>
+    </button>
   );
 }
 
@@ -628,15 +650,17 @@ function Metric({
   value,
   detail,
   positive,
+  onClick,
 }: {
   icon: typeof Activity;
   label: string;
   value: string;
   detail: string;
   positive: boolean;
+  onClick?: () => void;
 }) {
   return (
-    <div className="border border-[color:var(--border)] bg-[color:var(--card)] p-4 flex flex-col gap-3 hover:border-[color:var(--primary)] transition-colors duration-150">
+    <button type="button" onClick={onClick} className="flex w-full flex-col gap-3 border border-[color:var(--border)] bg-[color:var(--card)] p-4 text-left transition-colors duration-150 hover:border-[color:var(--primary)] hover:bg-[color:var(--secondary)]">
       <div className="flex items-center justify-between">
         <span className="text-xs font-mono uppercase tracking-widest text-[color:var(--muted-foreground)]">{label}</span>
         <Icon className={`h-4 w-4 ${positive ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`} />
@@ -645,7 +669,7 @@ function Metric({
         <div className={`text-2xl font-semibold tracking-tight font-mono ${positive ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`}>{value}</div>
         <div className="text-xs font-mono text-[color:var(--muted-foreground)] mt-0.5">{detail}</div>
       </div>
-    </div>
+    </button>
   );
 }
 

@@ -63,7 +63,7 @@ export default function Help() {
   }, [query, cat]);
 
   return (
-    <div className="min-h-screen bg-[#05060a] text-white">
+    <div className="help-shell min-h-screen bg-[#05060a] text-white light:bg-[var(--background)] light:text-[var(--foreground)]">
       <nav className="glass-dark sticky top-0 z-50 px-4 py-3 sm:px-6">
         <div className="mx-auto flex max-w-7xl items-center justify-between">
           <Link to="/" className="flex items-center gap-3">

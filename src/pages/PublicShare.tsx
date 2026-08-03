@@ -68,7 +68,7 @@ export default function PublicShare() {
   const pnlPositive = (summary.netProfit || 0) >= 0;
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100">
+    <div className="public-share-shell min-h-screen bg-slate-950 text-slate-100 light:bg-[var(--background)] light:text-[var(--foreground)]">
       <div className="mx-auto max-w-6xl px-4 py-8">
         {/* Header */}
         <header className="mb-8 flex items-center justify-between">

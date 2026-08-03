@@ -117,7 +117,7 @@ export default function LandingPage() {
   );
 
   return (
-    <div className="landing-shell min-h-screen bg-[#05060a] text-white">
+    <div className="landing-shell min-h-screen bg-[#05060a] text-white light:bg-[var(--background)] light:text-[var(--foreground)]">
       <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
 
       {/* ===== Nav ===== */}
@@ -125,30 +125,30 @@ export default function LandingPage() {
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
           <Link to="/" className="flex items-center gap-3">
             <Logo size={38} />
-            <div className="hidden sm:block">
-              <div className="font-display text-sm font-bold tracking-tight">TradeLogger</div>
-              <div className="text-[10px] uppercase tracking-[0.22em] text-slate-400">MT5 intelligence</div>
-            </div>
-          </Link>
+              <div className="hidden sm:block">
+                <div className="font-display text-sm font-bold tracking-tight text-white light:text-[var(--foreground)]">TradeLogger</div>
+                <div className="text-[10px] uppercase tracking-[0.22em] text-slate-400 light:text-[var(--muted-foreground)]">MT5 intelligence</div>
+              </div>
+            </Link>
 
-          <div className="hidden items-center gap-1 lg:flex">
-            {[
-              ['Features', '#features'],
-              ['How it works', '#how-it-works'],
-              ['Pricing', '#pricing'],
-              ['Help', '/help'],
-              ['Contact', '/contact'],
-            ].map(([label, href]) =>
-              href.startsWith('#') ? (
-                <a key={label} href={href} className="landing-nav-link px-3 py-2 text-sm text-slate-300">
-                  {label}
-                </a>
-              ) : (
-                <Link key={label} to={href} className="landing-nav-link px-3 py-2 text-sm text-slate-300">
-                  {label}
-                </Link>
-              )
-            )}
+            <div className="hidden items-center gap-1 lg:flex">
+              {[
+                ['Features', '#features'],
+                ['How it works', '#how-it-works'],
+                ['Pricing', '#pricing'],
+                ['Help', '/help'],
+                ['Contact', '/contact'],
+              ].map(([label, href]) =>
+                href.startsWith('#') ? (
+                  <a key={label} href={href} className="landing-nav-link px-3 py-2 text-sm text-slate-300 light:text-[var(--muted-foreground)]">
+                    {label}
+                  </a>
+                ) : (
+                  <Link key={label} to={href} className="landing-nav-link px-3 py-2 text-sm text-slate-300 light:text-[var(--muted-foreground)]">
+                    {label}
+                  </Link>
+                )
+              )}
           </div>
 
           <div className="flex items-center gap-2">
@@ -288,18 +288,18 @@ export default function LandingPage() {
 
                 <div className="grid grid-cols-2 gap-3">
                   {liveStats.map((s) => (
-                    <div key={s.label} className={`rounded-xl border bg-white/[.04] p-3 ${s.pulse ? 'border-emerald-400/20' : 'border-white/10'}`}>
-                      <div className="text-[11px] text-slate-400">{s.label}</div>
-                      <div className={`mt-1 text-lg font-semibold ${s.pulse ? 'text-emerald-300' : 'text-white'}`}>{s.value}</div>
-                      <div className="text-[10px] text-slate-500">{s.sub}</div>
+                    <div key={s.label} className={`landing-stat-card rounded-xl border bg-white/[.04] p-3 ${s.pulse ? 'border-emerald-400/20' : 'border-white/10'} light:bg-[var(--card)] light:border-[var(--border)]`}>
+                      <div className="text-[11px] text-slate-400 light:text-[var(--muted-foreground)]">{s.label}</div>
+                      <div className={`mt-1 text-lg font-semibold ${s.pulse ? 'text-emerald-300' : 'text-white light:text-[var(--foreground)]'}`}>{s.value}</div>
+                      <div className="text-[10px] text-slate-500 light:text-[var(--muted-foreground)]">{s.sub}</div>
                     </div>
                   ))}
                 </div>
 
                 {/* Pseudo equity chart */}
-                <div className="mt-3 rounded-xl border border-white/10 bg-white/[.03] p-3">
+                <div className="landing-equity-chart mt-3 rounded-xl border border-white/10 bg-white/[.03] p-3 light:border-[var(--border)] light:bg-[var(--card)]">
                   <div className="mb-2 flex items-center justify-between">
-                    <span className="text-[11px] text-slate-400">Equity trajectory</span>
+                    <span className="text-[11px] text-slate-400 light:text-[var(--muted-foreground)]">Equity trajectory</span>
                     <span className="text-xs font-semibold text-cyan-300">+8.2%</span>
                   </div>
                   <svg viewBox="0 0 300 90" className="h-24 w-full">
@@ -325,12 +325,12 @@ export default function LandingPage() {
                 </div>
 
                 {/* Floating notification */}
-                <div className="animate-float absolute -bottom-6 -left-10 flex items-center gap-3 rounded-xl border border-white/10 bg-slate-900/90 px-4 py-3 shadow-xl backdrop-blur-xl" style={{ animationDelay: '-3s' }}>
+                <div className="animate-float absolute -bottom-6 -left-10 flex items-center gap-3 rounded-xl border border-white/10 bg-slate-900/90 px-4 py-3 shadow-xl backdrop-blur-xl light:border-[var(--border)] light:bg-[var(--card)]" style={{ animationDelay: '-3s' }}>
                   <span className="grid h-9 w-9 place-items-center rounded-lg bg-emerald-400/10 text-emerald-300">
                     <Bell className="h-4 w-4" />
                   </span>
                   <div>
-                    <div className="text-xs font-medium text-white">Trade closed · EURUSD</div>
+                    <div className="text-xs font-medium text-white light:text-[var(--foreground)]">Trade closed · EURUSD</div>
                     <div className="text-[11px] text-emerald-300">+$284.50 profit</div>
                   </div>
                 </div>

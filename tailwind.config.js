@@ -52,5 +52,9 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    function ({ addVariant }: { addVariant: (name: string, definition: string) => void }) {
+      addVariant('light', 'html.light &');
+    },
+  ],
 };
