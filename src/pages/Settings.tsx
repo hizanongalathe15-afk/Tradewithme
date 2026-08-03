@@ -8,7 +8,8 @@ import { useCurrency } from '../lib/CurrencyContext';
 import { getTimeZoneOptions, setPreferredTimeZone } from '../lib/timezone';
 import ConfirmDialog from '../components/ConfirmDialog';
 import CurrencyPicker from '../components/CurrencyPicker';
-import { ProfileQrHost } from './QrAuth';
+import { ProfileQrHost, QrScanPanel } from './QrAuth';
+import QrModal from '../components/QrModal';
 import { useNavigate } from 'react-router-dom';
 
 const PRESET_COLORS = [
@@ -35,6 +36,7 @@ export default function Settings() {
   const [confirmRevoke, setConfirmRevoke] = useState(false);
   const [shareBusy, setShareBusy] = useState(false);
   const [confirmSave, setConfirmSave] = useState(false);
+  const [qrModalOpen, setQrModalOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteCopied, setInviteCopied] = useState(false);
   const [deleteReason, setDeleteReason] = useState('');
@@ -549,9 +551,17 @@ export default function Settings() {
             </button>
           )}
           <div className="mt-6 border-t border-[color:var(--border)] pt-5">
-            <ProfileQrHost />
+            <button
+              type="button"
+              onClick={() => setQrModalOpen(true)}
+              className="inline-flex items-center gap-2 border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-2.5 text-sm font-mono text-[color:var(--foreground)] hover:border-[color:var(--primary)] hover:text-[color:var(--primary)]"
+            >
+              Sign in with QR
+            </button>
           </div>
         </section>
+
+        <QrModal open={qrModalOpen} onClose={() => setQrModalOpen(false)} />
 
         {/* Data & storage */}
         <section className="border border-[color:var(--border)] bg-[color:var(--card)] p-6">
