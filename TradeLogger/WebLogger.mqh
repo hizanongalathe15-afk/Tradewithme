@@ -105,6 +105,53 @@ bool WebLogDeal(const DealRecord &d)
    return true;
 }
 
+// Build one snapshot per open position. This lets the dashboard display each
+// position's own floating P&L instead of repeating the account-wide value.
+string OpenPositionsToJson()
+{
+   string json = "[";
+   int total = PositionsTotal();
+   for(int i = 0; i < total; i++)
+   {
+      ulong ticket = PositionGetTicket(i); // selects position for PositionGet* calls
+      if(ticket == 0) continue;
+      if(StringLen(json) > 1) json += ",";
+      ENUM_POSITION_TYPE side = (ENUM_POSITION_TYPE)PositionGetInteger(POSITION_TYPE);
+      json += "{"
+           + "\"ticket\":" + IntegerToString((long)ticket) + ","
+           + "\"position_id\":" + IntegerToString(PositionGetInteger(POSITION_IDENTIFIER)) + ","
+           + "\"symbol\":\"" + JsonEscape(PositionGetString(POSITION_SYMBOL)) + "\","
+           + "\"type\":\"" + (side == POSITION_TYPE_BUY ? "BUY" : "SELL") + "\","
+           + "\"volume\":" + DoubleToString(PositionGetDouble(POSITION_VOLUME), 2) + ","
+           + "\"price\":" + DoubleToString(PositionGetDouble(POSITION_PRICE_OPEN), 8) + ","
+           + "\"profit\":" + DoubleToString(PositionGetDouble(POSITION_PROFIT), 2) + ","
+           + "\"time\":" + IntegerToString((long)PositionGetInteger(POSITION_TIME))
+           + "}";
+   }
+   return json + "]";
+}
+
+// MT5 records deposits as balance/credit history deals. Use the first positive
+// one as the genuine starting deposit; a newly created account may have no
+// such record yet, so fall back to its first reported balance.
+double InitialDeposit()
+{
+   if(HistorySelect(0, TimeCurrent()))
+   {
+      int total = HistoryDealsTotal();
+      for(int i = 0; i < total; i++)
+      {
+         ulong ticket = HistoryDealGetTicket(i);
+         if(ticket == 0) continue;
+         ENUM_DEAL_TYPE type = (ENUM_DEAL_TYPE)HistoryDealGetInteger(ticket, DEAL_TYPE);
+         double amount = HistoryDealGetDouble(ticket, DEAL_PROFIT);
+         if((type == DEAL_TYPE_BALANCE || type == DEAL_TYPE_CREDIT) && amount > 0)
+            return amount;
+      }
+   }
+   return AccountInfoDouble(ACCOUNT_BALANCE);
+}
+
 bool WebSendHeartbeat(const int syncedDeals)
 {
    if(!InpUseWebLogger) return false;
@@ -126,8 +173,13 @@ bool WebSendHeartbeat(const int syncedDeals)
        + "\"ea_version\":\"" + JsonEscape(eaVersion) + "\","
        + "\"terminal_version\":\"" + JsonEscape(terminalVersion) + "\","
        + "\"syncedDeals\":" + IntegerToString(syncedDeals) + ","
-       + "\"openPositions\":" + IntegerToString((long)AccountInfoInteger(ACCOUNT_OPEN_POSITIONS)) + ","
+       // PositionsTotal() is the MT5 API's live count of open positions.
+       // AccountInfoInteger does not provide a reliable open-position count,
+       // which caused heartbeats to report zero while positions were open.
+       + "\"openPositions\":" + IntegerToString((long)PositionsTotal()) + ","
        + "\"floatingPl\":" + DoubleToString(AccountInfoDouble(ACCOUNT_PROFIT), 2) + ","
+       + "\"initialDeposit\":" + DoubleToString(InitialDeposit(), 2) + ","
+       + "\"positions\":" + OpenPositionsToJson() + ","
        + "\"account\":{"
        + "\"login\":\"" + IntegerToString((long)AccountInfoInteger(ACCOUNT_LOGIN)) + "\","
        + "\"server\":\"" + JsonEscape(AccountInfoString(ACCOUNT_SERVER)) + "\","
@@ -153,4 +205,3 @@ bool WebSendHeartbeat(const int syncedDeals)
 
 #endif
 //+------------------------------------------------------------------+
-

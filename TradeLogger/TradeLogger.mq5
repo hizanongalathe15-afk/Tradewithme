@@ -109,6 +109,12 @@ void OnTradeTransaction(const MqlTradeTransaction &trans,
       return;
 
    bool webOk = WebLogDeal(d);
+   // Send the changed account snapshot right away. The regular heartbeat also
+   // continues while the terminal is open, even when the website is closed.
+   if(webOk)
+      g_syncedDeals++;
+   if(InpUseWebLogger)
+      WebSendHeartbeat(g_syncedDeals);
    bool csvOk = InpKeepCsvBackup ? CsvAppendDeal(InpLogFileName, d) : false;
 
    PrintFormat("TradeLogger %s%s %s %s %s vol=%.2f @ %s  P/L=%.2f  [%s]",

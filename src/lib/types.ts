@@ -216,7 +216,21 @@ export interface AccountConnectionInfo {
   marginFree: number | null;
   marginLevel: number | null;
   floatingPl: number | null;
+  initialBalance: number | null;
+  initialBalanceAt: number | null;
+  positions: LivePosition[];
   lastUpdate: number | null;
+}
+
+export interface LivePosition {
+  ticket: number;
+  position_id: number | null;
+  symbol: string;
+  type: 'BUY' | 'SELL';
+  volume: number;
+  price: number;
+  profit: number;
+  time: number | null;
 }
 
 export interface AccountInfo {
