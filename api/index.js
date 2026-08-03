@@ -863,28 +863,21 @@ async function handleRiskMetrics(req, res, user) {
     const filtered = applyDealFilters(deals, { from, to, symbol, magic });
     const trades = buildTrades(filtered);
 
-    const prisma = getPrismaOrNull();
-    let openPositions = 0;
-    if (prisma) {
-      const connections = await prisma.mt5Connection.findMany({
-        where: { userId: user.sub },
-      });
-      const connectionIds = (connections || []).map((c) => c.connectionId);
-      if (connectionIds.length) {
-        const heartbeats = await prisma.heartbeat.findMany({
-          where: { userId: user.sub, connectionId: { in: connectionIds } },
-          orderBy: { time: 'desc' },
-          take: connectionIds.length,
-        });
-        const byConnection = new Map();
-        for (const hb of heartbeats) {
-          if (!byConnection.has(hb.connectionId)) byConnection.set(hb.connectionId, hb);
-        }
-        for (const hb of byConnection.values()) {
-          openPositions += Number(hb.openPositions || 0);
-        }
+    const closingEntries = new Set(['OUT', 'OUT_BY']);
+    const openingEntries = new Set(['IN', 'INOUT']);
+    const positionState = new Map();
+    for (const d of deals) {
+      if (d.position_id == null) continue;
+      if (!positionState.has(d.position_id)) {
+        positionState.set(d.position_id, { hasOpening: false, hasClosing: false });
       }
+      const state = positionState.get(d.position_id);
+      if (openingEntries.has(d.entry)) state.hasOpening = true;
+      if (closingEntries.has(d.entry)) state.hasClosing = true;
     }
+    const openPositions = [...positionState.values()].filter(
+      (s) => s.hasOpening && !s.hasClosing
+    ).length;
 
     sendJson(res, buildRiskMetrics(trades, openPositions));
   } catch (err) {
@@ -938,7 +931,21 @@ async function handleAccountInfo(req, res, user) {
         })
       : [];
     const deals = await fetchUserDeals(user.sub, {});
-    const openPositions = deals.filter((d) => d.entry === 'IN' || d.entry === 'INOUT');
+    const closingEntries = new Set(['OUT', 'OUT_BY']);
+    const openingEntries = new Set(['IN', 'INOUT']);
+    const positionState = new Map();
+    for (const d of deals) {
+      if (d.position_id == null) continue;
+      if (!positionState.has(d.position_id)) {
+        positionState.set(d.position_id, { hasOpening: false, hasClosing: false });
+      }
+      const state = positionState.get(d.position_id);
+      if (openingEntries.has(d.entry)) state.hasOpening = true;
+      if (closingEntries.has(d.entry)) state.hasClosing = true;
+    }
+    const openPositions = [...positionState.values()].filter(
+      (s) => s.hasOpening && !s.hasClosing
+    ).length;
     const pendingOrders = deals.filter((d) => d.type === 'PENDING');
 
     // Fetch the most recent heartbeat for each connection to get real

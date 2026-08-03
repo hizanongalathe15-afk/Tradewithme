@@ -145,7 +145,7 @@ export default function Dashboard() {
   const connected = status?.connected ?? false;
 
   const openPositionIds = useMemo(() => {
-    const closingEntries = new Set(['OUT', 'INOUT', 'OUT_BY']);
+    const closingEntries = new Set(['OUT', 'OUT_BY']);
     const positionGroups = new Map<number | null, boolean>();
     for (const d of deals) {
       if (d.position_id == null) continue;
@@ -173,7 +173,7 @@ export default function Dashboard() {
     return fb;
   }, [liveAccount]);
   const isDealOpen = (d: Deal) =>
-    d.entry === 'IN' && d.position_id != null && openPositionIds.has(d.position_id);
+    (d.entry === 'IN' || d.entry === 'INOUT') && d.position_id != null && openPositionIds.has(d.position_id);
 
   // Build daily P&L from deals for the bar chart
   const dailyPnl = useMemo(() => {
