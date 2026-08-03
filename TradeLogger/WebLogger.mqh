@@ -121,23 +121,25 @@ bool WebSendHeartbeat(const int syncedDeals)
    string eaVersion = "2.1.0";
    string terminalVersion = IntegerToString(TerminalInfoInteger(TERMINAL_BUILD));
 
-   string body = "{"
-      + "\"terminal\":\"MetaTrader 5\","
-      + "\"ea_version\":\"" + JsonEscape(eaVersion) + "\","
-      + "\"terminal_version\":\"" + JsonEscape(terminalVersion) + "\","
-      + "\"syncedDeals\":" + IntegerToString(syncedDeals) + ","
-      + "\"account\":{"
-      + "\"login\":\"" + IntegerToString((long)AccountInfoInteger(ACCOUNT_LOGIN)) + "\","
-      + "\"server\":\"" + JsonEscape(AccountInfoString(ACCOUNT_SERVER)) + "\","
-      + "\"company\":\"" + JsonEscape(AccountInfoString(ACCOUNT_COMPANY)) + "\","
-      + "\"currency\":\"" + JsonEscape(AccountInfoString(ACCOUNT_CURRENCY)) + "\","
-      + "\"balance\":" + DoubleToString(AccountInfoDouble(ACCOUNT_BALANCE), 2) + ","
-      + "\"equity\":" + DoubleToString(AccountInfoDouble(ACCOUNT_EQUITY), 2) + ","
-      + "\"margin\":" + DoubleToString(AccountInfoDouble(ACCOUNT_MARGIN), 2) + ","
-      + "\"marginFree\":" + DoubleToString(AccountInfoDouble(ACCOUNT_MARGIN_FREE), 2) + ","
-      + "\"marginLevel\":" + DoubleToString(AccountInfoDouble(ACCOUNT_MARGIN_LEVEL), 2) + ","
-      + "\"leverage\":" + IntegerToString((long)AccountInfoInteger(ACCOUNT_LEVERAGE))
-      + "}}";
+    string body = "{"
+       + "\"terminal\":\"MetaTrader 5\","
+       + "\"ea_version\":\"" + JsonEscape(eaVersion) + "\","
+       + "\"terminal_version\":\"" + JsonEscape(terminalVersion) + "\","
+       + "\"syncedDeals\":" + IntegerToString(syncedDeals) + ","
+       + "\"openPositions\":" + IntegerToString((long)AccountInfoInteger(ACCOUNT_OPEN_POSITIONS)) + ","
+       + "\"floatingPl\":" + DoubleToString(AccountInfoDouble(ACCOUNT_PROFIT), 2) + ","
+       + "\"account\":{"
+       + "\"login\":\"" + IntegerToString((long)AccountInfoInteger(ACCOUNT_LOGIN)) + "\","
+       + "\"server\":\"" + JsonEscape(AccountInfoString(ACCOUNT_SERVER)) + "\","
+       + "\"company\":\"" + JsonEscape(AccountInfoString(ACCOUNT_COMPANY)) + "\","
+       + "\"currency\":\"" + JsonEscape(AccountInfoString(ACCOUNT_CURRENCY)) + "\","
+       + "\"balance\":" + DoubleToString(AccountInfoDouble(ACCOUNT_BALANCE), 2) + ","
+       + "\"equity\":" + DoubleToString(AccountInfoDouble(ACCOUNT_EQUITY), 2) + ","
+       + "\"margin\":" + DoubleToString(AccountInfoDouble(ACCOUNT_MARGIN), 2) + ","
+       + "\"marginFree\":" + DoubleToString(AccountInfoDouble(ACCOUNT_MARGIN_FREE), 2) + ","
+       + "\"marginLevel\":" + DoubleToString(AccountInfoDouble(ACCOUNT_MARGIN_LEVEL), 2) + ","
+       + "\"leverage\":" + IntegerToString((long)AccountInfoInteger(ACCOUNT_LEVERAGE))
+       + "}}";
 
    uchar reqBody[];
    int bodyLen = StringToCharArray(body, reqBody, 0, StringLen(body), CP_UTF8);

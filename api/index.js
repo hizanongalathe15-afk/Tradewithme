@@ -1242,28 +1242,30 @@ async function handleMt5Heartbeat(req, res) {
     data: updateFields,
   });
 
-  // Record heartbeat row
-  await prisma.heartbeat.create({
-    data: {
-      userId: auth.user.id,
-      connectionId: auth.connection.connectionId,
-      time: nowSec,
-      terminal: hb.terminal,
-      eaVersion: hb.ea_version,
-      terminalVersion: hb.terminal_version,
-      accountLogin: acc.login,
-      accountServer: acc.server,
-      accountCompany: acc.company,
-      accountCurrency: acc.currency,
-      balance: acc.balance,
-      equity: acc.equity,
-      margin: acc.margin,
-      marginFree: acc.marginFree,
-      marginLevel: acc.marginLevel,
-      leverage: acc.leverage,
-      syncedDeals: hb.synced_deals,
-    },
-  });
+   // Record heartbeat row
+   await prisma.heartbeat.create({
+     data: {
+       userId: auth.user.id,
+       connectionId: auth.connection.connectionId,
+       time: nowSec,
+       terminal: hb.terminal,
+       eaVersion: hb.ea_version,
+       terminalVersion: hb.terminal_version,
+       accountLogin: acc.login,
+       accountServer: acc.server,
+       accountCompany: acc.company,
+       accountCurrency: acc.currency,
+       balance: acc.balance,
+       equity: acc.equity,
+       margin: acc.margin,
+       marginFree: acc.marginFree,
+       marginLevel: acc.marginLevel,
+       leverage: acc.leverage,
+       syncedDeals: hb.synced_deals,
+       openPositions: hb.open_positions,
+       floatingPl: hb.floating_pl,
+     },
+   });
 
   // Evaluate alert conditions
   const settings = await getSettings(auth.user.id);
