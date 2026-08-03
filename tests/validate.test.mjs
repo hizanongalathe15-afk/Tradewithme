@@ -1,0 +1,75 @@
+import { describe, it, expect } from 'vitest';
+import { validateDealPayload, validateHeartbeatPayload } from '../lib/validate.js';
+
+describe('validate.validateDealPayload', () => {
+  it('accepts a valid BUY deal', () => {
+    const result = validateDealPayload({
+      ticket: 42,
+      time: 1700000000,
+      order: 1,
+      position: 99,
+      symbol: 'eurusd',
+      magic: 123,
+      type: 'buy',
+      entry: 'in',
+      volume: 0.1,
+      price: 1.2345,
+      profit: 12.5,
+      commission: -1,
+      swap: 0,
+      reason: 'client',
+    });
+    expect(result.ok).toBe(true);
+    expect(result.deal.symbol).toBe('EURUSD');
+    expect(result.deal.type).toBe('BUY');
+    expect(result.deal.entry).toBe('IN');
+  });
+
+  it('rejects a payload without a ticket', () => {
+    const result = validateDealPayload({ type: 'BUY' });
+    expect(result.ok).toBe(false);
+  });
+
+  it('rejects non-trade deal types', () => {
+    const result = validateDealPayload({ ticket: 1, type: 'BALANCE' });
+    expect(result.ok).toBe(false);
+  });
+
+  it('rejects invalid entry types', () => {
+    const result = validateDealPayload({ ticket: 1, type: 'BUY', entry: 'WEIRD' });
+    expect(result.ok).toBe(false);
+  });
+});
+
+describe('validate.validateHeartbeatPayload', () => {
+  it('accepts a valid heartbeat with account info', () => {
+    const result = validateHeartbeatPayload({
+      terminal: 'MetaTrader 5',
+      ea_version: '2.1.0',
+      terminal_version: '4100',
+      syncedDeals: 25,
+      account: {
+        login: 12345,
+        server: 'ICMarkets-MT5',
+        company: 'IC Markets',
+        currency: 'USD',
+        balance: 10000,
+        equity: 10100,
+        margin: 500,
+        marginFree: 9600,
+        marginLevel: 2020,
+        leverage: 500,
+      },
+    });
+    expect(result.ok).toBe(true);
+    expect(result.heartbeat.account.login).toBe(12345);
+    expect(result.heartbeat.account.marginLevel).toBe(2020);
+  });
+
+  it('tolerates missing optional fields', () => {
+    const result = validateHeartbeatPayload({ account: {} });
+    expect(result.ok).toBe(true);
+    expect(result.heartbeat.terminal).toBe('MetaTrader 5');
+  });
+});
+

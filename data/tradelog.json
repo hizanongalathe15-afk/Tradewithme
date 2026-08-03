@@ -1,0 +1,23 @@
+[
+  {
+    "ticket": 1,
+    "time": 1710000000,
+    "order": null,
+    "position": null,
+    "symbol": "EURUSD",
+    "magic": null,
+    "type": "BUY",
+    "entry": "IN",
+    "volume": 0.1,
+    "price": 1.1,
+    "sl": null,
+    "tp": null,
+    "profit": 10,
+    "commission": null,
+    "swap": null,
+    "fee": null,
+    "comment": "test",
+    "reason": null,
+    "received_at": 1785613184
+  }
+]
