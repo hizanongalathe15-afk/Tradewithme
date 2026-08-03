@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Loader2, QrCode, ScanLine, ShieldAlert, XCircle } from 'lucide-react';
+import { CheckCircle2, Loader2, QrCode, RefreshCcw, ScanLine, ShieldAlert, XCircle } from 'lucide-react';
 import { apiUrl } from '../lib/config';
 import { useAuth } from '../lib/AuthContext';
 import api from '../lib/api';
 import Logo from '../components/Logo';
+import { extractChallengeId } from '../lib/qr';
 
 /** Auth-page scanner: claims a profile QR and waits for host approval. */
 export function QrScanPanel({ onAuthenticated }: { onAuthenticated: (tokens: any) => void }) {
@@ -13,6 +14,7 @@ export function QrScanPanel({ onAuthenticated }: { onAuthenticated: (tokens: any
   const [status, setStatus] = useState<'idle' | 'scanning' | 'pending' | 'approved' | 'denied' | 'failed' | 'expired'>('idle');
   const [error, setError] = useState<string | null>(null);
   const [scanCount, setScanCount] = useState(0);
+  const [busy, setBusy] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
@@ -22,6 +24,8 @@ export function QrScanPanel({ onAuthenticated }: { onAuthenticated: (tokens: any
   };
 
   const claim = useCallback(async (id: string) => {
+    if (!id) return;
+    setBusy(true);
     setStatus('scanning');
     setError(null);
     try {
@@ -41,6 +45,8 @@ export function QrScanPanel({ onAuthenticated }: { onAuthenticated: (tokens: any
           body: JSON.stringify({ error: err instanceof Error ? err.message : 'Scan failed' }),
         });
       } catch { /* ignore */ }
+    } finally {
+      setBusy(false);
     }
   }, []);
 
@@ -83,6 +89,7 @@ export function QrScanPanel({ onAuthenticated }: { onAuthenticated: (tokens: any
   useEffect(() => () => stopCamera(), []);
 
   async function startCameraScan() {
+    if (busy) return;
     setError(null);
     setStatus('scanning');
     try {
@@ -103,14 +110,11 @@ export function QrScanPanel({ onAuthenticated }: { onAuthenticated: (tokens: any
         try {
           const codes = await detector.detect(videoRef.current);
           const raw = codes?.[0]?.rawValue as string | undefined;
-          if (raw) {
-            const match = raw.match(/[?&]qr=([a-f0-9]+)/i) || raw.match(/\/auth\/qr\/([a-f0-9]+)/i);
-            const id = match?.[1];
-            if (id) {
-              stopCamera();
-              await claim(id);
-              return;
-            }
+          const id = raw ? extractChallengeId(raw) : null;
+          if (id) {
+            stopCamera();
+            await claim(id);
+            return;
           }
         } catch { /* continue */ }
         requestAnimationFrame(loop);
@@ -139,7 +143,7 @@ export function QrScanPanel({ onAuthenticated }: { onAuthenticated: (tokens: any
         Open Settings → Devices on your signed-in phone, show the QR, then scan it here. The other device must approve.
       </p>
 
-      <div className="relative mx-auto grid h-56 w-56 place-items-center overflow-hidden rounded-2xl border border-[color:var(--border)] bg-black/90">
+      <div className="relative mx-auto grid h-56 w-56 place-items-center overflow-hidden rounded-2xl border border-[color:var(--border)] bg-black/90 shadow-[0_18px_45px_rgba(0,0,0,0.25)]">
         <video ref={videoRef} muted playsInline className="absolute inset-0 h-full w-full object-cover opacity-80" />
         {(status === 'scanning' || status === 'pending' || status === 'idle') && (
           <div className={`pointer-events-none absolute inset-x-4 top-4 h-0.5 animate-[qrScan_1.8s_linear_infinite] ${laserClass}`} />
@@ -155,7 +159,10 @@ export function QrScanPanel({ onAuthenticated }: { onAuthenticated: (tokens: any
           </div>
         )}
         {status === 'idle' && !streamRef.current && (
-          <QrCode className="h-10 w-10 text-white/50" />
+          <div className="flex flex-col items-center gap-2 text-center text-white/80">
+            <QrCode className="h-10 w-10 text-white/60" />
+            <p className="text-[10px] uppercase tracking-[0.3em] text-white/60">Ready to scan</p>
+          </div>
         )}
       </div>
 
@@ -163,10 +170,11 @@ export function QrScanPanel({ onAuthenticated }: { onAuthenticated: (tokens: any
         <button
           type="button"
           onClick={startCameraScan}
-          className="inline-flex items-center justify-center gap-2 rounded-full bg-[color:var(--primary)] px-4 py-2.5 text-sm font-semibold text-[color:var(--primary-foreground)]"
+          disabled={busy}
+          className="inline-flex items-center justify-center gap-2 rounded-full bg-[color:var(--primary)] px-4 py-2.5 text-sm font-semibold text-[color:var(--primary-foreground)] disabled:opacity-60"
         >
-          <ScanLine className="h-4 w-4" />
-          Open camera scanner
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ScanLine className="h-4 w-4" />}
+          {busy ? 'Preparing camera…' : 'Open camera scanner'}
         </button>
         <form
           className="flex gap-2"
@@ -174,11 +182,11 @@ export function QrScanPanel({ onAuthenticated }: { onAuthenticated: (tokens: any
             e.preventDefault();
             const fd = new FormData(e.currentTarget);
             const raw = String(fd.get('code') || '');
-            const match = raw.match(/[?&]qr=([a-f0-9]+)/i) || raw.match(/^([a-f0-9]{16,})$/i);
-            if (match?.[1]) claim(match[1]);
+            const id = extractChallengeId(raw);
+            if (id) claim(id);
             else {
               setStatus('failed');
-              setError('Invalid QR code');
+              setError('Paste a valid login link or QR challenge code');
             }
           }}
         >
@@ -201,6 +209,11 @@ export function QrScanPanel({ onAuthenticated }: { onAuthenticated: (tokens: any
         {status === 'expired' && <span className="text-rose-500">Expired — ask for a new QR</span>}
         {status === 'failed' && <span className="text-rose-500">{error || 'Scan failed'}</span>}
         {scanCount > 0 && <span className="ml-2 text-[color:var(--muted-foreground)]">· {scanCount} scan{scanCount === 1 ? '' : 's'}</span>}
+        {status === 'failed' && (
+          <button type="button" onClick={() => { setError(null); setStatus('idle'); }} className="ml-2 inline-flex items-center gap-1 text-sky-500 underline-offset-2 hover:underline">
+            <RefreshCcw className="h-3 w-3" /> Retry
+          </button>
+        )}
       </div>
     </div>
   );
@@ -215,6 +228,7 @@ export function ProfileQrHost() {
   const [scanCount, setScanCount] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [qrReady, setQrReady] = useState(false);
 
   async function createHostQr() {
     setBusy(true);
@@ -226,6 +240,7 @@ export function ProfileQrHost() {
       setStatus('waiting_scan');
       setScanCount(0);
       setClaimant(null);
+      setQrReady(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not create QR');
     } finally {
@@ -282,6 +297,16 @@ export function ProfileQrHost() {
     ? `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(qrPayload)}`
     : '';
 
+  const statusLabel = {
+    idle: 'Ready',
+    waiting_scan: 'Waiting for a device to scan',
+    pending_approval: 'A device is waiting for approval',
+    approved: 'Approved',
+    denied: 'Denied',
+    expired: 'Expired',
+    failed: 'Failed',
+  }[status] || status;
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -303,9 +328,9 @@ export function ProfileQrHost() {
       </div>
 
       {qrSrc && (
-        <div className="flex flex-col items-center gap-3 sm:flex-row sm:items-start">
-          <div className="relative grid h-52 w-52 place-items-center overflow-hidden rounded-2xl border border-[color:var(--border)] bg-white">
-            <img src={qrSrc} alt="Device login QR" className="h-44 w-44" />
+        <div className="flex flex-col items-center gap-3 rounded-3xl border border-[color:var(--border)] bg-[color:var(--card)]/80 p-4 sm:flex-row sm:items-start">
+          <div className="relative grid h-56 w-56 place-items-center overflow-hidden rounded-2xl border border-[color:var(--border)] bg-white shadow-[0_20px_45px_rgba(15,23,42,0.16)]">
+            <img src={qrSrc} alt="Device login QR" className="h-48 w-48" />
             <div
               className={`pointer-events-none absolute inset-x-4 top-4 h-0.5 animate-[qrScan_2s_linear_infinite] ${
                 status === 'failed' || status === 'denied' ? 'bg-rose-500' : 'bg-emerald-500'
@@ -313,9 +338,11 @@ export function ProfileQrHost() {
             />
           </div>
           <div className="space-y-2 text-sm">
-            <p className="font-mono text-xs text-[color:var(--muted-foreground)]">
-              Status: {status} · scans {scanCount}
-            </p>
+            <div className="rounded-2xl border border-[color:var(--border)] bg-[color:var(--background)]/70 p-3">
+              <p className="text-[10px] uppercase tracking-[0.25em] text-[color:var(--muted-foreground)]">Verification status</p>
+              <p className="mt-1 text-sm font-semibold">{statusLabel}</p>
+              <p className="mt-1 font-mono text-xs text-[color:var(--muted-foreground)]">Scans {scanCount} · expires soon</p>
+            </div>
             {status === 'pending_approval' && claimant && (
               <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4">
                 <div className="mb-2 flex items-center gap-2 text-amber-600">
@@ -341,6 +368,9 @@ export function ProfileQrHost() {
         </div>
       )}
       {error && <p className="text-xs text-[color:var(--loss)]">{error}</p>}
+      {qrReady && !error && status === 'waiting_scan' && (
+        <p className="text-xs text-[color:var(--muted-foreground)]">The scanner will update as soon as the device connects. Keep this screen visible while the other device opens the link.</p>
+      )}
     </div>
   );
 }
