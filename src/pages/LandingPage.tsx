@@ -117,11 +117,11 @@ export default function LandingPage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#05060a] text-white">
+    <div className="landing-shell min-h-screen bg-[#05060a] text-white">
       <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
 
       {/* ===== Nav ===== */}
-      <nav className="glass-dark sticky top-0 z-50 px-4 py-3 sm:px-6">
+      <nav className="landing-topbar glass-dark sticky top-0 z-50 px-4 py-3 sm:px-6">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
           <Link to="/" className="flex items-center gap-3">
             <Logo size={38} />
@@ -140,11 +140,11 @@ export default function LandingPage() {
               ['Contact', '/contact'],
             ].map(([label, href]) =>
               href.startsWith('#') ? (
-                <a key={label} href={href} className="rounded-lg px-3 py-2 text-sm text-slate-300 transition hover:bg-white/10 hover:text-white">
+                <a key={label} href={href} className="landing-nav-link px-3 py-2 text-sm text-slate-300">
                   {label}
                 </a>
               ) : (
-                <Link key={label} to={href} className="rounded-lg px-3 py-2 text-sm text-slate-300 transition hover:bg-white/10 hover:text-white">
+                <Link key={label} to={href} className="landing-nav-link px-3 py-2 text-sm text-slate-300">
                   {label}
                 </Link>
               )
@@ -154,22 +154,22 @@ export default function LandingPage() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setSearchOpen(true)}
-              className="hidden items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-slate-400 transition hover:border-cyan-400/30 hover:text-slate-200 md:flex"
+              className="landing-capsule landing-search hidden items-center gap-2 px-4 py-2 text-sm md:flex"
             >
               <Search className="h-3.5 w-3.5" />
               Search
               <kbd className="ml-1 hidden rounded border border-white/10 px-1.5 text-[10px] text-slate-500 lg:inline">⌘K</kbd>
             </button>
-            <ThemeToggle />
-            <Link to="/login" className="btn-cut-border hidden px-4 py-2 text-sm sm:block">
-              <span>Sign in</span>
+            <ThemeToggle className="landing-theme-toggle" />
+            <Link to="/login" className="landing-capsule landing-capsule-secondary hidden px-4 py-2 text-sm sm:block">
+              Sign in
             </Link>
-            <Link to="/signup" className="btn-cut hidden bg-white px-4 py-2 text-sm font-semibold text-black hover:bg-cyan-200 sm:block">
+            <Link to="/signup" className="landing-capsule landing-capsule-primary hidden px-4 py-2 text-sm sm:block">
               Get started
             </Link>
             <button
               onClick={() => setMobileOpen(true)}
-              className="rounded-lg border border-white/10 p-2 text-slate-200 lg:hidden"
+              className="landing-capsule landing-menu-button p-2 text-slate-200 lg:hidden"
               aria-label="Open menu"
             >
               <Menu className="h-4 w-4" />
@@ -182,7 +182,7 @@ export default function LandingPage() {
       {mobileOpen && (
         <div className="fixed inset-0 z-[90] bg-slate-950/95 p-4 backdrop-blur-xl">
           <div className="mb-6 flex justify-end">
-            <button onClick={() => setMobileOpen(false)} className="rounded-lg border border-white/10 p-2 text-slate-300">
+            <button onClick={() => setMobileOpen(false)} className="landing-capsule landing-menu-button p-2 text-slate-300">
               <X className="h-4 w-4" />
             </button>
           </div>
@@ -195,20 +195,20 @@ export default function LandingPage() {
               ['Contact us', '/contact'],
             ].map(([label, href]) =>
               href.startsWith('#') ? (
-                <a key={label} href={href} onClick={() => setMobileOpen(false)} className="rounded-xl bg-white/5 px-4 py-3 text-slate-200">
+                <a key={label} href={href} onClick={() => setMobileOpen(false)} className="landing-capsule w-full bg-white/5 px-4 py-3 text-slate-200">
                   {label}
                 </a>
               ) : (
-                <Link key={label} to={href} onClick={() => setMobileOpen(false)} className="rounded-xl bg-white/5 px-4 py-3 text-slate-200">
+                <Link key={label} to={href} onClick={() => setMobileOpen(false)} className="landing-capsule w-full bg-white/5 px-4 py-3 text-slate-200">
                   {label}
                 </Link>
               )
             )}
             <div className="mt-4 grid grid-cols-2 gap-3">
-              <Link to="/login" onClick={() => setMobileOpen(false)} className="rounded-xl border border-white/10 px-4 py-3 text-center text-slate-200">
+              <Link to="/login" onClick={() => setMobileOpen(false)} className="landing-capsule landing-capsule-secondary px-4 py-3 text-center">
                 Sign in
               </Link>
-              <Link to="/signup" onClick={() => setMobileOpen(false)} className="rounded-xl bg-white px-4 py-3 text-center font-semibold text-black">
+              <Link to="/signup" onClick={() => setMobileOpen(false)} className="landing-capsule landing-capsule-primary px-4 py-3 text-center">
                 Get started
               </Link>
             </div>
@@ -257,12 +257,12 @@ export default function LandingPage() {
                 then turns it into a private, live, beautiful dashboard.
               </p>
               <div className="anim-stagger mt-8 flex flex-wrap items-center gap-4" style={{ animationDelay: '0.42s' }}>
-                <Link to="/signup" className="btn-cut group flex items-center gap-2 bg-white px-6 py-3.5 text-sm font-semibold text-black transition hover:bg-cyan-200">
+                <Link to="/signup" className="landing-capsule landing-capsule-primary group flex items-center gap-2 px-6 py-3.5 text-sm">
                   <span>Create your account</span>
                   <ArrowRight className="h-4 w-4 transition group-hover:translate-x-1" />
                 </Link>
-                <Link to="/login" className="btn-cut-border px-6 py-3.5 text-sm">
-                  <span className="text-white">Live demo</span>
+                <Link to="/login" className="landing-capsule landing-capsule-secondary px-6 py-3.5 text-sm">
+                  Live demo
                 </Link>
               </div>
               <div className="anim-stagger mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-slate-400" style={{ animationDelay: '0.55s' }}>
@@ -530,11 +530,11 @@ export default function LandingPage() {
               Connect your MetaTrader 5 terminal today and see your full trading picture live — metrics, risk, and analytics in one place.
             </p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-              <Link to="/signup" className="btn-cut bg-white px-7 py-3.5 text-sm font-semibold text-black hover:bg-cyan-200">
+              <Link to="/signup" className="landing-capsule landing-capsule-primary px-7 py-3.5 text-sm">
                 Start free
               </Link>
-              <Link to="/contact" className="btn-cut-border px-7 py-3.5 text-sm">
-                <span className="text-white">Contact us</span>
+              <Link to="/contact" className="landing-capsule landing-capsule-secondary px-7 py-3.5 text-sm">
+                Contact us
               </Link>
             </div>
           </div>
@@ -546,4 +546,3 @@ export default function LandingPage() {
     </div>
   );
 }
-

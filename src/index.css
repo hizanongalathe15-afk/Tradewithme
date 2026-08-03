@@ -470,6 +470,14 @@ html.theme-anim *::after {
 @media (max-width: 900px) { .dashboard-trading-tools { grid-template-columns: 1fr; } }
 @media (max-width: 640px) { .dashboard-welcome, .dashboard-live-strip { align-items: flex-start; flex-direction: column; }.dashboard-live-meta { flex-wrap: wrap; }.dashboard-panel-heading { align-items: flex-start; flex-direction: column; }.dashboard-panel-heading > :last-child { align-self: flex-start; } }
 
+/* Public landing controls use the same solid capsule language as the workspace. */
+.landing-topbar { border-bottom: 1px solid rgba(255,255,255,.12); box-shadow: 0 8px 24px rgba(0,0,0,.13); }
+.landing-nav-link { border-radius: 999px; transition: background-color .18s ease, color .18s ease; }.landing-nav-link:hover { background: rgba(255,255,255,.12); color: white; }
+.landing-capsule { display: inline-flex; align-items: center; justify-content: center; border: 1px solid rgba(255,255,255,.22); border-radius: 999px !important; color: white; font-weight: 650; transition: transform .18s ease, background-color .18s ease, border-color .18s ease, box-shadow .18s ease; }.landing-capsule:hover { transform: translateY(-1px); }
+.landing-capsule-primary { border-color: #f7faf8; background: #f7faf8; box-shadow: 0 8px 20px rgba(0,0,0,.2); color: #17231c; }.landing-capsule-primary:hover { background: #c8e2d1; border-color: #c8e2d1; color: #17231c; }
+.landing-capsule-secondary { background: rgba(255,255,255,.1); box-shadow: inset 0 1px 0 rgba(255,255,255,.15); }.landing-capsule-secondary:hover, .landing-search:hover { border-color: rgba(200,226,209,.7); background: rgba(255,255,255,.18); }
+.landing-search { background: rgba(255,255,255,.09); color: #cbd5d1; }.landing-search kbd { border-color: rgba(255,255,255,.17); border-radius: .45rem; color: #94a39a; }.landing-menu-button { height: 2.3rem; width: 2.3rem; }.landing-theme-toggle { border-radius: 999px !important; border-color: rgba(255,255,255,.22) !important; background: rgba(255,255,255,.1) !important; color: white !important; }.landing-theme-toggle:hover { border-color: rgba(200,226,209,.7) !important; background: rgba(255,255,255,.18) !important; }
+
 @keyframes slideIn { from { transform: translateX(-100%); } to { transform: translateX(0); } }
 
 /* A gentle depth lift as dashboard panels enter the viewport. */
