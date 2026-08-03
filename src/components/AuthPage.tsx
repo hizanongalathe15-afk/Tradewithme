@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Check,
@@ -6,8 +6,6 @@ import {
   EyeOff,
   Loader2,
   Lock,
-  ShieldCheck,
-  Sparkles,
   User as UserIcon,
   X,
 } from 'lucide-react';
@@ -39,11 +37,11 @@ function normalizeUsername(raw: string) {
 }
 
 const STRENGTH_META: Record<StrengthLevel, { label: string; bar: string; text: string }> = {
-  empty: { label: '', bar: 'bg-slate-700', text: 'text-slate-500' },
-  weak: { label: 'Weak', bar: 'bg-rose-500', text: 'text-rose-400' },
-  fair: { label: 'Fair', bar: 'bg-amber-500', text: 'text-amber-400' },
-  good: { label: 'Good', bar: 'bg-cyan-500', text: 'text-cyan-300' },
-  strong: { label: 'Strong', bar: 'bg-emerald-500', text: 'text-emerald-400' },
+  empty: { label: '', bar: 'bg-slate-200', text: 'text-slate-500' },
+  weak: { label: 'Weak', bar: 'bg-rose-500', text: 'text-rose-500' },
+  fair: { label: 'Fair', bar: 'bg-amber-500', text: 'text-amber-500' },
+  good: { label: 'Good', bar: 'bg-emerald-500', text: 'text-emerald-500' },
+  strong: { label: 'Strong', bar: 'bg-violet-500', text: 'text-violet-500' },
 };
 
 function PasswordStrength({ password }: { password: string }) {
@@ -58,7 +56,7 @@ function PasswordStrength({ password }: { password: string }) {
             <div
               key={i}
               className={`h-full flex-1 rounded-full transition-colors duration-300 ${
-                i < passed ? meta.bar : 'bg-white/10'
+                i < passed ? meta.bar : 'bg-black/10'
               }`}
             />
           ))}
@@ -72,7 +70,7 @@ function PasswordStrength({ password }: { password: string }) {
             <li
               key={rule.id}
               className={`flex items-center gap-1.5 text-[11px] ${
-                ok ? 'text-emerald-400' : 'text-slate-500'
+                ok ? 'text-emerald-600' : 'text-slate-500'
               }`}
             >
               {ok ? <Check className="h-3 w-3 shrink-0" /> : <X className="h-3 w-3 shrink-0" />}
@@ -98,7 +96,7 @@ function FieldShell({
     <div className="anim-stagger" style={{ animationDelay: '120ms' }}>
       <label
         htmlFor={htmlFor}
-        className="mb-1.5 block text-xs font-medium uppercase tracking-[0.14em] text-slate-400"
+        className="mb-1.5 block text-xs font-medium uppercase tracking-[0.08em] text-black/40"
       >
         {label}
       </label>
@@ -108,7 +106,7 @@ function FieldShell({
 }
 
 const inputClass =
-  'w-full rounded-xl border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white outline-none placeholder:text-slate-500 transition focus:border-cyan-400/50 focus:bg-white/[0.07] focus:ring-2 focus:ring-cyan-400/20';
+  'w-full rounded-lg border bg-white px-4 py-3 text-sm text-black/90 outline-none placeholder:text-black/30 transition focus:border-violet-500/40 focus:ring-2 focus:ring-violet-500/15';
 
 export default function AuthPage({ mode }: { mode: Mode }) {
   const [username, setUsername] = useState('');
@@ -119,15 +117,56 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   const [showConfirm, setShowConfirm] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
-   const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [loadingStage, setLoadingStage] = useState<'connecting' | 'verifying' | 'redirecting'>('connecting');
+  const [focused, setFocused] = useState<string | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const navigate = useNavigate();
-   const { recoveryMode, user, loading: authLoading, login } = useAuth();
+  const { recoveryMode, user, loading: authLoading, login } = useAuth();
 
   const isLogin = mode === 'login';
   const isSignup = mode === 'signup';
   const isReset = mode === 'reset';
   const isUpdatePassword = mode === 'update-password';
+
+  // Animated noise/grain background (from Modern Auth design)
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d')!;
+    let raf = 0;
+
+    function resize() {
+      canvas!.width = window.innerWidth;
+      canvas!.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener('resize', resize);
+
+    function draw() {
+      const { width, height } = canvas!;
+      if (!width || !height) {
+        raf = requestAnimationFrame(draw);
+        return;
+      }
+      const imageData = ctx.createImageData(width, height);
+      const data = imageData.data;
+      for (let i = 0; i < data.length; i += 4) {
+        const v = Math.random() * 60;
+        data[i] = v;
+        data[i + 1] = v;
+        data[i + 2] = v;
+        data[i + 3] = 18;
+      }
+      ctx.putImageData(imageData, 0, 0);
+      raf = requestAnimationFrame(draw);
+    }
+    draw();
+    return () => {
+      window.removeEventListener('resize', resize);
+      cancelAnimationFrame(raf);
+    };
+  }, []);
 
   useEffect(() => {
     if (!authLoading && user && !recoveryMode && (isLogin || isSignup)) {
@@ -145,7 +184,6 @@ export default function AuthPage({ mode }: { mode: Mode }) {
       return;
     }
 
-    // Let people type a normal name
     const uname = normalizeUsername(username || displayName);
     if (!USERNAME_RE.test(uname)) {
       setError('Enter a username or display name to create your account.');
@@ -170,9 +208,6 @@ export default function AuthPage({ mode }: { mode: Mode }) {
     try {
       const path = apiUrl(isSignup ? '/api/auth/signup' : '/api/auth/login');
 
-      // Keep the deadline active until both the response and its JSON body
-      // arrive. Clearing it as soon as fetch() resolves can leave the button
-      // loading forever when a proxy returns headers but never completes.
       const controller = new AbortController();
       const timeout = new Promise<never>((_, reject) => {
         timeoutId = setTimeout(() => {
@@ -203,7 +238,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
         throw new Error('Server did not return a login session.');
       }
 
-       login(body);
+      login(body);
 
       if (isSignup) {
         markWelcomePending('Account created successfully. Welcome to TradeLogger!');
@@ -223,54 +258,84 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   }
 
   const title = isLogin
-    ? 'Welcome back'
+    ? 'Welcome back.'
     : isSignup
-      ? 'Create your account'
+      ? 'Join the platform.'
       : isReset
         ? 'Reset password'
         : 'Set a new password';
   const subtitle = isLogin
-    ? 'Sign in with your username and password'
+    ? 'Sign in to continue to your workspace.'
     : isSignup
-      ? 'Pick a username — no email confirmation needed'
+      ? 'Create your account in seconds.'
       : isReset
         ? 'Email reset is turned off for now'
         : 'Choose a strong password for your account';
 
+  const isAuthPage = isLogin || isSignup;
+
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#05060a] text-white">
-      <div className="pointer-events-none fixed inset-0 overflow-hidden">
-        <div className="entropy-orb absolute -left-40 -top-32 h-[28rem] w-[28rem] rounded-full bg-cyan-500/20 blur-[120px]" />
+    <div className="relative min-h-screen w-full overflow-hidden bg-[#f5f5f7] text-black">
+      {/* Animated grain */}
+      <canvas
+        ref={canvasRef}
+        className="pointer-events-none absolute inset-0 z-0"
+        style={{ mixBlendMode: 'multiply', opacity: 0.12 }}
+      />
+
+      {/* Ambient glow */}
+      <div className="pointer-events-none absolute inset-0 z-0">
         <div
-          className="entropy-orb absolute -right-24 top-1/4 h-[24rem] w-[24rem] rounded-full bg-sky-600/15 blur-[110px]"
-          style={{ animationDelay: '-5s' }}
+          className="absolute rounded-full"
+          style={{
+            top: '10%',
+            left: '55%',
+            width: 600,
+            height: 600,
+            background: 'radial-gradient(circle, rgba(100,82,240,0.10) 0%, transparent 70%)',
+            transform: 'translate(-50%, -50%)',
+            filter: 'blur(40px)',
+          }}
         />
-        <div className="bg-grid entropy-grid absolute inset-0 opacity-[0.22]" />
+        <div
+          className="absolute rounded-full"
+          style={{
+            bottom: '15%',
+            left: '30%',
+            width: 400,
+            height: 400,
+            background: 'radial-gradient(circle, rgba(100,160,255,0.08) 0%, transparent 70%)',
+            transform: 'translate(-50%, 50%)',
+            filter: 'blur(50px)',
+          }}
+        />
       </div>
 
-      <nav className="glass-dark sticky top-0 z-50 px-4 py-3 sm:px-6">
-        <div className="mx-auto flex max-w-7xl items-center justify-between">
+      {/* Dark header nav with landing page buttons */}
+      <nav className="relative z-20 border-b border-black/10 bg-white/70 px-4 py-3 backdrop-blur-xl sm:px-6">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
           <Link to="/" className="flex items-center gap-3">
             <Logo size={36} />
             <div className="hidden sm:block">
-              <div className="font-display text-sm font-bold">TradeLogger</div>
-              <div className="text-[10px] uppercase tracking-[0.22em] text-slate-400">
+              <div className="font-display text-sm font-bold text-black">TradeLogger</div>
+              <div className="text-[10px] uppercase tracking-[0.22em] text-black/40">
                 {isLogin ? 'Sign in' : isSignup ? 'Create account' : 'Account'}
               </div>
             </div>
           </Link>
+          <div className="hidden items-center gap-1 lg:flex">
+            <a href="/#features" className="rounded-lg px-3 py-2 text-sm text-black/50 transition hover:bg-black/5 hover:text-black">Features</a>
+            <a href="/#how-it-works" className="rounded-lg px-3 py-2 text-sm text-black/50 transition hover:bg-black/5 hover:text-black">How it works</a>
+            <a href="/#pricing" className="rounded-lg px-3 py-2 text-sm text-black/50 transition hover:bg-black/5 hover:text-black">Pricing</a>
+            <Link to="/help" className="rounded-lg px-3 py-2 text-sm text-black/50 transition hover:bg-black/5 hover:text-black">Help</Link>
+            <Link to="/contact" className="rounded-lg px-3 py-2 text-sm text-black/50 transition hover:bg-black/5 hover:text-black">Contact</Link>
+          </div>
           <div className="flex items-center gap-2">
             <ThemeToggle />
-            <Link
-              to="/"
-              className="rounded-lg border border-white/10 px-4 py-2 text-sm text-slate-200 transition hover:bg-white/10"
-            >
-              Home
-            </Link>
             {!isLogin && (
               <Link
                 to="/login"
-                className="rounded-lg border border-white/10 px-4 py-2 text-sm text-slate-200 transition hover:bg-white/10"
+                className="btn-vibrate rounded-lg border border-black/10 px-4 py-2 text-sm text-black/60 transition hover:bg-black/5"
               >
                 Sign in
               </Link>
@@ -278,7 +343,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
             {!isSignup && (
               <Link
                 to="/signup"
-                className="rounded-lg bg-white px-4 py-2 text-sm font-semibold text-black transition hover:bg-cyan-200"
+                className="btn-vibrate rounded-lg bg-black px-4 py-2 text-sm font-semibold text-white transition hover:bg-violet-600"
               >
                 Get started
               </Link>
@@ -287,209 +352,360 @@ export default function AuthPage({ mode }: { mode: Mode }) {
         </div>
       </nav>
 
-      <main className="relative z-10 mx-auto grid min-h-[calc(100vh-4.5rem)] max-w-6xl items-center gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:px-8">
-        <div className="anim-fade hidden lg:block" style={{ animationDelay: '80ms' }}>
-          <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/20 bg-cyan-400/10 px-3 py-1 text-xs font-medium text-cyan-200">
-            <Sparkles className="h-3.5 w-3.5" />
-            Private MT5 intelligence
+      {/* Split layout */}
+      <div className="relative z-10 flex min-h-[calc(100vh-4.5rem)] w-full">
+        {/* Left — branding panel (hidden on mobile) */}
+        <div className="hidden w-[46%] flex-col justify-between border-r border-black/10 px-16 py-14 lg:flex">
+          <div>
+            <Logo size={38} />
           </div>
-          <h2 className="mt-5 font-display text-4xl font-bold tracking-tight xl:text-5xl">
-            Log every trade.
-            <br />
-            <span className="bg-gradient-to-r from-cyan-300 to-teal-200 bg-clip-text text-transparent">
-              Own your edge.
-            </span>
-          </h2>
-          <p className="mt-4 max-w-md text-slate-400">
-            Create an account with a username and password. Your data is saved to the database —
-            log out anytime and sign back in with the same details.
-          </p>
-          <ul className="mt-8 space-y-3 text-sm text-slate-300">
-            {[
-              'No email confirmation required',
-              'Strong passwords enforced',
-              'Account saved to your TradeLogger database',
-            ].map((item) => (
-              <li key={item} className="flex items-start gap-2.5">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-cyan-400" />
-                {item}
-              </li>
+
+          <div>
+            <blockquote className="mb-8 font-serif text-4xl font-light leading-snug tracking-tight text-black/85">
+              "The simplest design<br />
+              <em>is the hardest</em><br />
+              to achieve."
+            </blockquote>
+            <div className="flex items-center gap-3">
+              <div className="h-[1px] w-8 bg-[#6452f0]" />
+              <span className="text-xs uppercase tracking-widest text-black/40">Dieter Rams</span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-6">
+            {['Privacy', 'Terms', 'Help'].map((t) => (
+              <Link
+                key={t}
+                to={t === 'Help' ? '/help' : '/help'}
+                className="btn-vibrate text-xs text-black/40 transition-colors duration-200 hover:text-black"
+              >
+                {t}
+              </Link>
             ))}
-          </ul>
+          </div>
         </div>
 
-        <div className="auth-card-in relative mx-auto w-full max-w-md overflow-hidden rounded-2xl border border-white/10 bg-slate-950/70 p-7 shadow-2xl shadow-cyan-950/40 backdrop-blur-xl sm:p-8">
-          <div className="relative mb-7 text-center">
-            <div className="mb-4 flex justify-center lg:hidden">
-              <Logo size={48} />
-            </div>
-            <h1 className="font-display text-2xl font-bold tracking-tight sm:text-[1.7rem]">{title}</h1>
-            <p className="mt-1.5 text-sm text-slate-400">{subtitle}</p>
+        {/* Right — form panel */}
+        <div className="flex flex-1 flex-col items-center justify-center px-6 py-14">
+          {/* Mobile logo */}
+          <div className="mb-10 lg:hidden">
+            <Logo size={48} />
           </div>
 
-          {error && (
-            <div
-              role="alert"
-              className="mb-4 rounded-xl border border-rose-400/30 bg-rose-400/10 px-4 py-3 text-sm text-rose-200"
-            >
-              {error}
-            </div>
-          )}
-          {info && (
-            <div
-              role="status"
-              className="mb-4 rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-200"
-            >
-              {info}
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="relative space-y-4" noValidate>
-            {isSignup && (
-              <FieldShell label="Display name" htmlFor="displayName">
-                <div className="relative">
-                  <UserIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-                  <input
-                    id="displayName"
-                    type="text"
-                    autoComplete="nickname"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="Trader"
-                    disabled={loading}
-                    className={`${inputClass} pl-10`}
-                  />
+          <div style={{ width: '100%', maxWidth: 380 }}>
+            {isAuthPage ? (
+              <>
+                {/* Mode toggle */}
+                <div
+                  className="mb-10 flex rounded-xl border border-black/10 bg-white p-[3px]"
+                  style={{ boxShadow: '0 1px 4px rgba(0,0,0,0.04)' }}
+                >
+                  <ModeTab active={isLogin} onClick={() => navigate('/login')}>Sign in</ModeTab>
+                  <ModeTab active={isSignup} onClick={() => navigate('/signup')}>Create account</ModeTab>
                 </div>
-              </FieldShell>
-            )}
 
-            {!isUpdatePassword && !isReset && (
-              <FieldShell label="Username" htmlFor="username">
-                <div className="relative">
-                  <UserIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-                  <input
-                    id="username"
-                    type="text"
-                    required
-                    autoComplete="username"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder="trader_one"
-                    disabled={loading}
-                    className={`${inputClass} pl-10`}
-                  />
+                {/* Heading */}
+                <div className="mb-8">
+                  <h1 className="mb-2 font-serif text-[28px] font-light leading-tight tracking-[-0.02em] text-black/95">
+                    {title}
+                  </h1>
+                  <p className="text-sm text-black/40">{subtitle}</p>
                 </div>
-              </FieldShell>
-            )}
 
-            {!isReset && (
-              <FieldShell label={isUpdatePassword ? 'New password' : 'Password'} htmlFor="password">
-                <div className="relative">
-                  <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-                  <input
-                    id="password"
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    minLength={isSignup || isUpdatePassword ? 10 : 1}
-                    autoComplete={isLogin ? 'current-password' : 'new-password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    disabled={loading}
-                    className={`${inputClass} pl-10 pr-11`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-500 transition hover:text-slate-200"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
+                {/* Social buttons */}
+                <div className="mb-6 flex gap-3">
+                  <SocialButton icon={<GoogleIcon />} label="Google" />
+                  <SocialButton icon={<GithubIcon />} label="GitHub" />
                 </div>
-                {(isSignup || isUpdatePassword) && <PasswordStrength password={password} />}
-              </FieldShell>
-            )}
 
-            {(isSignup || isUpdatePassword) && (
-              <FieldShell label="Confirm password" htmlFor="confirmPassword">
-                <div className="relative">
-                  <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-                  <input
-                    id="confirmPassword"
-                    type={showConfirm ? 'text' : 'password'}
-                    required
-                    minLength={10}
-                    autoComplete="new-password"
-                    value={confirmPassword}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="••••••••"
-                    disabled={loading}
-                    className={`${inputClass} pl-10 pr-11`}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowConfirm((v) => !v)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-500 transition hover:text-slate-200"
-                    aria-label={showConfirm ? 'Hide password' : 'Show password'}
-                  >
-                    {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                  </button>
+                {/* Divider */}
+                <div className="mb-6 flex items-center gap-4">
+                  <div className="h-[1px] flex-1 bg-black/10" />
+                  <span className="text-xs tracking-[0.06em] text-black/40">or</span>
+                  <div className="h-[1px] flex-1 bg-black/10" />
                 </div>
-                {confirmPassword && password !== confirmPassword && (
-                  <p className="mt-1.5 text-xs text-rose-400">Passwords do not match.</p>
-                )}
-              </FieldShell>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="anim-stagger group relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-white px-4 py-3 text-sm font-semibold text-black transition hover:bg-cyan-200 disabled:cursor-not-allowed disabled:opacity-50"
-              style={{ animationDelay: '200ms', borderRadius: '0.75rem' }}
-            >
-               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-               <span>
-                 {loading
-                   ? isLogin
-                     ? loadingStage === 'redirecting'
-                       ? 'Welcome — redirecting…'
-                       : 'Signing in…'
-                     : isSignup
-                       ? loadingStage === 'redirecting'
-                         ? 'Account created — redirecting…'
-                         : 'Creating account…'
-                       : 'Please wait…'
-                   : isLogin
-                     ? 'Sign in'
-                     : isSignup
-                       ? 'Create account'
-                       : isReset
-                         ? 'Continue'
-                         : 'Update password'}
-              </span>
-            </button>
-          </form>
-
-          <div className="mt-6 flex flex-col items-center gap-2 text-sm text-slate-400">
-            {isLogin ? (
-              <Link to="/signup" className="text-cyan-300 transition hover:text-cyan-200 hover:underline">
-                Create an account
-              </Link>
-            ) : isSignup ? (
-              <Link to="/login" className="text-cyan-300 transition hover:text-cyan-200 hover:underline">
-                Already have an account? Sign in
-              </Link>
+              </>
             ) : (
-              <Link to="/login" className="text-cyan-300 transition hover:text-cyan-200 hover:underline">
-                Back to sign in
-              </Link>
+              <div className="mb-10">
+                <h1 className="mb-2 font-serif text-[28px] font-light leading-tight tracking-[-0.02em] text-black/95">
+                  {title}
+                </h1>
+                <p className="text-sm text-black/40">{subtitle}</p>
+              </div>
             )}
+
+            {error && (
+              <div
+                role="alert"
+                className="mb-4 rounded-xl border border-rose-400/30 bg-rose-400/10 px-4 py-3 text-sm text-rose-600"
+              >
+                {error}
+              </div>
+            )}
+            {info && (
+              <div
+                role="status"
+                className="mb-4 rounded-xl border border-emerald-400/30 bg-emerald-400/10 px-4 py-3 text-sm text-emerald-600"
+              >
+                {info}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
+              {isSignup && (
+                <FieldShell label="Display name" htmlFor="displayName">
+                  <div className="relative">
+                    <UserIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-black/30" />
+                    <input
+                      id="displayName"
+                      type="text"
+                      autoComplete="nickname"
+                      value={displayName}
+                      onChange={(e) => setDisplayName(e.target.value)}
+                      placeholder="Trader"
+                      disabled={loading}
+                      onFocus={() => setFocused('displayName')}
+                      onBlur={() => setFocused(null)}
+                      className={`${inputClass} pl-10`}
+                      style={{
+                        borderColor: focused === 'displayName' ? 'rgba(100,82,240,0.4)' : 'rgba(0,0,0,0.1)',
+                        boxShadow: focused === 'displayName' ? '0 0 0 3px rgba(123,110,246,0.12)' : 'none',
+                      }}
+                    />
+                  </div>
+                </FieldShell>
+              )}
+
+              {!isUpdatePassword && !isReset && (
+                <FieldShell label="Username" htmlFor="username">
+                  <div className="relative">
+                    <UserIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-black/30" />
+                    <input
+                      id="username"
+                      type="text"
+                      required
+                      autoComplete="username"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder="trader_one"
+                      disabled={loading}
+                      onFocus={() => setFocused('username')}
+                      onBlur={() => setFocused(null)}
+                      className={`${inputClass} pl-10`}
+                      style={{
+                        borderColor: focused === 'username' ? 'rgba(100,82,240,0.4)' : 'rgba(0,0,0,0.1)',
+                        boxShadow: focused === 'username' ? '0 0 0 3px rgba(123,110,246,0.12)' : 'none',
+                      }}
+                    />
+                  </div>
+                </FieldShell>
+              )}
+
+              {!isReset && (
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <label className="text-xs font-medium tracking-[0.04em] text-black/40" htmlFor="password">
+                      Password
+                    </label>
+                    {isLogin && (
+                      <Link
+                        to="/reset"
+                        className="btn-vibrate text-xs transition-colors duration-150 hover:text-[#7b6ef6]"
+                        style={{ color: '#6452f0', textDecoration: 'none' }}
+                      >
+                        Forgot password?
+                      </Link>
+                    )}
+                  </div>
+                  <div className="relative">
+                    <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-black/30" />
+                    <input
+                      id="password"
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      minLength={isSignup || isUpdatePassword ? 10 : 1}
+                      autoComplete={isLogin ? 'current-password' : 'new-password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••••••"
+                      disabled={loading}
+                      onFocus={() => setFocused('pass')}
+                      onBlur={() => setFocused(null)}
+                      className={`${inputClass} pl-10 pr-11`}
+                      style={{
+                        borderColor: focused === 'pass' ? 'rgba(100,82,240,0.4)' : 'rgba(0,0,0,0.1)',
+                        boxShadow: focused === 'pass' ? '0 0 0 3px rgba(123,110,246,0.12)' : 'none',
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      className="btn-vibrate absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-black/40 transition hover:text-black/70"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  {(isSignup || isUpdatePassword) && <PasswordStrength password={password} />}
+                </div>
+              )}
+
+              {(isSignup || isUpdatePassword) && (
+                <FieldShell label="Confirm password" htmlFor="confirmPassword">
+                  <div className="relative">
+                    <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-black/30" />
+                    <input
+                      id="confirmPassword"
+                      type={showConfirm ? 'text' : 'password'}
+                      required
+                      minLength={10}
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="••••••••••••"
+                      disabled={loading}
+                      onFocus={() => setFocused('confirm')}
+                      onBlur={() => setFocused(null)}
+                      className={`${inputClass} pl-10 pr-11`}
+                      style={{
+                        borderColor: focused === 'confirm' ? 'rgba(100,82,240,0.4)' : 'rgba(0,0,0,0.1)',
+                        boxShadow: focused === 'confirm' ? '0 0 0 3px rgba(123,110,246,0.12)' : 'none',
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirm((v) => !v)}
+                      className="btn-vibrate absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-black/40 transition hover:text-black/70"
+                      aria-label={showConfirm ? 'Hide password' : 'Show password'}
+                    >
+                      {showConfirm ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  </div>
+                  {confirmPassword && password !== confirmPassword && (
+                    <p className="mt-1.5 text-xs text-rose-500">Passwords do not match.</p>
+                  )}
+                </FieldShell>
+              )}
+
+              {isSignup && (
+                <p className="text-xs leading-relaxed text-black/40">
+                  By creating an account you agree to our{' '}
+                  <a href="/help" style={{ color: '#6452f0', textDecoration: 'none' }} className="hover:text-[#7b6ef6]">Terms</a>
+                  {' '}and{' '}
+                  <a href="/help" style={{ color: '#6452f0', textDecoration: 'none' }} className="hover:text-[#7b6ef6]">Privacy Policy</a>.
+                </p>
+              )}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="btn-vibrate btn-vibrate-soft group relative mt-1 flex w-full items-center justify-center gap-2 rounded-lg px-5 py-3.5 text-sm font-medium tracking-[0.02em] text-white"
+                style={{
+                  background: loading
+                    ? 'rgba(123,110,246,0.5)'
+                    : 'linear-gradient(135deg, #6452f0 0%, #7b6ef6 50%, #9d91ff 100%)',
+                  cursor: loading ? 'not-allowed' : 'pointer',
+                  boxShadow: '0 4px 20px rgba(100,82,240,0.25)',
+                  transition: 'opacity 0.2s, transform 0.15s',
+                }}
+              >
+                {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+                {loading
+                  ? isLogin
+                    ? loadingStage === 'redirecting'
+                      ? 'Welcome — redirecting…'
+                      : 'Signing in…'
+                    : isSignup
+                      ? loadingStage === 'redirecting'
+                        ? 'Account created — redirecting…'
+                        : 'Creating account…'
+                      : 'Please wait…'
+                  : isLogin
+                    ? 'Sign in'
+                    : isSignup
+                      ? 'Create account'
+                      : isReset
+                        ? 'Continue'
+                        : 'Update password'}
+              </button>
+            </form>
+
+            <p className="mt-8 text-center text-xs text-black/40">
+              {isLogin ? "Don't have an account? " : 'Already have an account? '}
+              <button
+                onClick={() => navigate(isLogin ? '/signup' : '/login')}
+                className="btn-vibrate text-xs"
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6452f0', fontFamily: 'inherit', fontSize: 12, padding: 0 }}
+              >
+                {isLogin ? 'Create one' : 'Sign in'}
+              </button>
+            </p>
           </div>
         </div>
-      </main>
+      </div>
 
       <SiteFooter />
     </div>
+  );
+}
+
+function ModeTab({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      onClick={onClick}
+      className="btn-vibrate flex-1 rounded-lg px-3 py-2 text-[13px] transition-all duration-200"
+      style={{
+        background: active ? '#ffffff' : 'transparent',
+        color: active ? 'rgba(0,0,0,0.92)' : 'rgba(0,0,0,0.38)',
+        fontWeight: active ? 500 : 400,
+        cursor: 'pointer',
+        boxShadow: active ? '0 1px 4px rgba(0,0,0,0.12)' : 'none',
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+function SocialButton({ icon, label }: { icon: ReactNode; label: string }) {
+  const [hov, setHov] = useState(false);
+  return (
+    <button
+      type="button"
+      onMouseEnter={() => setHov(true)}
+      onMouseLeave={() => setHov(false)}
+      className="btn-vibrate flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-[13px]"
+      style={{
+        border: `1px solid ${hov ? 'rgba(100,82,240,0.4)' : 'rgba(0,0,0,0.1)'}`,
+        background: hov ? '#ffffff' : 'transparent',
+        color: 'rgba(0,0,0,0.75)',
+        fontFamily: 'inherit',
+        cursor: 'pointer',
+        transition: 'all 0.18s',
+        boxShadow: hov ? '0 2px 8px rgba(0,0,0,0.06)' : 'none',
+      }}
+    >
+      {icon}
+      {label}
+    </button>
+  );
+}
+
+function GoogleIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24">
+      <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
+      <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
+      <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
+      <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
+    </svg>
+  );
+}
+
+function GithubIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="rgba(0,0,0,0.75)">
+      <path d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0 1 12 6.844a9.59 9.59 0 0 1 2.504.337c1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.02 10.02 0 0 0 22 12.017C22 6.484 17.522 2 12 2z" />
+    </svg>
   );
 }
