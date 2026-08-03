@@ -68,6 +68,7 @@ export default function Dashboard() {
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
   const [notice, setNotice] = useState('Loading your trading data…');
   const [filter, setFilter] = useState<Filter>('ALL');
+  const [activityView, setActivityView] = useState<'active' | 'history'>('active');
   const [pnlChartType, setPnlChartType] = useState<'bar' | 'area'>('bar');
   const [chartModal, setChartModal] = useState<{ open: boolean; title: string; content: React.ReactNode }>({ open: false, title: '', content: null });
 
@@ -171,6 +172,7 @@ export default function Dashboard() {
   const openPositionCount = Math.max(account?.openPositions ?? 0, openPositionIds.size);
 
   const liveAccount = account?.connections?.[0];
+  const activePositions = liveAccount?.positions ?? [];
   const floatingPl = useMemo(() => {
     const fb = liveAccount?.floatingPl;
     const bal = liveAccount?.balance;
@@ -328,6 +330,15 @@ export default function Dashboard() {
             fromCurrency={account?.connections?.[0]?.account_currency || 'USD'}
             detail={`${openPositionCount} open positions${floatingPl != null ? ` · Floating P&L ${fmtDollar(floatingPl)}` : ''}`}
             onClick={() => goToDetail('equity')}
+          />
+          <AccountCard
+            icon={Wallet}
+            label="Initial deposit"
+            value={liveAccount?.initialBalance ?? null}
+            currency={displayCurrency}
+            fromCurrency={liveAccount?.account_currency || 'USD'}
+            detail={liveAccount?.initialBalanceAt ? `Recorded ${date(liveAccount.initialBalanceAt, profileTimezone)}` : 'Waiting for first MT5 account snapshot'}
+            onClick={() => goToDetail('balance')}
           />
           <AccountCard
             icon={CircleDollarSign}
@@ -565,9 +576,14 @@ export default function Dashboard() {
         <div className="border border-[color:var(--border)] bg-[color:var(--card)]">
           <div className="flex items-center justify-between border-b border-[color:var(--border)] px-4 py-3">
             <div>
-              <h2 className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">Recent MT5 activity</h2>
-              <p className="mt-1 text-xs text-[color:var(--muted-foreground)]">New data appears automatically every 5 seconds</p>
+              <h2 className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">MT5 trades</h2>
+              <p className="mt-1 text-xs text-[color:var(--muted-foreground)]">Live positions and completed trade history are shown separately</p>
             </div>
+            <div className="flex items-center gap-2">
+              <div className="flex border border-[color:var(--border)] text-xs font-mono">
+                <button type="button" onClick={() => setActivityView('active')} className={`px-2.5 py-2 ${activityView === 'active' ? 'bg-[color:var(--primary)] text-[color:var(--primary-foreground)]' : 'text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]'}`}>Active ({activePositions.length})</button>
+                <button type="button" onClick={() => setActivityView('history')} className={`border-l border-[color:var(--border)] px-2.5 py-2 ${activityView === 'history' ? 'bg-[color:var(--primary)] text-[color:var(--primary-foreground)]' : 'text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]'}`}>History</button>
+              </div>
             <a
               href={apiUrl('/api/export.csv')}
               onClick={(e) => {
@@ -602,6 +618,7 @@ export default function Dashboard() {
               <Download className="h-3.5 w-3.5" />
               Export
             </a>
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[550px] text-left text-sm">
@@ -615,34 +632,45 @@ export default function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-                {filteredDeals.map((deal) => {
-                  const net = (deal.profit || 0) + (deal.commission || 0) + (deal.swap || 0);
-                  const displayNet = isDealOpen(deal) && floatingPl != null ? floatingPl : net;
+                {activityView === 'active' ? activePositions.map((position) => {
                   return (
-                    <tr key={`${deal.ticket}-${deal.time}`} className="border-b border-[color:var(--border)] hover:bg-[color:var(--secondary)] transition-colors">
-                      <td className="px-4 py-3 font-mono text-[color:var(--foreground)]">{deal.symbol}</td>
+                    <tr key={position.ticket} className="border-b border-[color:var(--border)] hover:bg-[color:var(--secondary)] transition-colors">
+                      <td className="px-4 py-3 font-mono text-[color:var(--foreground)]">{position.symbol}</td>
                       <td className="px-4 py-3">
                         <span
                           className={`text-xs font-mono px-1.5 py-0.5 border ${
-                            deal.type?.startsWith('BUY')
+                            position.type === 'BUY'
                               ? 'border-[color:var(--profit)] text-[color:var(--profit)]'
-                              : deal.type?.startsWith('SELL')
+                              : position.type === 'SELL'
                               ? 'border-[color:var(--loss)] text-[color:var(--loss)]'
                               : 'border-[color:var(--muted-foreground)] text-[color:var(--muted-foreground)]'
                           }`}
                         >
-                          {deal.type || 'UNKNOWN'}
+                          {position.type}
                         </span>
                       </td>
+                      <td className="px-4 py-3 font-mono text-[color:var(--foreground)]">{position.volume}</td>
+                      <td className="px-4 py-3 text-xs font-mono text-[color:var(--muted-foreground)]">{position.time ? date(position.time, profileTimezone) : '—'}</td>
+                      <td className={`px-4 py-3 text-right font-mono font-semibold ${position.profit >= 0 ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`}>{fmtDollar(position.profit)}</td>
+                    </tr>
+                  );
+                }) : filteredDeals.filter((deal) => !isDealOpen(deal)).map((deal) => {
+                  // Trade history shows only the deal's own realized P&L.
+                  const displayProfit = deal.profit || 0;
+                  return (
+                    <tr key={`${deal.ticket}-${deal.time}`} className="border-b border-[color:var(--border)] hover:bg-[color:var(--secondary)] transition-colors">
+                      <td className="px-4 py-3 font-mono text-[color:var(--foreground)]">{deal.symbol}</td>
+                      <td className="px-4 py-3"><span className={`text-xs font-mono px-1.5 py-0.5 border ${deal.type?.startsWith('BUY') ? 'border-[color:var(--profit)] text-[color:var(--profit)]' : 'border-[color:var(--loss)] text-[color:var(--loss)]'}`}>{deal.type || 'UNKNOWN'}</span></td>
                       <td className="px-4 py-3 font-mono text-[color:var(--foreground)]">{deal.volume}</td>
-                      <td className="px-4 py-3 text-xs font-mono text-[color:var(--muted-foreground)]">{date(deal.time)}</td>
-                      <td className={`px-4 py-3 text-right font-mono font-semibold ${displayNet >= 0 ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`}>{fmtDollar(displayNet)}</td>
+                      <td className="px-4 py-3 text-xs font-mono text-[color:var(--muted-foreground)]">{date(deal.time, profileTimezone)}</td>
+                      <td className={`px-4 py-3 text-right font-mono font-semibold ${displayProfit >= 0 ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`}>{fmtDollar(displayProfit)}</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-            {!deals.length && <div className="p-4"><Empty label="No deals received yet. Create a connection and launch MT5 with the expert enabled." /></div>}
+            {activityView === 'active' && !activePositions.length && <div className="p-4"><Empty label="No active MT5 positions right now." /></div>}
+            {activityView === 'history' && !deals.length && <div className="p-4"><Empty label="No historical deals received yet. MT5 will keep syncing even while this page is closed." /></div>}
           </div>
         </div>
       </section>

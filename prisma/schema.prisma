@@ -83,6 +83,8 @@ model Mt5Connection {
   eaVersion       String?     @map("ea_version") @db.VarChar(50)
   terminalVersion String?     @map("terminal_version") @db.VarChar(50)
   lastHeartbeat   DateTime?   @map("last_heartbeat")
+  initialBalance  Float?      @map("initial_balance")
+  initialBalanceAt DateTime?  @map("initial_balance_at")
   syncedDeals     BigInt      @default(0) @map("synced_deals")
   ipAddress       String?     @map("ip_address") @db.Inet
   createdAt       DateTime    @default(now()) @map("created_at")
@@ -163,6 +165,7 @@ model Heartbeat {
   syncedDeals     BigInt?       @map("synced_deals")
   openPositions   Int           @default(0) @map("open_positions")
   floatingPl      Float         @default(0) @map("floating_pl")
+  positions       Json?         @map("positions")
   createdAt       DateTime      @default(now()) @map("created_at")
   connection      Mt5Connection @relation(fields: [connectionId], references: [connectionId], onDelete: Cascade)
   user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)

@@ -91,6 +91,17 @@ describe('validate.validateHeartbeatPayload', () => {
       ea_version: '2.1.0',
       terminal_version: '4100',
       syncedDeals: 25,
+      initialDeposit: 10000,
+      positions: [{
+        ticket: 987,
+        position_id: 654,
+        symbol: 'eurusd',
+        type: 'buy',
+        volume: 0.1,
+        price: 1.08,
+        profit: 12.34,
+        time: 1700000000,
+      }],
       account: {
         login: 12345,
         server: 'ICMarkets-MT5',
@@ -107,6 +118,8 @@ describe('validate.validateHeartbeatPayload', () => {
     expect(result.ok).toBe(true);
     expect(result.heartbeat.account.login).toBe(12345);
     expect(result.heartbeat.account.marginLevel).toBe(2020);
+    expect(result.heartbeat.initial_deposit).toBe(10000);
+    expect(result.heartbeat.positions).toEqual([expect.objectContaining({ symbol: 'EURUSD', profit: 12.34 })]);
   });
 
   it('tolerates missing optional fields', () => {
@@ -115,4 +128,3 @@ describe('validate.validateHeartbeatPayload', () => {
     expect(result.heartbeat.terminal).toBe('MetaTrader 5');
   });
 });
-

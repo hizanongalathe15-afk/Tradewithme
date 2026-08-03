@@ -424,6 +424,8 @@ function serializeConnection(c) {
     ea_version: c.eaVersion,
     terminal_version: c.terminalVersion,
     last_heartbeat: c.lastHeartbeat,
+    initial_balance: c.initialBalance,
+    initial_balance_at: c.initialBalanceAt,
     synced_deals: c.syncedDeals,
     expires_at: c.expiresAt,
     created_at: c.createdAt,
@@ -1004,6 +1006,9 @@ async function handleAccountInfo(req, res, user) {
           marginFree: latestHeartbeat?.marginFree ?? null,
           marginLevel: latestHeartbeat?.marginLevel ?? null,
           floatingPl,
+          initialBalance: c.initialBalance ?? null,
+          initialBalanceAt: c.initialBalanceAt ? Math.floor(new Date(c.initialBalanceAt).getTime() / 1000) : null,
+          positions: Array.isArray(latestHeartbeat?.positions) ? latestHeartbeat.positions : [],
           lastUpdate,
         };
       }),
@@ -1747,6 +1752,14 @@ async function handleMt5Heartbeat(req, res) {
   updateFields.lastHeartbeat = new Date(now);
   updateFields.syncedDeals = hb.synced_deals ?? auth.connection.syncedDeals;
   updateFields.ipAddress = ip || auth.connection.ipAddress;
+  // Preserve the first observed balance as this connection's initial deposit.
+  const initialBalance = hb.initial_deposit != null && hb.initial_deposit > 0
+    ? hb.initial_deposit
+    : acc.balance;
+  if (auth.connection.initialBalance == null && initialBalance != null) {
+    updateFields.initialBalance = initialBalance;
+    updateFields.initialBalanceAt = new Date(now);
+  }
 
   if (accountLogin != null) {
     if (!auth.connection.verified || auth.connection.accountLogin == null) {
@@ -1805,6 +1818,7 @@ async function handleMt5Heartbeat(req, res) {
        syncedDeals: hb.synced_deals,
        openPositions: hb.open_positions,
        floatingPl: hb.floating_pl,
+       positions: hb.positions,
      },
    });
 
