@@ -126,7 +126,10 @@ bool WebSendHeartbeat(const int syncedDeals)
        + "\"ea_version\":\"" + JsonEscape(eaVersion) + "\","
        + "\"terminal_version\":\"" + JsonEscape(terminalVersion) + "\","
        + "\"syncedDeals\":" + IntegerToString(syncedDeals) + ","
-       + "\"openPositions\":" + IntegerToString((long)AccountInfoInteger(ACCOUNT_OPEN_POSITIONS)) + ","
+       // PositionsTotal() is the MT5 API's live count of open positions.
+       // AccountInfoInteger does not provide a reliable open-position count,
+       // which caused heartbeats to report zero while positions were open.
+       + "\"openPositions\":" + IntegerToString((long)PositionsTotal()) + ","
        + "\"floatingPl\":" + DoubleToString(AccountInfoDouble(ACCOUNT_PROFIT), 2) + ","
        + "\"account\":{"
        + "\"login\":\"" + IntegerToString((long)AccountInfoInteger(ACCOUNT_LOGIN)) + "\","
@@ -153,4 +156,3 @@ bool WebSendHeartbeat(const int syncedDeals)
 
 #endif
 //+------------------------------------------------------------------+
-

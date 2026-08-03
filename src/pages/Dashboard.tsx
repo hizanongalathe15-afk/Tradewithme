@@ -165,6 +165,11 @@ export default function Dashboard() {
     return openIds;
   }, [deals]);
 
+  // The account endpoint receives the live heartbeat count.  Deal history is
+  // also useful during a heartbeat update, so never show fewer positions than
+  // the positions already known from the current MT5 sync.
+  const openPositionCount = Math.max(account?.openPositions ?? 0, openPositionIds.size);
+
   const liveAccount = account?.connections?.[0];
   const floatingPl = useMemo(() => {
     const fb = liveAccount?.floatingPl;
@@ -218,7 +223,7 @@ export default function Dashboard() {
     let d = [...deals];
     if (filter === 'BUY') d = d.filter((x) => x.type === 'BUY');
     if (filter === 'SELL') d = d.filter((x) => x.type === 'SELL');
-    return d.slice(0, 12);
+    return d.sort((a, b) => (b.time || 0) - (a.time || 0)).slice(0, 12);
   }, [deals, filter]);
 
   return (
@@ -321,7 +326,7 @@ export default function Dashboard() {
             value={account?.connections?.[0]?.equity ?? null}
             currency={displayCurrency}
             fromCurrency={account?.connections?.[0]?.account_currency || 'USD'}
-            detail={`${account?.openPositions ?? 0} open positions${floatingPl != null ? ` · Floating P&L ${fmtDollar(floatingPl)}` : ''}`}
+            detail={`${openPositionCount} open positions${floatingPl != null ? ` · Floating P&L ${fmtDollar(floatingPl)}` : ''}`}
             onClick={() => goToDetail('equity')}
           />
           <AccountCard
@@ -393,7 +398,7 @@ export default function Dashboard() {
                   </defs>
                   <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
                   <XAxis dataKey="label" tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
-                  <YAxis tickFormatter={(value) => `$${value}`} tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
+                  <YAxis domain={[0, 'auto']} tickFormatter={(value) => `$${value}`} tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
                   <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(value) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(Number(value))} />
                   <Area type="monotone" dataKey="equity" stroke="var(--primary)" strokeWidth={2} fill="url(#equity)" isAnimationActive animationDuration={500} animationEasing="ease-out" />
                 </AreaChart>
@@ -750,7 +755,7 @@ function EquityChartExpand({ data }: { data: { label: string; equity: number }[]
         </defs>
         <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
         <XAxis dataKey="label" tick={{ fill: 'var(--muted-foreground)', fontSize: 12, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
-        <YAxis tickFormatter={(value) => `$${value}`} tick={{ fill: 'var(--muted-foreground)', fontSize: 12, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
+        <YAxis domain={[0, 'auto']} tickFormatter={(value) => `$${value}`} tick={{ fill: 'var(--muted-foreground)', fontSize: 12, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
         <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 14 }} formatter={(value) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(Number(value))} />
         <Area type="monotone" dataKey="equity" stroke="var(--primary)" strokeWidth={2.5} fill="url(#equity-expand)" isAnimationActive animationDuration={500} animationEasing="ease-out" />
       </AreaChart>

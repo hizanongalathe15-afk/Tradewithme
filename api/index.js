@@ -1007,7 +1007,9 @@ async function handleAccountInfo(req, res, user) {
           lastUpdate,
         };
       }),
-      openPositions: totalOpenPositions || openPositions.length,
+      // A heartbeat is the live source of truth, but retain the deal-history
+      // count while an older EA heartbeat reports zero or is still catching up.
+      openPositions: Math.max(totalOpenPositions, openPositions.length),
       pendingOrders: pendingOrders.length,
       lastUpdate: Math.floor(Date.now() / 1000),
     });
