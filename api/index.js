@@ -98,8 +98,13 @@ function validPassword(password) {
 }
 
 function sessionPayload(user, req, res) {
-  const token = signToken(user);
-  const jti = createSession(user.id, token, req);
+  const jti = generateJti();
+  const token = signToken(user, jti);
+
+  createSession(user.id, token, req).catch((err) => {
+    console.warn('session creation failed:', err.message);
+  });
+
   return {
     access_token: token,
     token_type: 'Bearer',
@@ -115,6 +120,14 @@ function sessionPayload(user, req, res) {
 
 function readBody(req) {
   return new Promise((resolve, reject) => {
+    try {
+      if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
+        resolve(req.body);
+        return;
+      }
+    } catch {
+      // ignore
+    }
     const chunks = [];
     req.on('data', (chunk) => chunks.push(chunk));
     req.on('end', () => {
@@ -1537,8 +1550,6 @@ async function handleDeleteAllSessions(req, res, user) {
   }
 }
 
-async function handleUpdateProfile(req, res, user) {
-
 async function handleMt5Deal(req, res) {
   const connectionId = req.headers['x-connection-id'] || req.headers['x_connection_id'];
   const apiKey = req.headers['x-api-key'] || req.headers['x_api_key'];
@@ -1751,35 +1762,36 @@ async function handleMt5Heartbeat(req, res) {
 // ---------------------------------------------------------------------
 
 async function handler(req, res) {
-  // CORS
-  if (!allowedOrigin(req)) {
-    res.statusCode = 403;
-    res.end('Forbidden origin');
-    return;
-  }
-  res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Connection-Id, X-Api-Key');
+  try {
+    // CORS
+    if (!allowedOrigin(req)) {
+      res.statusCode = 403;
+      res.end('Forbidden origin');
+      return;
+    }
+    res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Connection-Id, X-Api-Key');
 
-  if (req.method === 'OPTIONS') {
-    res.statusCode = 204;
-    res.end();
-    return;
-  }
+    if (req.method === 'OPTIONS') {
+      res.statusCode = 204;
+      res.end();
+      return;
+    }
 
-  const url = new URL(req.url, `https://${req.headers.host || 'localhost'}`);
-  const p = url.pathname;
-  // Vercel supplies a raw Node request rather than Express's `req.query`.
-  // Populate it here so the shared handlers work in both environments.
-  if (!req.query) req.query = Object.fromEntries(url.searchParams.entries());
+    const url = new URL(req.url, `https://${req.headers.host || 'localhost'}`);
+    const p = url.pathname;
+    // Vercel supplies a raw Node request rather than Express's `req.query`.
+    // Populate it here so the shared handlers work in both environments.
+    if (!req.query) req.query = Object.fromEntries(url.searchParams.entries());
 
-  // If database isn't configured, allow health checks to respond and fail
-  // other API routes cleanly until the database is wired up.
-  if (!isDbConfigured() && !(req.method === 'GET' && p === '/api/health')) {
-    return sendJson(res, { ok: false, error: 'Server is not configured. Set DATABASE_URL.' }, 500);
-  }
+    // If database isn't configured, allow health checks to respond and fail
+    // other API routes cleanly until the database is wired up.
+    if (!isDbConfigured() && !(req.method === 'GET' && p === '/api/health')) {
+      return sendJson(res, { ok: false, error: 'Server is not configured. Set DATABASE_URL.' }, 500);
+    }
 
-  // Rate limit (per-IP)
+    // Rate limit (per-IP)
   const ip = clientIp(req);
   const limiter = p === '/api/deal' || p === '/api/heartbeat' ? mt5Limiter : defaultLimiter;
   const limitCheck = limiter.check(p + ':' + (ip || 'unknown'));
@@ -1887,6 +1899,10 @@ async function handler(req, res) {
 
   res.statusCode = 404;
   res.end('Not found');
+  } catch (err) {
+    console.error('Unhandled API error:', err instanceof Error ? err.message : err);
+    return sendJson(res, { ok: false, error: 'Internal server error. Please try again later.' }, 500);
+  }
 }
 
 module.exports = handler;
