@@ -13,6 +13,7 @@ import Connections from './pages/Connections';
 import Analytics from './pages/Analytics';
 import Notifications from './pages/Notifications';
 import Settings from './pages/Settings';
+import SystemStatus from './pages/SystemStatus';
 import LandingPage from './pages/LandingPage';
 import Contact from './pages/Contact';
 import Help from './pages/Help';
@@ -101,6 +102,16 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
                 <ProtectedRoute>
                   <Layout>
                     <Settings />
+                  </Layout>
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/system-status"
+              element={
+                <ProtectedRoute>
+                  <Layout>
+                    <SystemStatus />
                   </Layout>
                 </ProtectedRoute>
               }

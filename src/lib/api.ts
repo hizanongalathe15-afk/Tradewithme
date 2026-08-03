@@ -92,6 +92,15 @@ export interface DealFilters {
 const api = {
   me: () => getJson<{ user: { id: string; email?: string; created_at?: string }; profile: Profile; connections: Mt5Connection[]; unreadNotifications: number }>('/api/me'),
 
+  // Public service health is intentionally limited to API/database availability.
+  health: async () => {
+    const started = performance.now();
+    const res = await fetch(apiUrl('/api/health'), { cache: 'no-store' });
+    if (!res.ok) throw new Error(`Health check failed: ${res.status}`);
+    const payload = await res.json() as { ok: boolean; db: boolean; ts: number };
+    return { ...payload, latency: Math.round(performance.now() - started) };
+  },
+
   // Connections
   listConnections: () => getJson<{ connections: Mt5Connection[] }>('/api/connections'),
   createConnection: (name: string) =>

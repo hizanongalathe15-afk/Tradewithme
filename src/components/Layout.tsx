@@ -13,6 +13,7 @@ import {
   Radio,
   Search,
   Settings as SettingsIcon,
+  Server,
   User,
   X,
 } from 'lucide-react';
@@ -28,6 +29,7 @@ const navItems = [
   { to: '/connections', label: 'Connections', icon: Radio, end: false },
   { to: '/analytics', label: 'Analytics', icon: Activity, end: false },
   { to: '/notifications', label: 'Alerts', icon: Bell, end: false },
+  { to: '/system-status', label: 'System status', icon: Server, end: false },
   { to: '/settings', label: 'Settings', icon: SettingsIcon, end: false },
 ];
 
