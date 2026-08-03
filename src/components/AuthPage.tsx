@@ -1,3 +1,4 @@
+import { flushSync } from 'react-dom';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -637,7 +638,9 @@ export default function AuthPage({ mode }: { mode: Mode }) {
               <div className="mt-8">
                 <QrScanPanel
                   onAuthenticated={(tokens) => {
-                    login(tokens);
+                    flushSync(() => {
+                      login(tokens);
+                    });
                     navigate('/dashboard', { replace: true });
                   }}
                 />
