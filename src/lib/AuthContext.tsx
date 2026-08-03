@@ -20,13 +20,14 @@ const AuthContext = createContext<AuthContextValue>({
   signOut: async () => {},
 });
 
-function toAppUser(userData: { id: string; username?: string; display_name?: string; created_at?: string } | null): User | null {
+function toAppUser(userData: { id: string; username?: string; display_name?: string; created_at?: string; avatar_url?: string | null } | null): User | null {
   if (!userData) return null;
   return {
     id: userData.id,
     email: userData.username ? `${userData.username}@users.tradelogger.local` : undefined,
     username: userData.username || userData.display_name,
     created_at: userData.created_at,
+    avatar_url: userData.avatar_url || null,
   };
 }
 
@@ -43,17 +44,17 @@ function userFromToken(token: string | null): User | null {
     const payload = token.split('.')[1];
     if (!payload) return null;
     const base64 = payload.replace(/-/g, '+').replace(/_/g, '/');
-    const json = atob(base64 + '='.repeat((4 - (base64.length % 4)) % 4));
-    const claims = JSON.parse(json) as { sub?: unknown; username?: unknown; displayName?: unknown; iat?: unknown };
-    if (typeof claims.sub !== 'string' || !claims.sub) return null;
+    const json = JSON.parse(atob(base64 + '='.repeat((4 - (base64.length % 4)) % 4))) as { sub?: unknown; username?: unknown; displayName?: unknown; iat?: unknown; avatar_url?: unknown };
+    if (typeof json.sub !== 'string' || !json.sub) return null;
 
-    const username = typeof claims.username === 'string' ? claims.username : undefined;
-    const displayName = typeof claims.displayName === 'string' ? claims.displayName : undefined;
+    const username = typeof json.username === 'string' ? json.username : undefined;
+    const displayName = typeof json.displayName === 'string' ? json.displayName : undefined;
     return {
-      id: claims.sub,
+      id: json.sub,
       email: username ? `${username}@users.tradelogger.local` : undefined,
       username: username || displayName,
-      created_at: typeof claims.iat === 'number' ? new Date(claims.iat * 1000).toISOString() : undefined,
+      created_at: typeof json.iat === 'number' ? new Date(json.iat * 1000).toISOString() : undefined,
+      avatar_url: typeof json.avatar_url === 'string' ? json.avatar_url : null,
     };
   } catch {
     return null;

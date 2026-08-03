@@ -2,7 +2,9 @@ export interface User {
   id: string;
   email?: string;
   username?: string;
+  display_name?: string;
   created_at?: string;
+  avatar_url?: string | null;
 }
 
 export interface Profile {
@@ -10,6 +12,10 @@ export interface Profile {
   display_name: string;
   timezone: string;
   accent_color?: string | null;
+  avatar_url?: string | null;
+  bio?: string | null;
+  trading_experience?: string | null;
+  risk_tolerance?: string | null;
   updated_at?: string;
 }
 

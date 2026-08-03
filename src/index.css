@@ -333,6 +333,65 @@ html.theme-anim *::after {
     #f5f7f5;
 }
 
+html.dark .workspace-shell {
+  --background: #0d1117;
+  --foreground: #e6edf3;
+  --card: #161b22;
+  --card-foreground: #e6edf3;
+  --primary: #4c8ef7;
+  --primary-foreground: #ffffff;
+  --secondary: #21262d;
+  --secondary-foreground: #c9d1d9;
+  --muted: #1c2128;
+  --muted-foreground: #8b949e;
+  --accent: #4c8ef7;
+  --accent-foreground: #ffffff;
+  --border: #30363d;
+  --ring: #4c8ef7;
+  --profit: #3fb950;
+  --loss: #f85149;
+  background:
+    radial-gradient(circle at 93% 2%, rgba(76, 142, 247, 0.08), transparent 30rem),
+    radial-gradient(circle at 2% 100%, rgba(139, 148, 158, 0.06), transparent 28rem),
+    #0d1117;
+}
+
+html.dark .workspace-sidebar {
+  border-right-color: rgba(48, 54, 61, 0.9);
+  background: rgba(22, 27, 34, 0.78);
+  box-shadow: 14px 0 38px rgba(0, 0, 0, 0.2);
+}
+
+html.dark .workspace-topbar {
+  border-bottom-color: rgba(48, 54, 61, 0.88);
+  background: rgba(13, 17, 23, 0.74);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+}
+
+html.dark .workspace-nav-item:hover { background: rgba(48, 54, 61, 0.92); color: var(--foreground); }
+html.dark .workspace-icon-button:hover { border-color: var(--border); background: rgba(22, 27, 34, 0.82); color: var(--foreground); }
+html.dark .workspace-search { background: rgba(22, 27, 34, 0.72); }
+html.dark .workspace-search:hover { border-color: rgba(76, 142, 247, 0.5); box-shadow: 0 5px 18px rgba(0, 0, 0, 0.15); }
+html.dark .workspace-account-trigger:hover { background: rgba(22, 27, 34, 0.85); }
+html.dark .workspace-account-menu { border-color: rgba(48, 54, 61, 0.9); background: rgba(22, 27, 34, 0.94); box-shadow: 0 20px 45px rgba(0, 0, 0, 0.25); }
+html.dark .workspace-shell main > div > div > header,
+html.dark .workspace-shell main > div > div > section.border,
+html.dark .workspace-shell main > div > div > section > .border,
+html.dark .workspace-shell main > div > div > section > div > .border {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+}
+html.dark .workspace-shell table thead { background: rgba(48, 54, 61, 0.52); }
+html.dark .workspace-shell .border-dashed { background: rgba(22, 27, 34, 0.65); }
+
+html.dark .dashboard-welcome,
+html.dark .dashboard-live-strip,
+html.dark .dashboard-panel,
+html.dark .dashboard-data-card {
+  background: rgba(22, 27, 34, 0.78);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+}
+html.dark .dashboard-welcome { background: linear-gradient(118deg, rgba(22,27,34,.92), rgba(33,38,45,.72)); }
+
 .workspace-shell .font-mono {
   font-family: 'DM Sans', system-ui, sans-serif;
   letter-spacing: normal;

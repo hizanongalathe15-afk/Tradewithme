@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import ConfirmDialog from './ConfirmDialog';
 import {
@@ -140,15 +140,28 @@ export default function Layout({ children }: { children: ReactNode }) {
             <ThemeToggle />
             <div className="relative" ref={accountRef}>
               <button type="button" onClick={() => setAccountOpen((open) => !open)} className="workspace-account-trigger" aria-expanded={accountOpen}>
-                <div className="grid h-8 w-8 place-items-center rounded-full bg-[color:var(--primary)] text-xs font-bold text-[color:var(--primary-foreground)]">{initial}</div>
+                {user?.avatar_url ? (
+                  <img src={user.avatar_url} alt="Avatar" className="h-8 w-8 rounded-full object-cover" />
+                ) : (
+                  <div className="grid h-8 w-8 place-items-center rounded-full bg-[color:var(--primary)] text-xs font-bold text-[color:var(--primary-foreground)]">{initial}</div>
+                )}
                 <span className="hidden max-w-32 truncate text-sm font-medium sm:block">{userName}</span>
                 <ChevronDown className={`hidden h-4 w-4 text-[color:var(--muted-foreground)] transition-transform sm:block ${accountOpen ? 'rotate-180' : ''}`} />
               </button>
               {accountOpen && (
                 <div className="workspace-account-menu">
                   <div className="border-b border-[color:var(--border)] px-4 pb-3">
-                    <p className="font-semibold text-[color:var(--foreground)]">{userName}</p>
-                    <p className="mt-0.5 truncate text-xs text-[color:var(--muted-foreground)]">{user?.email || 'Trading account'}</p>
+                    <div className="flex items-center gap-3">
+                      {user?.avatar_url ? (
+                        <img src={user.avatar_url} alt="Avatar" className="h-10 w-10 rounded-full object-cover" />
+                      ) : (
+                        <div className="grid h-10 w-10 place-items-center rounded-full bg-[color:var(--primary)] text-sm font-bold text-[color:var(--primary-foreground)]">{initial}</div>
+                      )}
+                      <div>
+                        <p className="font-semibold text-[color:var(--foreground)]">{userName}</p>
+                        <p className="mt-0.5 truncate text-xs text-[color:var(--muted-foreground)]">{user?.email || 'Trading account'}</p>
+                      </div>
+                    </div>
                     <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-[color:var(--profit)]"><span className="h-1.5 w-1.5 rounded-full bg-[color:var(--profit)]" /> Active session</p>
                   </div>
                   <div className="space-y-1 p-2">

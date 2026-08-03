@@ -28,6 +28,7 @@ import {
   Target,
   Wallet,
   X,
+  Maximize2,
 } from 'lucide-react';
 import api from '../lib/api';
 import { apiUrl } from '../lib/config';
@@ -35,6 +36,7 @@ import type { AccountInfo, Deal, LiveStatus, Mt5Connection, RiskMetrics, Summary
 import { useAuth } from '../lib/AuthContext';
 import { useNotifications } from '../lib/NotificationContext';
 import Logo from '../components/Logo';
+import ChartModal from '../components/ChartModal';
 import { formatWithTimezone, getPreferredTimeZone, setPreferredTimeZone } from '../lib/timezone';
 
 const money = (value = 0) =>
@@ -64,6 +66,8 @@ export default function Dashboard() {
   const [lastRefresh, setLastRefresh] = useState<Date | null>(null);
   const [notice, setNotice] = useState('Loading your trading data…');
   const [filter, setFilter] = useState<Filter>('ALL');
+  const [pnlChartType, setPnlChartType] = useState<'bar' | 'area'>('bar');
+  const [chartModal, setChartModal] = useState<{ open: boolean; title: string; content: React.ReactNode }>({ open: false, title: '', content: null });
 
   const refresh = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -216,8 +220,9 @@ export default function Dashboard() {
   }, [deals, filter]);
 
   return (
-    <div>
-      {/* Header */}
+    <>
+      <div>
+        {/* Header */}
       <header className="mb-7 flex flex-col gap-4 border border-[color:var(--border)] bg-[color:var(--card)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <Logo size={40} />
@@ -371,7 +376,7 @@ export default function Dashboard() {
               {money(summary?.netProfit)}
             </div>
           </div>
-          <div className="p-4" style={{ height: 280 }}>
+          <div className="p-4 cursor-pointer" style={{ height: 280 }} onClick={() => setChartModal({ open: true, title: 'Equity trajectory', content: <EquityChartExpand data={chart} /> })}>
             {chart.length ? (
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={chart}>
@@ -433,18 +438,46 @@ export default function Dashboard() {
               ))}
             </div>
           </div>
-          <div className="p-4" style={{ height: 220 }}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={dailyPnl} margin={{ top: 4, right: 4, bottom: 0, left: -8 }}>
-                <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
-                <XAxis dataKey="date" tick={{ fontSize: 10, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
-                <YAxis tickFormatter={(v) => `$${v}`} tick={{ fontSize: 10, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
-                <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(v) => fmtDollar(Number(v))} />
-                <Bar dataKey="pnl" radius={[1, 1, 0, 0]} isAnimationActive animationDuration={450} animationEasing="ease-out">
-                  {dailyPnl.map((d, i) => <Cell key={i} fill={d.pnl >= 0 ? 'var(--profit)' : 'var(--loss)'} />)}
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+          <div className="mb-2 flex items-center justify-between">
+            <div>
+              <span className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">P&L Performance</span>
+              <p className="text-[10px] text-[color:var(--muted-foreground)]">Daily profit/loss trend</p>
+            </div>
+            <div className="flex rounded-lg border border-[color:var(--border)] p-[2px]">
+              <button onClick={() => setPnlChartType('bar')} className={`px-2.5 py-1 text-[11px] font-mono transition-colors ${pnlChartType === 'bar' ? 'bg-[color:var(--primary)] text-[color:var(--primary-foreground)]' : 'text-[color:var(--muted-foreground)] hover:text-[color:var(--foreground)]'}`}>Bar</button>
+              <button onClick={() => setPnlChartType('area')} className={`px-2.5 py-1 text-[11px] font-mono transition-colors ${pnlChartType === 'area' ? 'bg-[color:var(--primary)] text-[color:var(--primary-foreground)]' : 'text-[color:var(--muted-foreground)] hover:text-[color:var(--foreground)]'}`}>Area</button>
+            </div>
+          </div>
+          <div className="p-4 cursor-pointer" style={{ height: 220 }} onClick={() => setChartModal({ open: true, title: 'P&L Performance', content: <PnlChartExpand data={dailyPnl} chartType={pnlChartType} /> })}>
+            {pnlChartType === 'bar' ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={dailyPnl} margin={{ top: 4, right: 4, bottom: 0, left: -8 }}>
+                  <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
+                  <XAxis dataKey="date" tick={{ fontSize: 10, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
+                  <YAxis tickFormatter={(v) => `$${v}`} tick={{ fontSize: 10, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
+                  <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(v) => fmtDollar(Number(v))} />
+                  <Bar dataKey="pnl" radius={[1, 1, 0, 0]} isAnimationActive animationDuration={450} animationEasing="ease-out">
+                    {dailyPnl.map((d, i) => <Cell key={i} fill={d.pnl >= 0 ? 'var(--profit)' : 'var(--loss)'} />)}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={dailyPnl}>
+                  <defs>
+                    <linearGradient id="pnl-area" x1="0" x2="0" y1="0" y2="1">
+                      <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.2} />
+                      <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
+                  <XAxis dataKey="date" tick={{ fontSize: 10, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
+                  <YAxis tickFormatter={(v) => `$${v}`} tick={{ fontSize: 10, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
+                  <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(v) => fmtDollar(Number(v))} />
+                  <Area type="monotone" dataKey="pnl" stroke="var(--primary)" strokeWidth={2} fill="url(#pnl-area)" isAnimationActive animationDuration={500} animationEasing="ease-out" />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
 
@@ -490,19 +523,19 @@ export default function Dashboard() {
               <p className="mt-1 text-xs text-[color:var(--muted-foreground)]">Closed-position result by market</p>
             </div>
           </div>
-          <div className="divide-y divide-[color:var(--border)]">
+          <div style={{ height: 260 }} className="p-4">
             {summary?.bySymbol?.length ? (
-              summary.bySymbol.slice(0, 5).map((item) => (
-                <div key={item.symbol} className="flex items-center justify-between px-4 py-3 hover:bg-[color:var(--secondary)] transition-colors">
-                  <div>
-                    <div className="font-mono text-sm text-[color:var(--foreground)]">{item.symbol}</div>
-                    <div className="mt-1 text-xs font-mono text-[color:var(--muted-foreground)]">
-                      {item.trades} trades · {item.wins} winners
-                    </div>
-                  </div>
-                  <div className={`font-mono font-semibold ${item.net >= 0 ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`}>{fmtDollar(item.net)}</div>
-                </div>
-              ))
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={summary.bySymbol} layout="vertical" margin={{ top: 4, right: 4, bottom: 0, left: -8 }}>
+                  <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" horizontal={false} />
+                  <XAxis type="number" tickFormatter={(v) => `$${v}`} tick={{ fontSize: 10, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
+                  <YAxis dataKey="symbol" type="category" tick={{ fontSize: 10, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} width={60} />
+                  <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(v: any, name: any) => [name === 'net' ? fmtDollar(Number(v)) : String(v), name === 'net' ? 'Net P&L' : name]} />
+                  <Bar dataKey="net" radius={[0, 2, 2, 0]} isAnimationActive animationDuration={500} animationEasing="ease-out">
+                    {summary.bySymbol.map((entry) => <Cell key={entry.symbol} fill={entry.net >= 0 ? 'var(--profit)' : 'var(--loss)'} />)}
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
             ) : (
               <div className="p-4"><Empty label="No closed symbol data yet." /></div>
             )}
@@ -604,6 +637,11 @@ export default function Dashboard() {
         </div>
       </section>
     </div>
+
+    <ChartModal open={chartModal.open} title={chartModal.title} onClose={() => setChartModal({ ...chartModal, open: false })}>
+      {chartModal.content}
+    </ChartModal>
+    </>
   );
 }
 
@@ -687,5 +725,61 @@ function Empty({ label }: { label: string }) {
     <div className="grid min-h-28 place-items-center border border-dashed border-[color:var(--border)] p-5 text-center text-sm text-[color:var(--muted-foreground)]">
       {label}
     </div>
+  );
+}
+
+function EquityChartExpand({ data }: { data: { label: string; equity: number }[] }) {
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <AreaChart data={data}>
+        <defs>
+          <linearGradient id="equity-expand" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.3} />
+            <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
+        <XAxis dataKey="label" tick={{ fill: 'var(--muted-foreground)', fontSize: 12, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
+        <YAxis tickFormatter={(value) => `$${value}`} tick={{ fill: 'var(--muted-foreground)', fontSize: 12, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
+        <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 14 }} formatter={(value) => money(Number(value))} />
+        <Area type="monotone" dataKey="equity" stroke="var(--primary)" strokeWidth={2.5} fill="url(#equity-expand)" isAnimationActive animationDuration={500} animationEasing="ease-out" />
+      </AreaChart>
+    </ResponsiveContainer>
+  );
+}
+
+function PnlChartExpand({ data, chartType = 'bar' }: { data: { date: string; pnl: number }[]; chartType?: 'bar' | 'area' }) {
+  if (chartType === 'area') {
+    return (
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={data}>
+          <defs>
+            <linearGradient id="pnl-expand" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.3} />
+              <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
+          <XAxis dataKey="date" tick={{ fontSize: 12, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
+          <YAxis tickFormatter={(v) => `$${v}`} tick={{ fontSize: 12, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
+          <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 14 }} formatter={(v) => fmtDollar(Number(v))} />
+          <Area type="monotone" dataKey="pnl" stroke="var(--primary)" strokeWidth={2.5} fill="url(#pnl-expand)" isAnimationActive animationDuration={500} animationEasing="ease-out" />
+        </AreaChart>
+      </ResponsiveContainer>
+    );
+  }
+
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: -8 }}>
+        <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
+        <XAxis dataKey="date" tick={{ fontSize: 12, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
+        <YAxis tickFormatter={(v) => `$${v}`} tick={{ fontSize: 12, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
+        <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 14 }} formatter={(v) => fmtDollar(Number(v))} />
+        <Bar dataKey="pnl" radius={[2, 2, 0, 0]} isAnimationActive animationDuration={500} animationEasing="ease-out">
+          {data.map((d, i) => <Cell key={i} fill={d.pnl >= 0 ? 'var(--profit)' : 'var(--loss)'} />)}
+        </Bar>
+      </BarChart>
+    </ResponsiveContainer>
   );
 }

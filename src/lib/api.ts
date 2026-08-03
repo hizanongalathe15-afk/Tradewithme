@@ -160,6 +160,27 @@ const api = {
     postJson<{ settings: Settings }>('/api/settings', settings),
   updateProfile: (profile: Partial<Profile>) =>
     patchJson<{ profile: Profile }>('/api/profile', profile),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    postJson<{ ok: boolean }>('/api/profile/password', { current_password: currentPassword, new_password: newPassword }),
+  uploadAvatar: async (file: File): Promise<{ avatarUrl: string }> => {
+    const token = await getBearerToken();
+    const form = new FormData();
+    form.append('file', file);
+    const res = await fetch(apiUrl('/api/profile/avatar'), {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || `Request failed: ${res.status}`);
+    }
+    return res.json();
+  },
+  deleteAvatar: () => deleteReq<{ ok: boolean }>('/api/profile/avatar'),
+  sessions: () => getJson<{ sessions: any[] }>('/api/sessions'),
+  revokeSession: (sessionId: string) => deleteReq<{ ok: boolean }>(`/api/sessions/${sessionId}`),
+  revokeAllSessions: () => deleteReq<{ ok: boolean }>('/api/sessions'),
 };
 
 export default api;

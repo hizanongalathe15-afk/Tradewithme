@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Check, Copy, Link2, Save, Settings as SettingsIcon, ShieldAlert, Trash2, User } from 'lucide-react';
+import { Activity, Check, Copy, Link2, Save, Settings as SettingsIcon, ShieldAlert, Trash2, User, Camera, Lock, Monitor, RefreshCw } from 'lucide-react';
 import api from '../lib/api';
 import type { Profile, Settings as SettingsType } from '../lib/types';
 import { useAuth } from '../lib/AuthContext';
@@ -23,6 +23,18 @@ export default function Settings() {
   const [confirmRevoke, setConfirmRevoke] = useState(false);
   const [shareBusy, setShareBusy] = useState(false);
   const [confirmSave, setConfirmSave] = useState(false);
+
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [passwordSuccess, setPasswordSuccess] = useState(false);
+  const [sessions, setSessions] = useState<any[]>([]);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [sessionError, setSessionError] = useState<string | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -113,6 +125,88 @@ export default function Settings() {
     }
   }
 
+  async function handleAvatarUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setAvatarBusy(true);
+    setAvatarError(null);
+    try {
+      const res = await api.uploadAvatar(file);
+      setProfile((p) => (p ? { ...p, avatar_url: res.avatarUrl } : p));
+      setAvatarFile(null);
+    } catch (err) {
+      setAvatarError(err instanceof Error ? err.message : 'Failed to upload avatar');
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
+  async function handleAvatarDelete() {
+    setAvatarBusy(true);
+    setAvatarError(null);
+    try {
+      await api.deleteAvatar();
+      setProfile((p) => (p ? { ...p, avatar_url: null } : p));
+    } catch (err) {
+      setAvatarError(err instanceof Error ? err.message : 'Failed to delete avatar');
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
+  async function handlePasswordChange(e: FormEvent) {
+    e.preventDefault();
+    setPasswordBusy(true);
+    setPasswordError(null);
+    setPasswordSuccess(false);
+    try {
+      await api.changePassword(currentPassword, newPassword);
+      setCurrentPassword('');
+      setNewPassword('');
+      setPasswordSuccess(true);
+      setTimeout(() => setPasswordSuccess(false), 3000);
+    } catch (err) {
+      setPasswordError(err instanceof Error ? err.message : 'Failed to change password');
+    } finally {
+      setPasswordBusy(false);
+    }
+  }
+
+  async function loadSessions() {
+    setSessionsLoading(true);
+    setSessionError(null);
+    try {
+      const res = await api.sessions();
+      setSessions(res.sessions);
+    } catch (err) {
+      setSessionError(err instanceof Error ? err.message : 'Failed to load sessions');
+    } finally {
+      setSessionsLoading(false);
+    }
+  }
+
+  async function handleRevokeSession(sessionId: string) {
+    try {
+      await api.revokeSession(sessionId);
+      setSessions((prev) => prev.filter((s) => s.id !== sessionId));
+    } catch (err) {
+      setSessionError(err instanceof Error ? err.message : 'Failed to revoke session');
+    }
+  }
+
+  async function handleRevokeAllSessions() {
+    try {
+      await api.revokeAllSessions();
+      await loadSessions();
+    } catch (err) {
+      setSessionError(err instanceof Error ? err.message : 'Failed to revoke sessions');
+    }
+  }
+
+  useEffect(() => {
+    loadSessions();
+  }, []);
+
   if (loading) {
     return <div className="grid min-h-[60vh] place-items-center font-mono text-[color:var(--muted-foreground)]">Loading settings…</div>;
   }
@@ -198,6 +292,177 @@ export default function Settings() {
                 disabled
                 className="w-full cursor-not-allowed border border-[color:var(--border)] bg-[color:var(--secondary)] px-4 py-2.5 text-sm text-[color:var(--muted-foreground)] outline-none"
               />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm text-[color:var(--muted-foreground)]">Display currency</label>
+              <input
+                list="currency-list"
+                value={(profile as any)?.display_currency || 'USD'}
+                onChange={(e) => setProfile((p: any) => (p ? { ...p, display_currency: e.target.value.toUpperCase() } : p))}
+                placeholder="Search currency (USD, EUR, GBP…)"
+                className="w-full border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-2.5 text-sm text-[color:var(--foreground)] outline-none focus:border-[color:var(--primary)]"
+              />
+              <datalist id="currency-list">
+                {['USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'CHF', 'NZD', 'SGD', 'HKD', 'ZAR', 'SEK', 'NOK', 'DKK', 'PLN', 'CZK', 'HUF', 'RON', 'BGN', 'HRK', 'TRY', 'MXN', 'BRL', 'ARS', 'CLP', 'COP', 'PEN', 'CNY', 'HKD', 'INR', 'IDR', 'THB', 'MYR', 'PHP', 'VND', 'KRW', 'TWD', 'RUB', 'UAH', 'KZT', 'AED', 'SAR', 'QAR', 'KWD', 'BHD', 'OMR', 'ILS', 'EGP', 'NGN', 'KES', 'GHS', 'XAU', 'XAG', 'XPT', 'BTC', 'ETH'].map((c) => (
+                  <option key={c} value={c} />
+                ))}
+              </datalist>
+            </div>
+          </div>
+        </section>
+
+        {/* Avatar */}
+        <section className="border border-[color:var(--border)] bg-[color:var(--card)] p-6">
+          <h2 className="mb-4 flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">
+            <Camera className="h-4 w-4 text-[color:var(--primary)]" />
+            Profile picture
+          </h2>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            <div
+              className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full border border-[color:var(--border)] bg-[color:var(--secondary)]"
+              onDragOver={(e) => { e.preventDefault(); e.currentTarget.classList.add('border-[color:var(--primary)]'); }}
+              onDragLeave={(e) => { e.currentTarget.classList.remove('border-[color:var(--primary)]'); }}
+              onDrop={(e) => {
+                e.preventDefault();
+                e.currentTarget.classList.remove('border-[color:var(--primary)]');
+                const file = e.dataTransfer.files?.[0];
+                if (file) {
+                  const dt = new DataTransfer();
+                  dt.items.add(file);
+                  handleAvatarUpload({ target: { files: dt.files } } as any);
+                }
+              }}
+            >
+              {profile?.avatar_url ? (
+                <img src={profile.avatar_url} alt="Avatar" className="h-full w-full object-cover" />
+              ) : (
+                <span className="text-lg font-semibold text-[color:var(--muted-foreground)]">
+                  {(profile?.display_name || user?.username || 'U')[0].toUpperCase()}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-col gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-2 border border-[color:var(--border)] px-4 py-2 text-sm font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]">
+                <Camera className="h-4 w-4" />
+                {avatarBusy ? 'Uploading…' : 'Choose image'}
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  className="hidden"
+                  onChange={handleAvatarUpload}
+                  disabled={avatarBusy}
+                />
+              </label>
+              {profile?.avatar_url && (
+                <button onClick={handleAvatarDelete} disabled={avatarBusy} className="inline-flex items-center gap-2 border border-[color:var(--loss)]/30 bg-[color:var(--loss)]/10 px-4 py-2 text-sm font-mono text-[color:var(--loss)] hover:bg-[color:var(--loss)]/20 disabled:opacity-50">
+                  <Trash2 className="h-4 w-4" />
+                  Remove
+                </button>
+              )}
+              {avatarError && <p className="text-xs text-[color:var(--loss)]">{avatarError}</p>}
+              <p className="text-xs text-[color:var(--muted-foreground)]">PNG, JPG, WEBP or GIF up to 2MB. Drag & drop supported on desktop.</p>
+            </div>
+          </div>
+        </section>
+
+        {/* Password */}
+        <section className="border border-[color:var(--border)] bg-[color:var(--card)] p-6">
+          <h2 className="mb-4 flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">
+            <Lock className="h-4 w-4 text-[color:var(--primary)]" />
+            Change password
+          </h2>
+          <form onSubmit={handlePasswordChange} className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-sm text-[color:var(--muted-foreground)]">Current password</label>
+              <input
+                type="password"
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+                required
+                minLength={10}
+                className="w-full border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-2.5 text-sm text-[color:var(--foreground)] outline-none focus:border-[color:var(--primary)]"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-sm text-[color:var(--muted-foreground)]">New password</label>
+              <input
+                type="password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                required
+                minLength={10}
+                className="w-full border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-2.5 text-sm text-[color:var(--foreground)] outline-none focus:border-[color:var(--primary)]"
+              />
+            </div>
+            <div className="sm:col-span-2 flex items-center gap-3">
+              <button type="submit" disabled={passwordBusy} className="inline-flex items-center gap-2 bg-[color:var(--primary)] px-4 py-2.5 text-sm font-mono text-[color:var(--primary-foreground)] hover:opacity-90 disabled:opacity-50">
+                <Lock className="h-4 w-4" />
+                {passwordBusy ? 'Updating…' : 'Update password'}
+              </button>
+              {passwordSuccess && <span className="text-sm font-mono text-[color:var(--profit)]">Password updated</span>}
+              {passwordError && <span className="text-sm font-mono text-[color:var(--loss)]">{passwordError}</span>}
+            </div>
+          </form>
+        </section>
+
+        {/* Active sessions */}
+        <section className="border border-[color:var(--border)] bg-[color:var(--card)] p-6">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">
+              <Monitor className="h-4 w-4 text-[color:var(--primary)]" />
+              Active sessions
+            </h2>
+            <button onClick={loadSessions} disabled={sessionsLoading} className="inline-flex items-center gap-1 border border-[color:var(--border)] px-3 py-1.5 text-xs font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)] disabled:opacity-40">
+              <RefreshCw className={`h-3.5 w-3.5 ${sessionsLoading ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+          </div>
+          {sessionError && <p className="mb-3 text-sm text-[color:var(--loss)]">{sessionError}</p>}
+          <div className="space-y-2">
+            {sessions.map((s) => (
+              <div key={s.id} className="flex flex-col gap-1 border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <div className="text-sm text-[color:var(--foreground)]">
+                    {s.userAgent || 'Unknown browser'} {s.current && <span className="text-xs text-[color:var(--primary)]">(current)</span>}
+                  </div>
+                  <div className="text-xs text-[color:var(--muted-foreground)]">
+                    {s.location} · {s.ip} · Last seen {new Date(s.last_seen_at).toLocaleString()}
+                  </div>
+                </div>
+                {!s.current && (
+                  <button onClick={() => handleRevokeSession(s.id)} className="inline-flex items-center gap-1 border border-[color:var(--loss)]/30 bg-[color:var(--loss)]/10 px-3 py-1.5 text-xs font-mono text-[color:var(--loss)] hover:bg-[color:var(--loss)]/20">
+                    Log out
+                  </button>
+                )}
+              </div>
+            ))}
+            {!sessions.length && <p className="text-sm text-[color:var(--muted-foreground)]">No active sessions.</p>}
+          </div>
+          {sessions.length > 1 && (
+            <button onClick={handleRevokeAllSessions} className="mt-3 inline-flex items-center gap-2 border border-[color:var(--loss)]/30 bg-[color:var(--loss)]/10 px-4 py-2 text-sm font-mono text-[color:var(--loss)] hover:bg-[color:var(--loss)]/20">
+              Log out all other sessions
+            </button>
+          )}
+        </section>
+
+        {/* Data & storage */}
+        <section className="border border-[color:var(--border)] bg-[color:var(--card)] p-6">
+          <h2 className="mb-4 flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">
+            <Activity className="h-4 w-4 text-[color:var(--primary)]" />
+            Data & storage
+          </h2>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="border border-[color:var(--border)] bg-[color:var(--background)] p-4">
+              <div className="text-xs text-[color:var(--muted-foreground)]">Account created</div>
+              <div className="mt-1 text-sm font-mono text-[color:var(--foreground)]">{user?.created_at ? new Date(user.created_at).toLocaleDateString() : '—'}</div>
+            </div>
+            <div className="border border-[color:var(--border)] bg-[color:var(--background)] p-4">
+              <div className="text-xs text-[color:var(--muted-foreground)]">Connections</div>
+              <div className="mt-1 text-sm font-mono text-[color:var(--foreground)]">{(profile as any)?.connections_count ?? '—'}</div>
+            </div>
+            <div className="border border-[color:var(--border)] bg-[color:var(--background)] p-4">
+              <div className="text-xs text-[color:var(--muted-foreground)]">Data retention</div>
+              <div className="mt-1 text-sm font-mono text-[color:var(--foreground)]">Unlimited</div>
             </div>
           </div>
         </section>

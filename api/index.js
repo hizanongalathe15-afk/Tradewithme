@@ -18,6 +18,8 @@ const {
   hashPassword,
   verifyPassword,
   signToken,
+  createSession,
+  validateSession,
 } = require('../lib/auth');
 const {
   generateApiKey,
@@ -95,8 +97,9 @@ function validPassword(password) {
     && /[^A-Za-z0-9]/.test(password);
 }
 
-function sessionPayload(user) {
+function sessionPayload(user, req, res) {
   const token = signToken(user);
+  const jti = createSession(user.id, token, req);
   return {
     access_token: token,
     token_type: 'Bearer',
@@ -266,7 +269,7 @@ async function handleSignup(req, res, ip) {
     });
 
     // Return session
-    return sendJson(res, sessionPayload(user), 201);
+    return sendJson(res, sessionPayload(user, req, res), 201);
   } catch (err) {
     console.error('signup failed:', err.message);
     return sendError(res, new Error('Could not create your account. Please try again.'), 500);
@@ -296,7 +299,7 @@ async function handleLogin(req, res, ip) {
       return sendError(res, new Error('Incorrect username or password.'), 401);
     }
 
-    const payload = sessionPayload(user);
+    const payload = sessionPayload(user, req, res);
 
     // Fire-and-forget audit log — it has its own error handling and
     // should not delay the login response.
@@ -418,6 +421,10 @@ function serializeProfile(profile) {
     display_name: profile.displayName,
     timezone: profile.timezone,
     accent_color: profile.accentColor,
+    avatar_url: profile.avatarUrl,
+    bio: profile.bio,
+    trading_experience: profile.tradingExperience,
+    risk_tolerance: profile.riskTolerance,
     updated_at: profile.updatedAt,
   };
 }
@@ -481,8 +488,11 @@ async function handleMe(req, res, user) {
     sendJson(res, {
       user: {
         id: user.sub,
+        username: user.username,
+        display_name: user.displayName,
         email: user.username ? `${user.username}@${USERNAME_EMAIL_DOMAIN}` : null,
         created_at: user.createdAt || null,
+        avatar_url: user.avatarUrl,
       },
       profile: serializeProfile(profileData),
       connections: (connections || []).map(serializeConnection),
@@ -1259,6 +1269,9 @@ async function handleUpdateProfile(req, res, user) {
   if (body.display_name !== undefined) data.displayName = String(body.display_name).slice(0, 100).trim() || 'Trader';
   if (body.timezone !== undefined) data.timezone = String(body.timezone).slice(0, 64).trim() || 'UTC';
   if (body.accent_color !== undefined) data.accentColor = String(body.accent_color).slice(0, 32).trim() || null;
+  if (body.bio !== undefined) data.bio = String(body.bio).slice(0, 500).trim() || null;
+  if (body.trading_experience !== undefined) data.tradingExperience = String(body.trading_experience).slice(0, 32).trim() || null;
+  if (body.risk_tolerance !== undefined) data.riskTolerance = String(body.risk_tolerance).slice(0, 32).trim() || null;
 
   try {
     const profile = await prisma.profile.update({
@@ -1272,9 +1285,259 @@ async function handleUpdateProfile(req, res, user) {
   }
 }
 
-// ---------------------------------------------------------------------
-// MT5 endpoints (connection-key auth)
-// ---------------------------------------------------------------------
+async function handleChangePassword(req, res, user) {
+  const prisma = getPrisma();
+  let body = {};
+  try {
+    body = await readBody(req);
+  } catch (err) {
+    return sendError(res, err, 422);
+  }
+
+  const currentPassword = String(body.current_password || '').trim();
+  const newPassword = String(body.new_password || '').trim();
+
+  if (!currentPassword || !newPassword) {
+    return sendError(res, new Error('Current password and new password are required'), 422);
+  }
+
+  if (newPassword.length < 10) {
+    return sendError(res, new Error('New password must be at least 10 characters'), 422);
+  }
+
+  try {
+    const account = await prisma.user.findUnique({
+      where: { id: user.sub },
+      select: { passwordHash: true },
+    });
+    if (!account) {
+      return sendError(res, new Error('Account not found'), 404);
+    }
+
+    const valid = await verifyPassword(currentPassword, account.passwordHash);
+    if (!valid) {
+      return sendError(res, new Error('Current password is incorrect'), 401);
+    }
+
+    const newHash = await hashPassword(newPassword);
+    await prisma.user.update({
+      where: { id: user.sub },
+      data: { passwordHash: newHash },
+    });
+
+    await auditLog({ userId: user.sub, action: 'password_changed', ip: clientIp(req) });
+    sendJson(res, { ok: true });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
+async function handleUploadAvatar(req, res, user) {
+  const prisma = getPrisma();
+
+  if (!req.headers['content-type']?.startsWith('multipart/form-data')) {
+    return sendError(res, new Error('Expected multipart/form-data'), 422);
+  }
+
+  const chunks = [];
+  for await (const chunk of req) {
+    chunks.push(chunk);
+  }
+  const buffer = Buffer.concat(chunks);
+
+  const contentType = req.headers['content-type'] || '';
+  const match = contentType.match(/boundary=(?:"([^"]+)"|([^\s;]+))/);
+  if (!match) {
+    return sendError(res, new Error('Missing multipart boundary'), 422);
+  }
+  const boundary = match[1] || match[2];
+  const boundaryBuffer = Buffer.from(`--${boundary}`);
+  const parts = buffer.split(boundaryBuffer);
+
+  let fileBuffer = null;
+  let filename = 'avatar';
+  for (const part of parts) {
+    const trimmed = part.toString();
+    if (trimmed.includes('Content-Disposition') && trimmed.includes('file')) {
+      const headerEnd = trimmed.indexOf('\r\n\r\n');
+      if (headerEnd === -1) continue;
+      const headers = trimmed.slice(0, headerEnd);
+      const body = trimmed.slice(headerEnd + 4);
+      const nameMatch = headers.match(/name="([^"]+)"/);
+      if (nameMatch && nameMatch[1] === 'file') {
+        fileBuffer = Buffer.from(body);
+        const fnameMatch = headers.match(/filename="([^"]+)"/);
+        if (fnameMatch) filename = fnameMatch[1];
+      }
+    }
+  }
+
+  if (!fileBuffer) {
+    return sendError(res, new Error('No file uploaded'), 422);
+  }
+
+  if (fileBuffer.length > 2 * 1024 * 1024) {
+    return sendError(res, new Error('File must be under 2MB'), 422);
+  }
+
+  const allowed = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+  // We can't determine mime reliably from buffer alone without a library,
+  // so we rely on the original filename extension as a best-effort check.
+  const ext = filename.split('.').pop()?.toLowerCase();
+  if (!['png', 'jpg', 'jpeg', 'webp', 'gif'].includes(ext || '')) {
+    return sendError(res, new Error('Unsupported image format. Use PNG, JPG, WEBP or GIF'), 422);
+  }
+
+  try {
+    const storedPath = `/avatars/${user.sub}-${Date.now()}.${ext}`;
+    const fullPath = `${process.cwd()}/public${storedPath}`;
+    const dir = require('path').dirname(fullPath);
+    require('fs').mkdirSync(dir, { recursive: true });
+    require('fs').writeFileSync(fullPath, fileBuffer);
+
+    await prisma.profile.update({
+      where: { id: user.sub },
+      data: { avatarUrl: storedPath },
+    });
+    await prisma.user.update({
+      where: { id: user.sub },
+      data: { avatarUrl: storedPath },
+    });
+
+    await auditLog({ userId: user.sub, action: 'avatar_uploaded', detail: { path: storedPath }, ip: clientIp(req) });
+    sendJson(res, { avatarUrl: storedPath });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
+async function handleDeleteAvatar(req, res, user) {
+  const prisma = getPrisma();
+  try {
+    const profile = await prisma.profile.findUnique({
+      where: { id: user.sub },
+      select: { avatarUrl: true },
+    });
+
+    if (profile?.avatarUrl) {
+      const fullPath = `${process.cwd()}/public${profile.avatarUrl}`;
+      try { require('fs').unlinkSync(fullPath); } catch {}
+    }
+
+    await prisma.profile.update({
+      where: { id: user.sub },
+      data: { avatarUrl: null },
+    });
+    await prisma.user.update({
+      where: { id: user.sub },
+      data: { avatarUrl: null },
+    });
+
+    await auditLog({ userId: user.sub, action: 'avatar_deleted', ip: clientIp(req) });
+    sendJson(res, { ok: true });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
+async function handleListSessions(req, res, user) {
+  const prisma = getPrisma();
+  try {
+    const sessions = await prisma.session.findMany({
+      where: { userId: user.sub, revoked: false },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        tokenJti: true,
+        ipAddress: true,
+        userAgent: true,
+        location: true,
+        createdAt: true,
+        lastSeenAt: true,
+        expiresAt: true,
+      },
+    });
+
+    const auth = req.headers.authorization || '';
+    const currentToken = auth.startsWith('Bearer ') ? auth.slice(7) : null;
+    let currentJti = null;
+    try {
+      const decoded = require('jsonwebtoken').verify(currentToken, require('../lib/auth').JWT_SECRET());
+      currentJti = decoded?.jti;
+    } catch {}
+
+    const items = sessions.map((s) => ({
+      id: s.id,
+      jti: s.tokenJti,
+      ip: s.ipAddress,
+      userAgent: s.userAgent,
+      location: s.location || 'Unknown',
+      created_at: s.createdAt,
+      last_seen_at: s.lastSeenAt,
+      expires_at: s.expiresAt,
+      current: s.tokenJti === currentJti,
+    }));
+
+    sendJson(res, { sessions: items });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
+async function handleDeleteSession(req, res, user, sessionId) {
+  const prisma = getPrisma();
+  try {
+    const session = await prisma.session.findFirst({
+      where: { id: sessionId, userId: user.sub },
+    });
+    if (!session) {
+      return sendError(res, new Error('Session not found'), 404);
+    }
+
+    await prisma.session.update({
+      where: { id: session.id },
+      data: { revoked: true },
+    });
+
+    await auditLog({ userId: user.sub, action: 'session_revoked', detail: { session_id: session.id }, ip: clientIp(req) });
+    sendJson(res, { ok: true });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
+async function handleDeleteAllSessions(req, res, user) {
+  const prisma = getPrisma();
+  try {
+    const auth = req.headers.authorization || '';
+    const currentToken = auth.startsWith('Bearer ') ? auth.slice(7) : null;
+    let currentJti = null;
+    try {
+      const decoded = require('jsonwebtoken').verify(currentToken, require('../lib/auth').JWT_SECRET());
+      currentJti = decoded?.jti;
+    } catch {}
+
+    const currentSession = await prisma.session.findFirst({
+      where: { userId: user.sub, tokenJti: currentJti },
+    });
+
+    await prisma.session.updateMany({
+      where: {
+        userId: user.sub,
+        revoked: false,
+        ...(currentSession ? { id: { not: currentSession.id } } : {}),
+      },
+      data: { revoked: true },
+    });
+
+    await auditLog({ userId: user.sub, action: 'all_sessions_revoked', ip: clientIp(req) });
+    sendJson(res, { ok: true });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
+async function handleUpdateProfile(req, res, user) {
 
 async function handleMt5Deal(req, res) {
   const connectionId = req.headers['x-connection-id'] || req.headers['x_connection_id'];
@@ -1614,6 +1877,13 @@ async function handler(req, res) {
   if (req.method === 'GET' && p === '/api/settings') return handleGetSettings(req, res, user);
   if (req.method === 'POST' && p === '/api/settings') return handleUpdateSettings(req, res, user);
   if (req.method === 'PATCH' && p === '/api/profile') return handleUpdateProfile(req, res, user);
+  if (req.method === 'POST' && p === '/api/profile/password') return handleChangePassword(req, res, user);
+  if (req.method === 'POST' && p === '/api/profile/avatar') return handleUploadAvatar(req, res, user);
+  if (req.method === 'DELETE' && p === '/api/profile/avatar') return handleDeleteAvatar(req, res, user);
+  if (req.method === 'GET' && p === '/api/sessions') return handleListSessions(req, res, user);
+  if (req.method === 'DELETE' && p === '/api/sessions') return handleDeleteAllSessions(req, res, user);
+  const sessionMatch = p.match(/^\/api\/sessions\/([^/]+)$/);
+  if (req.method === 'DELETE' && sessionMatch) return handleDeleteSession(req, res, user, sessionMatch[1]);
 
   res.statusCode = 404;
   res.end('Not found');
