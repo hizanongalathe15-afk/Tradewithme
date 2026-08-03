@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+  Area,
+  AreaChart,
   Bar,
   BarChart,
   CartesianGrid,
   Cell,
   ComposedChart,
   Line,
-  LineChart,
+  Legend,
+  Label,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -23,6 +26,14 @@ import { useCurrency } from '../lib/CurrencyContext';
 import type { AccountInfo, AdvancedStats, RiskMetrics, SymbolAnalysis, TimeAnalysis } from '../lib/types';
 
 const pct = (value = 0) => `${value.toFixed(1)}%`;
+const chartTooltipStyle = {
+  background: 'var(--card)',
+  border: '1px solid var(--border)',
+  borderRadius: 10,
+  boxShadow: '0 16px 36px rgba(0,0,0,.22)',
+  fontFamily: 'JetBrains Mono',
+  fontSize: 12,
+};
 
 export function buildDistributionBins(values: number[]) {
   const bins = [
@@ -89,7 +100,7 @@ export default function Analytics() {
   const monthlyData = useMemo(() => time?.monthly || [], [time]);
   const dayOfWeek = useMemo(() => time?.dayOfWeek || [], [time]);
   const symbolPie = useMemo(
-    () => (symbols?.symbols || []).map((s) => ({ name: s.symbol, value: Math.max(0, s.net) })),
+    () => (symbols?.symbols || []).filter((s) => s.net !== 0).map((s) => ({ name: s.symbol, value: Math.abs(s.net), net: s.net })),
     [symbols]
   );
   const equityTrend = useMemo(() => {
@@ -175,14 +186,18 @@ export default function Analytics() {
         <ChartCard title="Daily P/L" subtitle="Net profit per day" icon={CalendarDays}>
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={dailyData}>
+              <defs>
+                <linearGradient id="daily-profit" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#5eead4" /><stop offset="1" stopColor="#059669" /></linearGradient>
+                <linearGradient id="daily-loss" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#fb7185" /><stop offset="1" stopColor="#e11d48" /></linearGradient>
+              </defs>
               <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
               <XAxis dataKey="date" tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} minTickGap={30} />
               <YAxis tickFormatter={(v) => `$${v}`} tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} width={60} />
               <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.65} />
-              <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(v) => money(Number(v))} />
-              <Bar dataKey="profit" radius={[1, 1, 0, 0]}>
+              <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: 'var(--secondary)' }} formatter={(v) => money(Number(v))} />
+              <Bar dataKey="profit" radius={[6, 6, 2, 2]} maxBarSize={42}>
                 {dailyData.map((d, i) => (
-                  <Cell key={i} fill={d.profit >= 0 ? 'var(--profit)' : 'var(--loss)'} />
+                  <Cell key={i} fill={d.profit >= 0 ? 'url(#daily-profit)' : 'url(#daily-loss)'} />
                 ))}
               </Bar>
             </BarChart>
@@ -193,14 +208,18 @@ export default function Analytics() {
         <ChartCard title="Monthly performance" subtitle="Month-by-month breakdown" icon={Gauge}>
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={monthlyData}>
+              <defs>
+                <linearGradient id="monthly-profit" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#a78bfa" /><stop offset="1" stopColor="#6d28d9" /></linearGradient>
+                <linearGradient id="monthly-loss" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#fb7185" /><stop offset="1" stopColor="#e11d48" /></linearGradient>
+              </defs>
               <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
               <XAxis dataKey="month" tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} minTickGap={20} />
               <YAxis tickFormatter={(v) => `$${v}`} tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} width={60} />
               <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.65} />
-              <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(v) => money(Number(v))} />
-              <Bar dataKey="profit" radius={[1, 1, 0, 0]}>
+              <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: 'var(--secondary)' }} formatter={(v) => money(Number(v))} />
+              <Bar dataKey="profit" radius={[6, 6, 2, 2]} maxBarSize={54}>
                 {monthlyData.map((d, i) => (
-                  <Cell key={i} fill={d.profit >= 0 ? 'var(--primary)' : 'var(--loss)'} />
+                  <Cell key={i} fill={d.profit >= 0 ? 'url(#monthly-profit)' : 'url(#monthly-loss)'} />
                 ))}
               </Bar>
             </BarChart>
@@ -211,14 +230,15 @@ export default function Analytics() {
         <ChartCard title="Best hours" subtitle="Profit by hour of day (UTC)" icon={Clock}>
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={hourlyData}>
+              <defs><linearGradient id="hourly-profit" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#60a5fa"/><stop offset="1" stopColor="#2563eb"/></linearGradient><linearGradient id="hourly-loss" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#fb7185"/><stop offset="1" stopColor="#e11d48"/></linearGradient></defs>
               <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
               <XAxis dataKey="hour" tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
               <YAxis tickFormatter={(v) => `$${v}`} tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} width={60} />
               <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.65} />
-              <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(v) => money(Number(v))} />
-              <Bar dataKey="profit" radius={[1, 1, 0, 0]}>
+              <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: 'var(--secondary)' }} formatter={(v) => money(Number(v))} />
+              <Bar dataKey="profit" radius={[5, 5, 2, 2]} maxBarSize={28}>
                 {hourlyData.map((d, i) => (
-                  <Cell key={i} fill={d.profit >= 0 ? 'var(--primary)' : 'var(--loss)'} />
+                  <Cell key={i} fill={d.profit >= 0 ? 'url(#hourly-profit)' : 'url(#hourly-loss)'} />
                 ))}
               </Bar>
             </BarChart>
@@ -229,14 +249,15 @@ export default function Analytics() {
         <ChartCard title="Day of week" subtitle="Profit by weekday" icon={CalendarDays}>
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={dayOfWeek}>
+              <defs><linearGradient id="weekday-profit" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#5eead4"/><stop offset="1" stopColor="#0891b2"/></linearGradient><linearGradient id="weekday-loss" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#fb7185"/><stop offset="1" stopColor="#be123c"/></linearGradient></defs>
               <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
               <XAxis dataKey="day" tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
               <YAxis tickFormatter={(v) => `$${v}`} tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} width={60} />
               <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.65} />
-              <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(v) => money(Number(v))} />
-              <Bar dataKey="profit" radius={[1, 1, 0, 0]}>
+              <Tooltip contentStyle={chartTooltipStyle} cursor={{ fill: 'var(--secondary)' }} formatter={(v) => money(Number(v))} />
+              <Bar dataKey="profit" radius={[6, 6, 2, 2]} maxBarSize={46}>
                 {dayOfWeek.map((d, i) => (
-                  <Cell key={i} fill={d.profit >= 0 ? 'var(--profit)' : 'var(--loss)'} />
+                  <Cell key={i} fill={d.profit >= 0 ? 'url(#weekday-profit)' : 'url(#weekday-loss)'} />
                 ))}
               </Bar>
             </BarChart>
@@ -250,12 +271,17 @@ export default function Analytics() {
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
-                <Pie data={symbolPie} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={90} label={(e) => e.name}>
+                <defs>
+                  <filter id="pie-depth" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="8" stdDeviation="6" floodOpacity="0.28" /></filter>
+                </defs>
+                <Pie data={symbolPie} dataKey="value" nameKey="name" cx="42%" cy="50%" innerRadius={56} outerRadius={92} paddingAngle={4} cornerRadius={7} stroke="var(--card)" strokeWidth={2} filter="url(#pie-depth)">
                   {symbolPie.map((_, i) => (
                     <Cell key={i} fill={['var(--primary)', '#a78bfa', 'var(--profit)', '#fbbf24', '#f472b6', '#60a5fa'][i % 6]} />
                   ))}
+                  <Label value={`${symbolPie.length}`} position="center" fill="var(--foreground)" fontSize={22} fontWeight={700} />
                 </Pie>
-                <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(v) => money(Number(v))} />
+                <Tooltip contentStyle={chartTooltipStyle} formatter={(_v, _name, item) => money(Number(item?.payload?.net ?? 0))} />
+                <Legend layout="vertical" verticalAlign="middle" align="right" iconType="circle" wrapperStyle={{ fontSize: 11, fontFamily: 'JetBrains Mono', maxWidth: '42%' }} />
               </PieChart>
             </ResponsiveContainer>
           </div>
@@ -289,14 +315,17 @@ export default function Analytics() {
         <ChartCard title="Equity progression" subtitle="Cumulative daily P/L from the last closed sessions" icon={TrendingUp}>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={equityTrend}>
+              <AreaChart data={equityTrend}>
+                <defs>
+                  <linearGradient id="equity-depth" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#8b5cf6" stopOpacity={0.42}/><stop offset="1" stopColor="#8b5cf6" stopOpacity={0}/></linearGradient>
+                </defs>
                 <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
                 <XAxis dataKey="date" tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} minTickGap={20} />
                 <YAxis tickFormatter={(v) => `$${v}`} tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} width={60} />
                 <ReferenceLine y={0} stroke="var(--muted-foreground)" strokeOpacity={0.65} />
-                <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(v) => money(Number(v))} />
-                <Line type="monotone" dataKey="cumulative" stroke="var(--primary)" strokeWidth={2} dot={false} />
-              </LineChart>
+                <Tooltip contentStyle={chartTooltipStyle} cursor={{ stroke: 'var(--primary)', strokeDasharray: '3 3' }} formatter={(v) => money(Number(v))} />
+                <Area type="monotone" dataKey="cumulative" stroke="#8b5cf6" strokeWidth={2.5} fill="url(#equity-depth)" dot={false} activeDot={{ r: 5, strokeWidth: 2 }} />
+              </AreaChart>
             </ResponsiveContainer>
           </div>
         </ChartCard>

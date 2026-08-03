@@ -9,6 +9,7 @@ import {
   Cell,
   Pie,
   PieChart,
+  Label,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -485,12 +486,13 @@ export default function Dashboard() {
             {pnlChartType === 'bar' ? (
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={dailyPnl} margin={{ top: 4, right: 4, bottom: 0, left: -8 }}>
+                  <defs><linearGradient id="dashboard-pnl-profit" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#5eead4"/><stop offset="1" stopColor="#059669"/></linearGradient><linearGradient id="dashboard-pnl-loss" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#fb7185"/><stop offset="1" stopColor="#e11d48"/></linearGradient></defs>
                   <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
                   <XAxis dataKey="date" tick={{ fontSize: 10, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
                   <YAxis tickFormatter={(v) => `$${v}`} tick={{ fontSize: 10, fontFamily: 'JetBrains Mono', fill: 'var(--muted-foreground)' }} axisLine={false} tickLine={false} />
                   <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(v) => { const n=Number(v); const a=new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(Math.abs(n)); return `${n>=0?"+":"-"}${a}`; }} />
-                  <Bar dataKey="pnl" radius={[1, 1, 0, 0]} isAnimationActive animationDuration={450} animationEasing="ease-out">
-                    {dailyPnl.map((d, i) => <Cell key={i} fill={d.pnl >= 0 ? 'var(--profit)' : 'var(--loss)'} />)}
+                  <Bar dataKey="pnl" radius={[6, 6, 2, 2]} maxBarSize={42} isAnimationActive animationDuration={450} animationEasing="ease-out">
+                    {dailyPnl.map((d, i) => <Cell key={i} fill={d.pnl >= 0 ? 'url(#dashboard-pnl-profit)' : 'url(#dashboard-pnl-loss)'} />)}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
@@ -593,10 +595,10 @@ export default function Dashboard() {
             >
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
-                  <Pie data={winLossData} cx="50%" cy="50%" innerRadius={50} outerRadius={72} dataKey="value" paddingAngle={2} isAnimationActive animationDuration={500}>
-                    {winLossData.map((d, i) => (
-                      <Cell key={i} fill={d.color} />
-                    ))}
+                  <defs><filter id="win-loss-depth" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="6" stdDeviation="5" floodOpacity="0.28" /></filter></defs>
+                  <Pie data={winLossData} cx="50%" cy="50%" innerRadius={48} outerRadius={74} dataKey="value" paddingAngle={4} cornerRadius={6} stroke="var(--card)" strokeWidth={2} filter="url(#win-loss-depth)" isAnimationActive animationDuration={650}>
+                    {winLossData.map((d, i) => <Cell key={i} fill={d.color} />)}
+                    <Label value={`${wins + losses}`} position="center" fill="var(--foreground)" fontSize={18} fontWeight={700} />
                   </Pie>
                   <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} />
                 </PieChart>
