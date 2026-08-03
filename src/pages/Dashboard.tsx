@@ -135,6 +135,9 @@ export default function Dashboard() {
       })),
     [summary]
   );
+  const pnlPositive = (summary?.netProfit || 0) >= 0;
+  const connected = status?.connected ?? false;
+
   const openPositionIds = useMemo(() => {
     const closingEntries = new Set(['OUT', 'INOUT', 'OUT_BY']);
     const positionGroups = new Map<number | null, boolean>();
