@@ -143,7 +143,7 @@ export function QrScanPanel({ onAuthenticated }: { onAuthenticated: (tokens: any
         Open Settings → Devices on your signed-in phone, show the QR, then scan it here. The other device must approve.
       </p>
 
-      <div className="relative mx-auto grid h-56 w-56 place-items-center overflow-hidden rounded-2xl border border-[color:var(--border)] bg-black/90 shadow-[0_18px_45px_rgba(0,0,0,0.25)]">
+      <div className="relative mx-auto grid h-72 w-72 place-items-center overflow-hidden rounded-2xl border border-[color:var(--border)] bg-black/90 shadow-[0_18px_45px_rgba(0,0,0,0.25)]">
         <video ref={videoRef} muted playsInline className="absolute inset-0 h-full w-full object-cover opacity-80" />
         {(status === 'scanning' || status === 'pending' || status === 'idle') && (
           <div className={`pointer-events-none absolute inset-x-4 top-4 h-0.5 animate-[qrScan_1.8s_linear_infinite] ${laserClass}`} />
@@ -294,7 +294,7 @@ export function ProfileQrHost() {
   }
 
   const qrSrc = qrPayload
-    ? `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(qrPayload)}`
+    ? `https://api.qrserver.com/v1/create-qr-code/?size=400x400&data=${encodeURIComponent(qrPayload)}`
     : '';
 
   const statusLabel = {
@@ -329,8 +329,8 @@ export function ProfileQrHost() {
 
       {qrSrc && (
         <div className="flex flex-col items-center gap-3 rounded-3xl border border-[color:var(--border)] bg-[color:var(--card)]/80 p-4 sm:flex-row sm:items-start">
-          <div className="relative grid h-56 w-56 place-items-center overflow-hidden rounded-2xl border border-[color:var(--border)] bg-white shadow-[0_20px_45px_rgba(15,23,42,0.16)]">
-            <img src={qrSrc} alt="Device login QR" className="h-48 w-48" />
+          <div className="relative grid h-72 w-72 place-items-center overflow-hidden rounded-2xl border border-[color:var(--border)] bg-white shadow-[0_20px_45px_rgba(15,23,42,0.16)]">
+            <img src={qrSrc} alt="Device login QR" className="h-64 w-64" />
             <div
               className={`pointer-events-none absolute inset-x-4 top-4 h-0.5 animate-[qrScan_2s_linear_infinite] ${
                 status === 'failed' || status === 'denied' ? 'bg-rose-500' : 'bg-emerald-500'
