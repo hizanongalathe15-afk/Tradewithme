@@ -1098,12 +1098,23 @@ async function handleMt5Deal(req, res) {
 
   const prisma = getPrisma();
 
+  // The validator returns snake_case keys (order_id, position_id), but the
+  // Prisma Deal model uses camelCase (orderId, positionId). Map them to the
+  // camelCase fields and drop the snake_case keys so Prisma can persist the row.
+  const dealData = {
+    ...validation.deal,
+    orderId: validation.deal.order_id,
+    positionId: validation.deal.position_id,
+  };
+  delete dealData.order_id;
+  delete dealData.position_id;
+
   try {
     await prisma.deal.create({
       data: {
         userId: auth.user.id,
         connectionId: auth.connection.connectionId,
-        ...validation.deal,
+        ...dealData,
       },
     });
   } catch (err) {
