@@ -19,7 +19,7 @@ input string InpConnectionId    = "";               // Connection ID from the da
 input string InpApiKey          = "";               // API key from the dashboard (e.g. tlk_...)
 input int    InpWebTimeoutMs    = 3000;             // WebRequest timeout (ms)
 input bool   InpSyncHistoryOnStart = true;          // Send account history when MT5/EA starts
-input int    InpHeartbeatSeconds = 30;              // Dashboard connection heartbeat
+input int    InpHeartbeatSeconds = 5;               // Dashboard connection heartbeat (seconds)
 
 //--- On-chart summary (legacy — off by default now that the dashboard exists)
 input group "=== Summary Display (legacy, on-chart) ==="
