@@ -245,63 +245,8 @@ export default function Dashboard() {
     <>
       <div>
         {/* Header */}
-      <header className="workspace-surface workspace-tactile mb-7 flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-3">
-          <Logo size={40} />
-          <div>
-            <div className="font-semibold tracking-tight text-[color:var(--foreground)]">
-              Welcome, {user?.display_name?.split(/\s+/)[0] || user?.username?.split(/[_\s]+/)[0] || 'Trader'}
-            </div>
-            <div className="text-xs font-mono text-[color:var(--muted-foreground)]">Your private MetaTrader 5 intelligence workspace · {getPreferredTimeZone(profileTimezone)}</div>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={`inline-flex items-center gap-2 border px-3 py-1.5 text-xs font-mono ${
-              connected
-                ? 'border-[color:var(--profit)] text-[color:var(--profit)]'
-                : 'border-[color:var(--loss)] text-[color:var(--loss)]'
-            }`}
-          >
-            <span className={`h-2 w-2 rounded-full ${connected ? 'bg-[color:var(--profit)] animate-pulse' : 'bg-[color:var(--loss)]'}`} />
-            {connected ? 'MT5 connected' : 'Awaiting MT5'}
-          </span>
-          <Link
-            to="/notifications"
-            className="relative border border-[color:var(--border)] p-2 text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]"
-            title="Alerts"
-          >
-            <Bell className="h-4 w-4" />
-            {unread > 0 && (
-              <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center bg-[color:var(--loss)] text-[10px] font-bold text-white">
-                {unread}
-              </span>
-            )}
-          </Link>
-          <button
-            onClick={requestNotifications}
-            className="border border-[color:var(--border)] p-2 text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]"
-            title="Enable desktop notifications"
-          >
-            <Bell className="h-4 w-4" />
-          </button>
-          <Link
-            to="/settings"
-            className="inline-flex items-center gap-2 border border-[color:var(--border)] px-3 py-2 text-xs font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]"
-            title="Share your trading journey"
-          >
-            <Link2 className="h-3.5 w-3.5" />
-            Share
-          </Link>
-          <button
-            onClick={() => refresh()}
-            className="inline-flex items-center gap-2 bg-[color:var(--primary)] px-3 py-2 text-xs font-mono text-[color:var(--primary-foreground)] hover:opacity-90"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
-        </div>
-      </header>
+
+      {/* Header follows */}
 
       {/* Live account — real balance & equity from MT5 heartbeats */}
       <section className="workspace-surface mb-6 p-5">
@@ -378,59 +323,159 @@ export default function Dashboard() {
         </div>
       </section>
 
-          <section className="mt-6 grid gap-3 xl:grid-cols-[.8fr_1.2fr]">
-            <div className="workspace-surface workspace-tactile">
-              <div className="flex items-center justify-between border-b border-[color:var(--border)] px-4 py-3">
-                <div>
-                  <h2 className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">MT5 trades</h2>
-                  <p className="mt-1 text-xs text-[color:var(--muted-foreground)]">Live positions and completed trade history are shown separately</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="flex border border-[color:var(--border)] text-xs font-mono">
-                    <button type="button" onClick={() => setActivityView('active')} className={`px-2.5 py-2 ${activityView === 'active' ? 'bg-[color:var(--primary)] text-[color:var(--primary-foreground)]' : 'text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]'}`}>Active ({activePositions.length})</button>
-                    <button type="button" onClick={() => setActivityView('history')} className={`border-l border-[color:var(--border)] px-2.5 py-2 ${activityView === 'history' ? 'bg-[color:var(--primary)] text-[color:var(--primary-foreground)]' : 'text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]'}`}>History</button>
-                  </div>
-                  <a
-                    href={apiUrl('/api/export.csv')}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      api.deals({ from: 0, to: 9999999999 })
-                        .then((d) => {
-                          const cols = ['ticket', 'time', 'symbol', 'type', 'entry', 'volume', 'price', 'profit', 'swap', 'commission', 'reason', 'comment'];
-                          const lines = [cols.join(',')];
-                          for (const r of d) {
-                            lines.push(
-                              cols
-                                .map((c) => {
-                                  const raw = (r as unknown as Record<string, unknown>)[c];
-                                  const v = raw === null || raw === undefined ? '' : String(raw);
-                                  return /[,"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
-                                })
-                                .join(',')
-                            );
-                          }
-                          const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
-                          const url = URL.createObjectURL(blob);
-                          const a = document.createElement('a');
-                          a.href = url;
-                          a.download = 'tradelog_export.csv';
-                          a.click();
-                          URL.revokeObjectURL(url);
-                        })
-                        .catch(() => {});
-                    }}
-                    className="inline-flex items-center gap-1.5 border border-[color:var(--border)] px-3 py-2 text-xs font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]"
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    Export
-                  </a>
-                </div>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[550px] text-left text-sm">
-                  <thead className="border-b border-[color:var(--border)] text-xs font-mono uppercase tracking-wider text-[color:var(--muted-foreground)]">
-                    <tr>
-        
+    {/* MT5 trades (moved under Live account) */}
+    <section className="mt-6">
+      <div className="workspace-surface workspace-tactile">
+        <div className="flex items-center justify-between border-b border-[color:var(--border)] px-4 py-3">
+          <div>
+            <h2 className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">MT5 trades</h2>
+            <p className="mt-1 text-xs text-[color:var(--muted-foreground)]">Live positions and completed trade history are shown separately</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="flex border border-[color:var(--border)] text-xs font-mono">
+              <button type="button" onClick={() => setActivityView('active')} className={`px-2.5 py-2 ${activityView === 'active' ? 'bg-[color:var(--primary)] text-[color:var(--primary-foreground)]' : 'text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]'}`}>Active ({activePositions.length})</button>
+              <button type="button" onClick={() => setActivityView('history')} className={`border-l border-[color:var(--border)] px-2.5 py-2 ${activityView === 'history' ? 'bg-[color:var(--primary)] text-[color:var(--primary-foreground)]' : 'text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]'}`}>History</button>
+            </div>
+          <a
+            href={apiUrl('/api/export.csv')}
+            onClick={(e) => {
+              e.preventDefault();
+              api.deals({ from: 0, to: 9999999999 })
+                .then((d) => {
+                  const cols = ['ticket', 'time', 'symbol', 'type', 'entry', 'volume', 'price', 'profit', 'swap', 'commission', 'reason', 'comment'];
+                  const lines = [cols.join(',')];
+                  for (const r of d) {
+                    lines.push(
+  cols
+    .map((c) => {
+      const raw = (r as unknown as Record<string, unknown>)[c];
+      const v = raw === null || raw === undefined ? '' : String(raw);
+      return /[,"\n]/.test(v) ? `"${v.replace(/"/g, '""') }"` : v;
+    })
+    .join(',')
+);
+                  }
+                  const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a');
+                  a.href = url;
+                  a.download = 'tradelog_export.csv';
+                  a.click();
+                  URL.revokeObjectURL(url);
+                })
+                .catch(() => {});
+            }}
+            className="inline-flex items-center gap-1.5 border border-[color:var(--border)] px-3 py-2 text-xs font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]"
+          >
+            <Download className="h-3.5 w-3.5" />
+            Export
+          </a>
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[550px] text-left text-sm">
+            <thead className="border-b border-[color:var(--border)] text-xs font-mono uppercase tracking-wider text-[color:var(--muted-foreground)]">
+              <tr>
+                <th className="px-4 py-2 font-medium">Market</th>
+                <th className="px-4 py-2 font-medium">Side</th>
+                <th className="px-4 py-2 font-medium">Volume</th>
+                <th className="px-4 py-2 font-medium">Time</th>
+                <th className="px-4 py-2 text-right font-medium">P&L</th>
+              </tr>
+            </thead>
+            <tbody>
+              {activityView === 'active' ? activePositions.map((position) => {
+                return (
+                  <tr key={position.ticket} className="border-b border-[color:var(--border)] hover:bg-[color:var(--secondary)] transition-colors">
+                    <td className="px-4 py-3 font-mono text-[color:var(--foreground)]">{position.symbol}</td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`text-xs font-mono px-1.5 py-0.5 border ${
+                          position.type === 'BUY'
+                            ? 'border-[color:var(--profit)] text-[color:var(--profit)]'
+                            : position.type === 'SELL'
+                            ? 'border-[color:var(--loss)] text-[color:var(--loss)]'
+                            : 'border-[color:var(--muted-foreground)] text-[color:var(--muted-foreground)]'
+                        }`}
+                      >
+                        {position.type}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 font-mono text-[color:var(--foreground)]">{position.volume}</td>
+                    <td className="px-4 py-3 text-xs font-mono text-[color:var(--muted-foreground)]">{position.time ? date(position.time, profileTimezone) : '—'}</td>
+                    <td className={`px-4 py-3 text-right font-mono font-semibold ${position.profit >= 0 ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`}>{fmtMt5Pnl(position.profit)}</td>
+                  </tr>
+                );
+              }) : filteredDeals.filter((deal) => !isDealOpen(deal)).map((deal) => {
+                const displayProfit = deal.profit || 0;
+                return (
+                  <tr key={`${deal.ticket}-${deal.time}`} className="border-b border-[color:var(--border)] hover:bg-[color:var(--secondary)] transition-colors">
+                    <td className="px-4 py-3 font-mono text-[color:var(--foreground)]">{deal.symbol}</td>
+                    <td className="px-4 py-3"><span className={`text-xs font-mono px-1.5 py-0.5 border ${deal.type?.startsWith('BUY') ? 'border-[color:var(--profit)] text-[color:var(--profit)]' : 'border-[color:var(--loss)] text-[color:var(--loss)]'}`}>{deal.type || 'UNKNOWN'}</span></td>
+                    <td className="px-4 py-3 font-mono text-[color:var(--foreground)]">{deal.volume}</td>
+                    <td className="px-4 py-3 text-xs font-mono text-[color:var(--muted-foreground)]">{date(deal.time, profileTimezone)}</td>
+                    <td className={`px-4 py-3 text-right font-mono font-semibold ${displayProfit >= 0 ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`}>{fmtMt5Pnl(displayProfit)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          {activityView === 'active' && !activePositions.length && <div className="p-4"><Empty label="No active MT5 positions right now." /></div>}
+          {activityView === 'history' && !deals.length && <div className="p-4"><Empty label="No historical deals received yet. MT5 will keep syncing even while this page is closed." /></div>}
+        </div>
+      </div>
+    </section>
+
+    <section className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="mb-1 text-xs font-mono uppercase tracking-[.2em] text-[color:var(--primary)]">Command center</p>
+          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl text-[color:var(--foreground)]">Your trading, in real time.</h1>
+          <p className="mt-2 text-sm text-[color:var(--muted-foreground)]">{notice}</p>
+        </div>
+        <div className="text-sm font-mono text-[color:var(--muted-foreground)]">
+          Last refresh <span className="text-[color:var(--foreground)]">{lastRefresh ? formatWithTimezone(lastRefresh, { hour: '2-digit', minute: '2-digit', second: '2-digit' }, profileTimezone) : '—'}</span>
+        </div>
+      </section>
+
+      {/* Metrics */}
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Metric icon={CircleDollarSign} label="Net P&L" value={fmtDollar(summary?.netProfit || 0)} detail={`${summary?.closedTrades || 0} closed positions`} positive={pnlPositive} onClick={() => goToDetail('pnl')} />
+        <Metric icon={Target} label="Win rate" value={`${(summary?.winRatePct || 0).toFixed(1)}%`} detail={`${summary?.profitFactor?.toFixed(2) || '0.00'} profit factor`} positive={(summary?.winRatePct || 0) >= 50} onClick={() => goToDetail('winrate')} />
+        <Metric icon={Wallet} label="Exposure" value={`${(risk?.totalExposure || 0).toFixed(2)} lots`} detail={`${money(risk?.totalRisk)} realized risk`} positive onClick={() => goToDetail('exposure')} />
+        <Metric icon={ShieldAlert} label="Value at risk" value={money(risk?.var95)} detail={`Expectancy ${money(summary?.expectancy)}/trade`} positive={false} onClick={() => goToDetail('var')} />
+      </section>
+
+      {/* Equity + Sync pulse */}
+      <section className="mt-6 grid gap-3 xl:grid-cols-[minmax(0,1.7fr)_minmax(300px,.7fr)]">
+        <div className="workspace-surface workspace-tactile">
+          <div className="flex items-start justify-between border-b border-[color:var(--border)] px-4 py-3">
+            <div>
+              <h2 className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">Equity trajectory</h2>
+              <p className="mt-1 text-xs text-[color:var(--muted-foreground)]">Cumulative net P&L from closed positions</p>
+            </div>
+            <div className={`flex items-center gap-1 text-sm font-mono font-semibold ${pnlPositive ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`}>
+              {pnlPositive ? <ArrowUpRight className="h-4 w-4" /> : <ArrowDownRight className="h-4 w-4" />}
+              {money(summary?.netProfit)}
+            </div>
+          </div>
+          <div className="p-4 cursor-pointer" style={{ height: 280 }} onClick={() => setChartModal({ open: true, title: 'Equity trajectory', content: <EquityChartExpand data={chart} /> })}>
+            {chart.length ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={chart}>
+                  <defs>
+                    <linearGradient id="equity" x1="0" x2="0" y1="0" y2="1">
+                      <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.2} />
+                      <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
+                  <XAxis dataKey="label" tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
+                  <YAxis domain={[0, 'auto']} tickFormatter={(value) => `$${value}`} tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
+                  <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(value) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(Number(value))} />
+                  <Area type="monotone" dataKey="equity" stroke="var(--primary)" strokeWidth={2} fill="url(#equity)" isAnimationActive animationDuration={500} animationEasing="ease-out" />
+                </AreaChart>
+              </ResponsiveContainer>
+            ) : (
               <Empty label="Your equity curve will appear after the first closed MT5 position syncs." />
             )}
           </div>
