@@ -325,6 +325,15 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if (req.method === 'POST' && p === '/api/heartbeat') {
+    let body = [];
+    req.on('data', (chunk) => body.push(chunk));
+    req.on('end', () => {
+      sendJson(res, { ok: true });
+    });
+    return;
+  }
+
   res.writeHead(404);
   res.end();
 });
