@@ -184,6 +184,14 @@ export default function AuthPage({ mode }: { mode: Mode }) {
     }
   }, [user, recoveryMode, isLogin, isSignup, authLoading, navigate]);
 
+  useEffect(() => {
+    const notice = sessionStorage.getItem('tradelogger:logout-notice');
+    if (notice) {
+      setInfo(notice);
+      sessionStorage.removeItem('tradelogger:logout-notice');
+    }
+  }, []);
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);

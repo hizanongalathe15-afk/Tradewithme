@@ -272,16 +272,54 @@ export default function Analytics() {
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
                 <defs>
-                  <filter id="pie-depth" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="8" stdDeviation="6" floodOpacity="0.28" /></filter>
+                  <filter id="pie-depth" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="10" stdDeviation="8" floodOpacity="0.32" /></filter>
+                  <linearGradient id="pie-primary" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#22d3ee" /><stop offset="1" stopColor="#4c8ef7" /></linearGradient>
+                  <linearGradient id="pie-purple" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#a78bfa" /><stop offset="1" stopColor="#7c3aed" /></linearGradient>
+                  <linearGradient id="pie-profit" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#34d399" /><stop offset="1" stopColor="#059669" /></linearGradient>
+                  <linearGradient id="pie-amber" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#fbbf24" /><stop offset="1" stopColor="#d97706" /></linearGradient>
+                  <linearGradient id="pie-pink" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#f472b6" /><stop offset="1" stopColor="#db2777" /></linearGradient>
+                  <linearGradient id="pie-blue" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#60a5fa" /><stop offset="1" stopColor="#2563eb" /></linearGradient>
                 </defs>
-                <Pie data={symbolPie} dataKey="value" nameKey="name" cx="42%" cy="50%" innerRadius={56} outerRadius={92} paddingAngle={4} cornerRadius={7} stroke="var(--card)" strokeWidth={2} filter="url(#pie-depth)">
+                <Pie data={symbolPie} dataKey="value" nameKey="name" cx="42%" cy="50%" innerRadius={62} outerRadius={98} paddingAngle={3} cornerRadius={8} stroke="var(--card)" strokeWidth={3} filter="url(#pie-depth)">
                   {symbolPie.map((_, i) => (
-                    <Cell key={i} fill={['var(--primary)', '#a78bfa', 'var(--profit)', '#fbbf24', '#f472b6', '#60a5fa'][i % 6]} />
+                    <Cell key={i} fill={['url(#pie-primary)', 'url(#pie-purple)', 'url(#pie-profit)', 'url(#pie-amber)', 'url(#pie-pink)', 'url(#pie-blue)'][i % 6]} />
                   ))}
-                  <Label value={`${symbolPie.length}`} position="center" fill="var(--foreground)" fontSize={22} fontWeight={700} />
+                  <Label
+                    value={symbolPie.length ? `${symbolPie.length}` : '0'}
+                    position="center"
+                    fill="var(--foreground)"
+                    fontSize={30}
+                    fontWeight={700}
+                    fontFamily="DM Sans"
+                  />
+                  <Label
+                    value="symbols"
+                    position="center"
+                    dy={22}
+                    fill="var(--muted-foreground)"
+                    fontSize={10}
+                    fontWeight={500}
+                    fontFamily="DM Sans"
+                    letterSpacing={2}
+                  />
                 </Pie>
-                <Tooltip contentStyle={chartTooltipStyle} formatter={(_v, _name, item) => money(Number(item?.payload?.net ?? 0))} />
-                <Legend layout="vertical" verticalAlign="middle" align="right" iconType="circle" wrapperStyle={{ fontSize: 11, fontFamily: 'JetBrains Mono', maxWidth: '42%' }} />
+                <Tooltip
+                  contentStyle={chartTooltipStyle}
+                  formatter={(_v, _name, item) => {
+                    const net = Number(item?.payload?.net ?? 0);
+                    const total = symbolPie.reduce((sum, s) => sum + Math.abs(s.value), 0) || 1;
+                    const share = ((Math.abs(net) / total) * 100).toFixed(1);
+                    return [`${money(net)} · ${share}%`, item?.payload?.name];
+                  }}
+                />
+                <Legend
+                  layout="vertical"
+                  verticalAlign="middle"
+                  align="right"
+                  iconType="circle"
+                  iconSize={9}
+                  wrapperStyle={{ fontSize: 11, fontFamily: 'DM Sans', maxWidth: '42%', paddingLeft: 8 }}
+                />
               </PieChart>
             </ResponsiveContainer>
           </div>

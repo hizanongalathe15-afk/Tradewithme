@@ -145,6 +145,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    const handleRevoked = () => {
+      sessionStorage.setItem('tradelogger:logout-notice', 'You were logged out from this device. Please sign in again.');
+      clearSession();
+      setUser(null);
+      setLoading(false);
+      setRecoveryMode(false);
+    };
+    window.addEventListener('tl-session-revoked', handleRevoked);
+    return () => window.removeEventListener('tl-session-revoked', handleRevoked);
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    // This small authenticated check makes remote logout visible within a few
+    // seconds even when the user is idle on a static page.
+    const checkSession = () => { api.sessionStatus().catch(() => {}); };
+    const id = window.setInterval(checkSession, 3000);
+    return () => window.clearInterval(id);
+  }, [user]);
+
   const clearRecoveryMode = () => setRecoveryMode(false);
 
   const login = (tokens: AuthTokens) => {

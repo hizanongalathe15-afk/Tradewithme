@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Activity, Check, Copy, Link2, Save, Settings as SettingsIcon, ShieldAlert, Trash2, User, Camera, Lock, Monitor, RefreshCw, Plus, Accessibility, UserPlus, Pencil, Star, ShieldCheck } from 'lucide-react';
+import { Activity, Check, Copy, Link2, Save, Settings as SettingsIcon, Share2, ShieldAlert, Trash2, User, Camera, Lock, Monitor, RefreshCw, Plus, Accessibility, UserPlus, Pencil, Star, ShieldCheck } from 'lucide-react';
 import api from '../lib/api';
 import type { Profile, Settings as SettingsType } from '../lib/types';
 import { useAuth } from '../lib/AuthContext';
@@ -34,7 +34,6 @@ export default function Settings() {
   const [confirmCreate, setConfirmCreate] = useState(false);
   const [confirmRevoke, setConfirmRevoke] = useState(false);
   const [shareBusy, setShareBusy] = useState(false);
-  const [confirmSave, setConfirmSave] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteCopied, setInviteCopied] = useState(false);
@@ -55,6 +54,7 @@ export default function Settings() {
   const [sessions, setSessions] = useState<any[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(false);
   const [sessionError, setSessionError] = useState<string | null>(null);
+  const [revokeTarget, setRevokeTarget] = useState<{ id: string; name: string } | 'all' | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -85,15 +85,8 @@ export default function Settings() {
     };
   }, []);
 
-  async function handleSave(e: FormEvent) {
-    e.preventDefault();
-    if (!settings) return;
-    setConfirmSave(true);
-  }
-
   async function runSave() {
     if (!settings) return;
-    setConfirmSave(false);
     setSaving(true);
     setError(null);
     try {
@@ -157,6 +150,44 @@ export default function Settings() {
       setTimeout(() => setCopied(false), 2000);
     } catch {
       setError('Could not copy link');
+    }
+  }
+
+  async function shareLink() {
+    if (!shareToken) return;
+    const url = `${window.location.origin}/share/${shareToken}`;
+    if (typeof navigator !== 'undefined' && 'share' in navigator) {
+      try {
+        await navigator.share({ title: 'TradeLogger public share', url });
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+        return;
+      } catch {
+        // user cancelled — fall back to copy
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setError('Could not copy link');
+    }
+  }
+
+  async function shareInvite() {
+    const url = `${window.location.origin}/signup?ref=${encodeURIComponent(user?.username || 'trader')}`;
+    const text = inviteEmail ? `Hi! Join me on TradeLogger: ${url}` : 'Join me on TradeLogger';
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: 'Join TradeLogger', text, url });
+      } else {
+        await navigator.clipboard.writeText(inviteEmail ? `${text}` : url);
+      }
+      setInviteCopied(true);
+      setTimeout(() => setInviteCopied(false), 2000);
+    } catch {
+      // Closing the native share sheet is not an error.
     }
   }
 
@@ -240,10 +271,6 @@ export default function Settings() {
     }
   }
 
-  useEffect(() => {
-    loadSessions();
-  }, []);
-
   if (loading) {
     return <div className="grid min-h-[60vh] place-items-center font-mono text-[color:var(--muted-foreground)]">Loading settings…</div>;
   }
@@ -274,7 +301,7 @@ export default function Settings() {
         </div>
       )}
 
-      <form onSubmit={handleSave} className="space-y-6">
+      <form onSubmit={(e) => e.preventDefault()} className="space-y-6">
         {/* Profile */}
         <section className="border border-[color:var(--border)] bg-[color:var(--card)] p-6">
           <h2 className="mb-4 flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">
@@ -433,7 +460,7 @@ export default function Settings() {
                 />
               </label>
               {profile?.avatar_url && (
-                <button onClick={handleAvatarDelete} disabled={avatarBusy} className="inline-flex items-center gap-2 border border-[color:var(--loss)]/30 bg-[color:var(--loss)]/10 px-4 py-2 text-sm font-mono text-[color:var(--loss)] hover:bg-[color:var(--loss)]/20 disabled:opacity-50">
+                <button type="button" onClick={handleAvatarDelete} disabled={avatarBusy} className="inline-flex items-center gap-2 border border-[color:var(--loss)]/30 bg-[color:var(--loss)]/10 px-4 py-2 text-sm font-mono text-[color:var(--loss)] hover:bg-[color:var(--loss)]/20 disabled:opacity-50">
                   <Trash2 className="h-4 w-4" />
                   Remove
                 </button>
@@ -489,11 +516,11 @@ export default function Settings() {
           <div className="mb-4 flex items-center justify-between">
             <h2 className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">
               <Monitor className="h-4 w-4 text-[color:var(--primary)]" />
-              Devices & sessions ({sessions.length})
+              Devices & sessions{sessions.length ? ` (${sessions.length})` : ''}
             </h2>
             <button type="button" onClick={loadSessions} disabled={sessionsLoading} className="inline-flex items-center gap-1 border border-[color:var(--border)] px-3 py-1.5 text-xs font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)] disabled:opacity-40">
               <RefreshCw className={`h-3.5 w-3.5 ${sessionsLoading ? 'animate-spin' : ''}`} />
-              Refresh
+              {sessionsLoading ? 'Loading…' : sessions.length ? 'Refresh' : 'Load devices'}
             </button>
           </div>
           {sessionError && <p className="mb-3 text-sm text-[color:var(--loss)]">{sessionError}</p>}
@@ -535,17 +562,17 @@ export default function Settings() {
                     </button>
                   )}
                   {!s.current && (
-                    <button type="button" onClick={() => handleRevokeSession(s.id)} className="inline-flex items-center gap-1 border border-[color:var(--loss)]/30 bg-[color:var(--loss)]/10 px-3 py-1.5 text-xs font-mono text-[color:var(--loss)]">
+                    <button type="button" onClick={() => setRevokeTarget({ id: s.id, name: s.device_name || s.userAgent || 'this device' })} className="inline-flex items-center gap-1 border border-[color:var(--loss)]/30 bg-[color:var(--loss)]/10 px-3 py-1.5 text-xs font-mono text-[color:var(--loss)]">
                       Log out
                     </button>
                   )}
                 </div>
               </div>
             ))}
-            {!sessions.length && <p className="text-sm text-[color:var(--muted-foreground)]">No active sessions.</p>}
+            {!sessions.length && !sessionsLoading && <p className="text-sm text-[color:var(--muted-foreground)]">Load devices when you need to manage signed-in sessions.</p>}
           </div>
           {sessions.length > 1 && (
-            <button type="button" onClick={handleRevokeAllSessions} className="mt-3 inline-flex items-center gap-2 border border-[color:var(--loss)]/30 bg-[color:var(--loss)]/10 px-4 py-2 text-sm font-mono text-[color:var(--loss)] hover:bg-[color:var(--loss)]/20">
+            <button type="button" onClick={() => setRevokeTarget('all')} className="mt-3 inline-flex items-center gap-2 border border-[color:var(--loss)]/30 bg-[color:var(--loss)]/10 px-4 py-2 text-sm font-mono text-[color:var(--loss)] hover:bg-[color:var(--loss)]/20">
               Log out all other devices
             </button>
           )}
@@ -603,19 +630,11 @@ export default function Settings() {
             />
             <button
               type="button"
-              onClick={async () => {
-                const url = `${window.location.origin}/signup?ref=${encodeURIComponent(user?.username || 'trader')}`;
-                const text = inviteEmail
-                  ? `Hi! Join me on TradeLogger: ${url}`
-                  : url;
-                await navigator.clipboard.writeText(text);
-                setInviteCopied(true);
-                setTimeout(() => setInviteCopied(false), 2000);
-              }}
+              onClick={shareInvite}
               className="inline-flex items-center justify-center gap-2 border border-[color:var(--border)] px-4 py-2.5 text-sm font-mono hover:bg-[color:var(--secondary)]"
             >
-              {inviteCopied ? <Check className="h-4 w-4 text-[color:var(--profit)]" /> : <Copy className="h-4 w-4" />}
-              {inviteCopied ? 'Copied' : 'Copy invite'}
+              {inviteCopied ? <Check className="h-4 w-4 text-[color:var(--profit)]" /> : <Share2 className="h-4 w-4" />}
+              {inviteCopied ? 'Ready to send' : 'Share invite'}
             </button>
           </div>
         </section>
@@ -643,6 +662,7 @@ export default function Settings() {
 
           {!shareEnabled || !shareToken ? (
             <button
+              type="button"
               onClick={() => setConfirmCreate(true)}
               disabled={shareBusy}
               className="inline-flex items-center gap-2 bg-[color:var(--primary)] px-4 py-2.5 text-sm font-mono text-[color:var(--primary-foreground)] hover:opacity-90 disabled:opacity-50"
@@ -659,6 +679,15 @@ export default function Settings() {
                   className="w-full flex-1 border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-2.5 font-mono text-xs text-[color:var(--foreground)] outline-none"
                 />
                 <button
+                  type="button"
+                  onClick={shareLink}
+                  className="inline-flex items-center justify-center gap-2 border border-[color:var(--border)] px-4 py-2.5 text-sm font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]"
+                >
+                  {copied ? <Check className="h-4 w-4 text-[color:var(--profit)]" /> : <Share2 className="h-4 w-4" />}
+                  {copied ? 'Copied' : 'Share'}
+                </button>
+                <button
+                  type="button"
                   onClick={copyShareLink}
                   className="inline-flex items-center justify-center gap-2 border border-[color:var(--border)] px-4 py-2.5 text-sm font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]"
                 >
@@ -671,6 +700,7 @@ export default function Settings() {
                 Share link is active
               </div>
               <button
+                type="button"
                 onClick={() => setConfirmRevoke(true)}
                 disabled={shareBusy}
                 className="inline-flex items-center gap-2 border border-[color:var(--loss)]/30 bg-[color:var(--loss)]/10 px-4 py-2.5 text-sm font-mono text-[color:var(--loss)] hover:bg-[color:var(--loss)]/20 disabled:opacity-50"
@@ -786,20 +816,36 @@ export default function Settings() {
         </section>
 
         <div className="flex items-center gap-3">
-          <button
-            type="submit"
-            disabled={saving}
-            className="inline-flex items-center gap-2 bg-[color:var(--primary)] px-5 py-2.5 text-sm font-mono text-[color:var(--primary-foreground)] hover:opacity-90 disabled:opacity-50"
+          <span
+            className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-mono transition-colors ${
+              saving
+                ? 'border-[color:var(--border)] text-[color:var(--muted-foreground)]'
+                : saved
+                  ? 'border-[color:var(--profit)]/30 bg-[color:var(--profit)]/10 text-[color:var(--profit)]'
+                  : 'border-[color:var(--border)] text-[color:var(--muted-foreground)]'
+            }`}
           >
-            {saving ? 'Saving…' : <Save className="h-4 w-4" />}
-            Save settings
+            {saving ? (
+              <>
+                <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                Saving changes…
+              </>
+            ) : saved ? (
+              <>
+                <Check className="h-3.5 w-3.5" />
+                All changes saved
+              </>
+            ) : (
+              <>
+                <Save className="h-3.5 w-3.5" />
+                Changes not saved
+              </>
+            )}
+          </span>
+          <button type="button" onClick={runSave} disabled={saving} className="inline-flex items-center gap-2 bg-[color:var(--primary)] px-4 py-2 text-xs font-mono text-[color:var(--primary-foreground)] disabled:opacity-50">
+            <Save className="h-3.5 w-3.5" />
+            Save changes
           </button>
-          {saved && (
-            <span className="inline-flex items-center gap-1.5 text-sm font-mono text-[color:var(--profit)]">
-              <Check className="h-4 w-4" />
-              Saved
-            </span>
-          )}
         </div>
       </form>
 
@@ -868,14 +914,6 @@ export default function Settings() {
         onCancel={() => setConfirmRevoke(false)}
       />
       <ConfirmDialog
-        open={confirmSave}
-        title="Save settings?"
-        message="Your profile, alert thresholds, quiet hours, and notification preferences will be updated. Continue?"
-        confirmLabel="Save settings"
-        onConfirm={runSave}
-        onCancel={() => setConfirmSave(false)}
-      />
-      <ConfirmDialog
         open={confirmDelete}
         title="Delete account forever?"
         message={`This permanently deletes everything for ${user?.display_name || user?.username || 'this account'}. Type-confirm is already required on the server. Continue?`}
@@ -895,6 +933,20 @@ export default function Settings() {
           }
         }}
         onCancel={() => setConfirmDelete(false)}
+      />
+      <ConfirmDialog
+        open={revokeTarget !== null}
+        title={revokeTarget === 'all' ? 'Log out all other devices?' : 'Log out this device?'}
+        message={revokeTarget === 'all' ? 'Every other signed-in device will be logged out immediately and shown a sign-in message. Continue?' : `Log out ${revokeTarget?.name || 'this device'} immediately? The device will be returned to the sign-in page.`}
+        confirmLabel="Log out device"
+        danger
+        onConfirm={async () => {
+          const target = revokeTarget;
+          setRevokeTarget(null);
+          if (target === 'all') await handleRevokeAllSessions();
+          else if (target) await handleRevokeSession(target.id);
+        }}
+        onCancel={() => setRevokeTarget(null)}
       />
     </div>
   );

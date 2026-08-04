@@ -212,6 +212,17 @@ async function getUserFromBearer(req) {
   const auth = req.headers.authorization || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : null;
   const decoded = verifyJwt(token);
+
+  // Enforce session revocation immediately: if the session was logged out
+  // (revoked) on any device, reject this token right away instead of waiting
+  // for the JWT to expire naturally.
+  if (decoded?.jti) {
+    const session = await validateSession(decoded.jti);
+    if (!session) {
+      throw new Error('Session has been logged out. Please sign in again.');
+    }
+  }
+
   return decoded;
 }
 
@@ -775,6 +786,44 @@ async function handleDeleteDeals(req, res, user) {
     });
 
     sendJson(res, { ok: true, count: result.count });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
+async function handleUpdateDealComment(req, res, user) {
+  const prisma = getPrisma();
+  let body = {};
+  try {
+    body = await readBody(req);
+  } catch (err) {
+    return sendError(res, err);
+  }
+
+  try {
+    const id = toDealIdBigInt(body.id);
+    if (id === null) return sendError(res, new Error('Missing or invalid deal id'));
+    if (typeof body.comment !== 'string' || body.comment.length > 500) {
+      return sendError(res, new Error('Comment must be a string under 500 characters'));
+    }
+
+    const comment = cleanString(body.comment) || '';
+    const result = await prisma.deal.updateMany({
+      where: { id, userId: user.sub },
+      data: { comment },
+    });
+
+    if (result.count === 0) {
+      return sendError(res, new Error('Deal not found'), 404);
+    }
+
+    await auditLog({
+      userId: user.sub,
+      action: 'deal_comment_updated',
+      detail: { id: body.id },
+    });
+
+    sendJson(res, { ok: true, comment });
   } catch (err) {
     sendError(res, err, 500);
   }
@@ -2372,6 +2421,7 @@ async function handler(req, res) {
   if (req.method === 'POST' && qrApproveMatch) return handleApproveQrChallenge(req, res, user, qrApproveMatch[1]);
   if (req.method === 'POST' && p === '/api/auth/qr/host') return handleHostQrChallenge(req, res, user);
   if (req.method === 'POST' && p === '/api/account/delete') return handleDeleteAccount(req, res, user);
+  if (req.method === 'GET' && p === '/api/session-status') return sendJson(res, { ok: true });
   if (req.method === 'GET' && p === '/api/me') return handleMe(req, res, user);
   if (req.method === 'GET' && p === '/api/connections') return handleListConnections(req, res, user);
   if (req.method === 'POST' && p === '/api/connections') return handleCreateConnection(req, res, user, ip);
@@ -2384,6 +2434,7 @@ async function handler(req, res) {
   if (req.method === 'GET' && p === '/api/deals') return handleDeals(req, res, user);
   if (req.method === 'POST' && p === '/api/deals/read') return handleMarkDealsRead(req, res, user);
   if (req.method === 'POST' && p === '/api/deals/delete') return handleDeleteDeals(req, res, user);
+  if (req.method === 'POST' && p === '/api/deals/comment') return handleUpdateDealComment(req, res, user);
   if (req.method === 'GET' && p === '/api/summary') return handleSummary(req, res, user);
   if (req.method === 'GET' && p === '/api/advanced-stats') return handleAdvancedStats(req, res, user);
   if (req.method === 'GET' && p === '/api/time-analysis') return handleTimeAnalysis(req, res, user);

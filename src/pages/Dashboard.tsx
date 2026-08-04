@@ -245,7 +245,7 @@ export default function Dashboard() {
     <>
       <div>
         {/* Header */}
-      <header className="mb-7 flex flex-col gap-4 border border-[color:var(--border)] bg-[color:var(--card)] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+      <header className="workspace-surface workspace-tactile mb-7 flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
           <Logo size={40} />
           <div>
@@ -304,7 +304,7 @@ export default function Dashboard() {
       </header>
 
       {/* Live account — real balance & equity from MT5 heartbeats */}
-      <section className="mb-6 border border-[color:var(--border)] bg-[color:var(--card)] p-5">
+      <section className="workspace-surface mb-6 p-5">
         <div className="mb-5 flex items-center justify-between">
           <div>
             <h2 className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">Live account</h2>
@@ -399,7 +399,7 @@ export default function Dashboard() {
 
       {/* Equity + Sync pulse */}
       <section className="mt-6 grid gap-3 xl:grid-cols-[minmax(0,1.7fr)_minmax(300px,.7fr)]">
-        <div className="border border-[color:var(--border)] bg-[color:var(--card)]">
+        <div className="workspace-surface workspace-tactile">
           <div className="flex items-start justify-between border-b border-[color:var(--border)] px-4 py-3">
             <div>
               <h2 className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">Equity trajectory</h2>
@@ -433,7 +433,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <aside className="border border-[color:var(--border)] bg-[color:var(--card)]">
+        <aside className="workspace-surface workspace-tactile">
           <div className="flex items-center justify-between border-b border-[color:var(--border)] px-4 py-3">
             <div>
               <h2 className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">Sync pulse</h2>
@@ -457,7 +457,7 @@ export default function Dashboard() {
 
       {/* P&L Performance + Win/Loss */}
       <section className="mt-6 grid gap-3 xl:grid-cols-3">
-        <div className="xl:col-span-2 border border-[color:var(--border)] bg-[color:var(--card)]">
+        <div className="workspace-surface workspace-tactile xl:col-span-2">
           <div className="flex items-center justify-between border-b border-[color:var(--border)] px-4 py-3">
             <span className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">P&L Performance</span>
             <div className="flex gap-1">
@@ -517,7 +517,7 @@ export default function Dashboard() {
         </div>
 
         <div className="flex flex-col gap-3">
-          <div className="border border-[color:var(--border)] bg-[color:var(--card)]">
+          <div className="workspace-surface workspace-tactile">
             <div className="flex items-center justify-between border-b border-[color:var(--border)] px-4 py-3">
               <span className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">Win / Loss</span>
               <button
@@ -609,7 +609,7 @@ export default function Dashboard() {
               <span className="flex items-center gap-1.5"><span className="h-2 w-2 bg-[color:var(--loss)]" /> {losses}L</span>
             </div>
           </div>
-          <div className="border border-[color:var(--border)] bg-[color:var(--card)] px-4 py-3 flex items-center justify-between">
+          <div className="workspace-surface workspace-tactile px-4 py-3 flex items-center justify-between">
             <div>
               <div className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">Best Trade</div>
               <div className="font-mono font-semibold text-[color:var(--profit)] mt-0.5">{fmtDollar(summary?.largestWin || 0)}</div>
@@ -624,7 +624,7 @@ export default function Dashboard() {
 
       {/* Symbols + Deals */}
       <section className="mt-6 grid gap-3 xl:grid-cols-[.8fr_1.2fr]">
-        <div className="border border-[color:var(--border)] bg-[color:var(--card)]">
+        <div className="workspace-surface workspace-tactile">
           <div className="flex items-center justify-between border-b border-[color:var(--border)] px-4 py-3">
             <div>
               <h2 className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">Symbol performance</h2>
@@ -660,7 +660,7 @@ export default function Dashboard() {
           )}
         </div>
 
-        <div className="border border-[color:var(--border)] bg-[color:var(--card)]">
+        <div className="workspace-surface workspace-tactile">
           <div className="flex items-center justify-between border-b border-[color:var(--border)] px-4 py-3">
             <div>
               <h2 className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">MT5 trades</h2>
@@ -801,7 +801,7 @@ function AccountCard({
           }).format(convertAmount(value, fromCurrency, currency));
 
   return (
-    <button type="button" onClick={onClick} className="w-full border border-[color:var(--border)] bg-[color:var(--background)] p-4 text-left transition-colors duration-150 hover:border-[color:var(--primary)] hover:bg-[color:var(--secondary)]">
+    <button type="button" onClick={onClick} className="workspace-surface workspace-tactile w-full p-4 text-left">
       <div className="mb-4 flex items-center justify-between">
         <span className="text-xs font-mono uppercase tracking-widest text-[color:var(--muted-foreground)]">{label}</span>
         <Icon className="h-4 w-4 text-[color:var(--primary)]" />
@@ -828,7 +828,7 @@ function Metric({
   onClick?: () => void;
 }) {
   return (
-    <button type="button" onClick={onClick} className="flex w-full flex-col gap-3 border border-[color:var(--border)] bg-[color:var(--card)] p-4 text-left transition-colors duration-150 hover:border-[color:var(--primary)] hover:bg-[color:var(--secondary)]">
+    <button type="button" onClick={onClick} className="workspace-surface workspace-tactile flex w-full flex-col gap-3 p-4 text-left">
       <div className="flex items-center justify-between">
         <span className="text-xs font-mono uppercase tracking-widest text-[color:var(--muted-foreground)]">{label}</span>
         <Icon className={`h-4 w-4 ${positive ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`} />

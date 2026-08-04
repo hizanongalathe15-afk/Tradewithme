@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowDownRight,
   ArrowUpRight,
+  Check,
   CheckCheck,
   Copy,
   Download,
@@ -11,6 +12,7 @@ import {
   Filter,
   Link2,
   Loader2,
+  MessageSquare,
   RefreshCw,
   Search,
   Share2,
@@ -34,7 +36,7 @@ type PnlFilter = 'ALL' | 'WIN' | 'LOSS';
 type PeriodFilter = 'ALL' | 'DAY' | 'WEEK' | 'MONTH';
 
 function toCsv(rows: Deal[]): string {
-  const cols = ['id', 'ticket', 'time', 'symbol', 'type', 'entry', 'volume', 'price', 'profit', 'swap', 'commission', 'reason', 'comment', 'magic', 'position_id', 'order_id'];
+  const cols = ['id', 'ticket', 'time', 'symbol', 'type', 'entry', 'volume', 'price', 'profit', 'swap', 'commission', 'reason', 'comment', 'magic', 'position_id'];
   const lines = [cols.join(',')];
   for (const r of rows) {
     lines.push(
@@ -58,6 +60,20 @@ function downloadCsv(rows: Deal[], filename = 'tradelog_activity.csv') {
   a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+/** Try to share via the Web Share API (WhatsApp, Telegram, etc.), fall back to clipboard. */
+async function shareUrl(url: string, title: string): Promise<'shared' | 'copied'> {
+  if (typeof navigator !== 'undefined' && 'share' in navigator) {
+    try {
+      await navigator.share({ title, url });
+      return 'shared';
+    } catch {
+      // user cancelled or share failed — fall through to clipboard
+    }
+  }
+  await navigator.clipboard.writeText(url);
+  return 'copied';
 }
 
 export default function Activity() {
@@ -89,11 +105,18 @@ export default function Activity() {
   const [shareEnabled, setShareEnabled] = useState(false);
   const [shareCopied, setShareCopied] = useState(false);
 
+  // Comment editor
+  const [commentDeal, setCommentDeal] = useState<Deal | null>(null);
+  const [commentText, setCommentText] = useState('');
+  const [commentSaving, setCommentSaving] = useState(false);
+  const [commentSaved, setCommentSaved] = useState(false);
+
   // Dialogs
   const [confirmMarkAll, setConfirmMarkAll] = useState(false);
   const [confirmDeleteSelected, setConfirmDeleteSelected] = useState(false);
   const [confirmDeleteAll, setConfirmDeleteAll] = useState(false);
   const [confirmRevokeShare, setConfirmRevokeShare] = useState(false);
+  const [confirmDeleteComment, setConfirmDeleteComment] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async (silent = false) => {
@@ -249,13 +272,10 @@ export default function Activity() {
       const share = await api.createShare();
       setShareToken(share.shareToken);
       setShareEnabled(true);
-      try {
-        await navigator.clipboard.writeText(`${window.location.origin}/share/${share.shareToken}`);
-        setShareCopied(true);
-        setTimeout(() => setShareCopied(false), 2000);
-      } catch {
-        // ignore clipboard failures
-      }
+      const url = `${window.location.origin}/share/${share.shareToken}`;
+      await shareUrl(url, 'TradeLogger public share');
+      setShareCopied(true);
+      setTimeout(() => setShareCopied(false), 2000);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not create share link');
     } finally {
@@ -274,6 +294,18 @@ export default function Activity() {
       setError(err instanceof Error ? err.message : 'Could not revoke share link');
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleShareLink() {
+    if (!shareToken) return;
+    const url = `${window.location.origin}/share/${shareToken}`;
+    try {
+      await shareUrl(url, 'TradeLogger public share');
+      setShareCopied(true);
+      setTimeout(() => setShareCopied(false), 2000);
+    } catch {
+      // ignore
     }
   }
 
@@ -313,6 +345,48 @@ export default function Activity() {
       else next.add(id);
       return next;
     });
+  }
+
+  function openCommentEditor(deal: Deal) {
+    setCommentDeal(deal);
+    setCommentText(deal.comment || '');
+    setCommentSaved(false);
+  }
+
+  async function saveComment() {
+    if (!commentDeal) return;
+    setCommentSaving(true);
+    try {
+      const comment = commentText.trim();
+      await api.updateDealComment(commentDeal.id!, comment);
+      setDeals((prev) => prev.map((d) => (Number(d.id) === Number(commentDeal.id) ? { ...d, comment } : d)));
+      setCommentSaved(true);
+      setTimeout(() => {
+        setCommentDeal(null);
+        setCommentText('');
+        setCommentSaved(false);
+      }, 800);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update comment');
+    } finally {
+      setCommentSaving(false);
+    }
+  }
+
+  async function clearComment() {
+    if (!commentDeal) return;
+    setConfirmDeleteComment(false);
+    setCommentSaving(true);
+    try {
+      await api.updateDealComment(commentDeal.id!, '');
+      setDeals((prev) => prev.map((d) => (Number(d.id) === Number(commentDeal.id) ? { ...d, comment: '' } : d)));
+      setCommentDeal(null);
+      setCommentText('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not clear comment');
+    } finally {
+      setCommentSaving(false);
+    }
   }
 
   const hasFilters = search || side !== 'ALL' || entry !== 'ALL' || pnl !== 'ALL' || period !== 'ALL';
@@ -367,6 +441,7 @@ export default function Activity() {
             />
             {search && (
               <button
+                type="button"
                 onClick={() => setSearch('')}
                 className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-[color:var(--muted-foreground)] hover:text-[color:var(--foreground)]"
               >
@@ -378,6 +453,7 @@ export default function Activity() {
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
             {/* Toggle filters */}
             <button
+              type="button"
               onClick={() => setShowFilters(!showFilters)}
               className={`inline-flex items-center gap-1.5 border px-3 py-2 text-xs font-mono ${
                 hasFilters
@@ -392,6 +468,7 @@ export default function Activity() {
 
             {/* Refresh */}
             <button
+              type="button"
               onClick={() => load()}
               disabled={refreshing}
               className="inline-flex items-center justify-center gap-1.5 border border-[color:var(--border)] px-3 py-2 text-xs font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)] disabled:opacity-40"
@@ -402,6 +479,7 @@ export default function Activity() {
 
             {/* Mark all read */}
             <button
+              type="button"
               onClick={() => setConfirmMarkAll(true)}
               disabled={unreadCount === 0 || busy}
               className="inline-flex items-center justify-center gap-1.5 border border-[color:var(--border)] px-3 py-2 text-xs font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)] disabled:opacity-40"
@@ -412,6 +490,7 @@ export default function Activity() {
 
             {/* Delete all */}
             <button
+              type="button"
               onClick={() => setConfirmDeleteAll(true)}
               disabled={total === 0 || busy}
               className="inline-flex items-center justify-center gap-1.5 border border-[color:var(--loss)]/40 px-3 py-2 text-xs font-mono text-[color:var(--loss)] hover:bg-[color:var(--loss)]/10 disabled:opacity-40"
@@ -423,6 +502,7 @@ export default function Activity() {
             {/* Share */}
             {shareEnabled && shareToken ? (
               <button
+                type="button"
                 onClick={() => setConfirmRevokeShare(true)}
                 disabled={busy}
                 className="inline-flex items-center justify-center gap-1.5 border border-[color:var(--profit)]/40 px-3 py-2 text-xs font-mono text-[color:var(--profit)] hover:bg-[color:var(--profit)]/10 disabled:opacity-40"
@@ -432,6 +512,7 @@ export default function Activity() {
               </button>
             ) : (
               <button
+                type="button"
                 onClick={createShare}
                 disabled={busy}
                 className="inline-flex items-center justify-center gap-1.5 bg-[color:var(--primary)] px-3 py-2 text-xs font-mono text-[color:var(--primary-foreground)] hover:opacity-90 disabled:opacity-40"
@@ -443,6 +524,7 @@ export default function Activity() {
 
             {/* Export */}
             <button
+              type="button"
               onClick={exportCurrent}
               disabled={!filtered.length || busy}
               className="inline-flex items-center justify-center gap-1.5 border border-[color:var(--border)] px-3 py-2 text-xs font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)] disabled:opacity-40"
@@ -454,6 +536,7 @@ export default function Activity() {
             {selectedCount > 0 && (
               <>
                 <button
+                  type="button"
                   onClick={markSelectedRead}
                   disabled={busy}
                   className="inline-flex items-center justify-center gap-1.5 border border-[color:var(--border)] px-3 py-2 text-xs font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)] disabled:opacity-40"
@@ -462,6 +545,7 @@ export default function Activity() {
                   Mark {selectedCount} read
                 </button>
                 <button
+                  type="button"
                   onClick={exportSelected}
                   disabled={busy}
                   className="inline-flex items-center justify-center gap-1.5 border border-[color:var(--border)] px-3 py-2 text-xs font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)] disabled:opacity-40"
@@ -470,6 +554,7 @@ export default function Activity() {
                   Export selected
                 </button>
                 <button
+                  type="button"
                   onClick={() => setConfirmDeleteSelected(true)}
                   disabled={busy}
                   className="inline-flex items-center justify-center gap-1.5 bg-[color:var(--loss)] px-3 py-2 text-xs font-mono text-white hover:opacity-90 disabled:opacity-40"
@@ -494,6 +579,15 @@ export default function Activity() {
             </code>
             <div className="flex items-center gap-2">
               <button
+                type="button"
+                onClick={handleShareLink}
+                className="inline-flex items-center gap-1.5 border border-[color:var(--border)] px-3 py-1.5 text-xs font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]"
+              >
+                {shareCopied ? <Check className="h-3 w-3 text-[color:var(--profit)]" /> : <Share2 className="h-3 w-3" />}
+                {shareCopied ? 'Done!' : 'Share'}
+              </button>
+              <button
+                type="button"
                 onClick={copyShareLink}
                 className="inline-flex items-center gap-1.5 border border-[color:var(--border)] px-3 py-1.5 text-xs font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]"
               >
@@ -543,6 +637,7 @@ export default function Activity() {
             </div>
             {hasFilters && (
               <button
+                type="button"
                 onClick={() => {
                   setSearch('');
                   setSide('ALL');
@@ -583,6 +678,7 @@ export default function Activity() {
               {hasFilters ? 'No deals match your current filters.' : 'No deals received yet. Create a connection and launch MT5 with the expert enabled.'}
             </p>
             <button
+              type="button"
               onClick={() => load()}
               className="mt-4 inline-flex items-center gap-1.5 border border-[color:var(--border)] px-4 py-2 text-xs font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]"
             >
@@ -627,10 +723,7 @@ export default function Activity() {
                   return (
                     <tr
                       key={deal.ticket + '-' + deal.time}
-                      onClick={() => toggleOne(id)}
-                      className={`border-b border-[color:var(--border)] transition-colors cursor-pointer ${
-                        isSelected ? 'bg-[color:var(--primary)]/10' : 'hover:bg-[color:var(--secondary)]'
-                      } ${deal.read ? '' : ''}`}
+                      className={`border-b border-[color:var(--border)] transition-colors ${isSelected ? 'bg-[color:var(--primary)]/10' : 'hover:bg-[color:var(--secondary)]'}`}
                     >
                       <td className="px-3 py-3">
                         <div className="flex items-center gap-1.5">
@@ -683,10 +776,18 @@ export default function Activity() {
                       <td className="px-3 py-3 text-xs font-mono text-[color:var(--muted-foreground)] whitespace-nowrap">
                         {dateTime(deal.time, profileTimezone)}
                       </td>
-                      <td className="max-w-[160px] px-3 py-3">
-                        <span className="block truncate text-xs text-[color:var(--muted-foreground)]" title={deal.comment || ''}>
-                          {deal.comment || '—'}
-                        </span>
+                      <td className="max-w-[190px] px-3 py-3">
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); openCommentEditor(deal); }}
+                          className="group flex w-full items-center gap-1.5 text-left"
+                          title={deal.comment ? 'Edit saved journal note' : 'Add a journal note'}
+                        >
+                          <MessageSquare className="h-3 w-3 shrink-0 text-[color:var(--muted-foreground)] opacity-60 group-hover:text-[color:var(--primary)]" />
+                          <span className={`block truncate text-xs ${deal.comment ? 'text-[color:var(--foreground)] group-hover:text-[color:var(--primary)]' : 'text-[color:var(--muted-foreground)] group-hover:text-[color:var(--primary)]'}`}>
+                            {deal.comment || 'Add journal note'}
+                          </span>
+                        </button>
                       </td>
                     </tr>
                   );
@@ -718,6 +819,7 @@ export default function Activity() {
                 ))}
               </select>
               <button
+                type="button"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={safePage <= 1}
                 className="border border-[color:var(--border)] px-3 py-1 text-xs font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)] disabled:opacity-40"
@@ -728,6 +830,7 @@ export default function Activity() {
                 Page <span className="text-[color:var(--foreground)]">{safePage}</span> / {pageCount}
               </span>
               <button
+                type="button"
                 onClick={() => setPage((p) => Math.min(pageCount, p + 1))}
                 disabled={safePage >= pageCount}
                 className="border border-[color:var(--border)] px-3 py-1 text-xs font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)] disabled:opacity-40"
@@ -737,6 +840,76 @@ export default function Activity() {
             </div>
           </div>
         </>
+      )}
+
+      {/* Comment editor modal */}
+      {commentDeal && (
+        <div className="fixed inset-0 z-[80] grid place-items-center bg-black/60 p-4 backdrop-blur-sm" onClick={() => !commentSaving && setCommentDeal(null)}>
+          <div
+            className="w-full max-w-md border border-[color:var(--border)] bg-[color:var(--card)] p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="flex items-center gap-2 font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">
+                <MessageSquare className="h-4 w-4 text-[color:var(--primary)]" />
+                {commentDeal.comment ? 'Edit comment' : 'Add comment'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCommentDeal(null)}
+                disabled={commentSaving}
+                className="p-1 text-[color:var(--muted-foreground)] hover:text-[color:var(--foreground)] disabled:opacity-40"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mb-4 text-xs font-mono text-[color:var(--muted-foreground)]">
+              {commentDeal.symbol} · {commentDeal.type} · {commentDeal.entry} · {fmtDollar((commentDeal.profit || 0) + (commentDeal.commission || 0) + (commentDeal.swap || 0))}
+            </div>
+            <textarea
+              value={commentText}
+              onChange={(e) => setCommentText(e.target.value)}
+              autoFocus
+              rows={4}
+              maxLength={500}
+              placeholder="Add a note about this trade…"
+              className="w-full border border-[color:var(--border)] bg-[color:var(--background)] px-3 py-2.5 text-sm text-[color:var(--foreground)] outline-none focus:border-[color:var(--primary)]"
+            />
+            <div className="mt-1 text-right text-[10px] font-mono text-[color:var(--muted-foreground)]">
+              {commentText.length}/500
+            </div>
+            <div className="mt-4 flex items-center gap-2">
+              <button
+                type="button"
+                onClick={saveComment}
+                disabled={commentSaving}
+                className="inline-flex items-center gap-2 bg-[color:var(--primary)] px-4 py-2 text-sm font-mono text-[color:var(--primary-foreground)] hover:opacity-90 disabled:opacity-50"
+              >
+                {commentSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
+                {commentSaving ? 'Saving…' : commentSaved ? 'Saved!' : 'Save comment'}
+              </button>
+              {commentDeal.comment && (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDeleteComment(true)}
+                  disabled={commentSaving}
+                  className="inline-flex items-center gap-2 border border-[color:var(--loss)]/30 bg-[color:var(--loss)]/10 px-4 py-2 text-sm font-mono text-[color:var(--loss)] hover:bg-[color:var(--loss)]/20 disabled:opacity-50"
+                >
+                  <Trash2 className="h-4 w-4" />
+                  Clear
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setCommentDeal(null)}
+                disabled={commentSaving}
+                className="ml-auto border border-[color:var(--border)] px-4 py-2 text-sm font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)] disabled:opacity-50"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Confirm dialogs */}
@@ -774,6 +947,15 @@ export default function Activity() {
         danger
         onConfirm={revokeShare}
         onCancel={() => setConfirmRevokeShare(false)}
+      />
+      <ConfirmDialog
+        open={confirmDeleteComment}
+        title="Clear this comment?"
+        message={`This removes the comment from ${commentDeal?.symbol || 'this deal'}. Continue?`}
+        confirmLabel="Clear comment"
+        danger
+        onConfirm={clearComment}
+        onCancel={() => setConfirmDeleteComment(false)}
       />
 
       {busy && (

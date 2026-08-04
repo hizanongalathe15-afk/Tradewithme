@@ -27,6 +27,11 @@ async function authFetch(path: string, options: RequestInit = {}): Promise<Respo
   };
   if (token) headers.Authorization = `Bearer ${token}`;
   const res = await fetch(apiUrl(path), { ...options, headers });
+  // A revoked session must take the affected device out of the workspace as
+  // soon as the server rejects its token.
+  if (res.status === 401 && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('tl-session-revoked'));
+  }
   return res;
 }
 
@@ -91,6 +96,7 @@ export interface DealFilters {
 
 const api = {
   me: () => getJson<{ user: { id: string; email?: string; created_at?: string; avatar_url?: string | null }; profile: Profile; connections: Mt5Connection[]; unreadNotifications: number }>('/api/me'),
+  sessionStatus: () => getJson<{ ok: boolean }>('/api/session-status'),
 
   // Public service health is intentionally limited to API/database availability.
   health: async () => {
@@ -118,6 +124,8 @@ const api = {
     postJson<{ ok: boolean; count: number }>('/api/deals/read', { ids }),
   deleteDeals: (ids?: number[]) =>
     postJson<{ ok: boolean; count: number }>('/api/deals/delete', { ids }),
+  updateDealComment: (id: number | string, comment: string) =>
+    postJson<{ ok: boolean; comment: string }>('/api/deals/comment', { id, comment }),
   summary: (filters: DealFilters = {}) =>
     getJson<Summary>(`/api/summary${filterParams({ ...filters, from: filters.from ?? 0, to: filters.to ?? 9999999999 })}`),
   advancedStats: (filters: DealFilters = {}) =>
