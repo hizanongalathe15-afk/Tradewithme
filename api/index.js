@@ -321,6 +321,10 @@ async function handleLogin(req, res, ip) {
       return sendError(res, new Error('Incorrect username or password.'), 401);
     }
 
+    if (!user.passwordHash) {
+      return sendError(res, new Error('This account uses Google sign-in. Continue with Google.'), 401);
+    }
+
     const valid = await verifyPassword(credentials.password, user.passwordHash);
     if (!valid) {
       return sendError(res, new Error('Incorrect username or password.'), 401);
@@ -341,6 +345,120 @@ async function handleLogin(req, res, ip) {
   } catch (err) {
     console.error('login failed:', err.message);
     return sendError(res, new Error('Could not sign you in. Please try again.'), 500);
+  }
+}
+
+async function verifyGoogleIdToken(idToken) {
+  const clientId = (process.env.GOOGLE_CLIENT_ID || process.env.VITE_GOOGLE_CLIENT_ID || '').trim();
+  if (!clientId) {
+    throw new Error('Google sign-in is not configured on the server.');
+  }
+  if (!idToken || typeof idToken !== 'string') {
+    throw new Error('Missing Google credential.');
+  }
+
+  const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(idToken)}`);
+  if (!res.ok) {
+    throw new Error('Google credential could not be verified.');
+  }
+  const payload = await res.json();
+  if (payload.aud !== clientId) {
+    throw new Error('Google credential audience mismatch.');
+  }
+  const verified = payload.email_verified === true || payload.email_verified === 'true';
+  if (!verified || !payload.email) {
+    throw new Error('Google email is not verified.');
+  }
+  if (!payload.sub) {
+    throw new Error('Invalid Google account.');
+  }
+  return payload;
+}
+
+async function uniqueGoogleUsername(prisma, email, preferredName) {
+  const base = normalizeUsername(preferredName || String(email).split('@')[0] || 'trader') || 'trader';
+  let candidate = base.slice(0, 28);
+  let n = 0;
+  while (n < 50) {
+    const tryName = n === 0 ? candidate : `${candidate}_${n}`.slice(0, 32);
+    if (!USERNAME_RE.test(tryName)) {
+      n += 1;
+      continue;
+    }
+    const exists = await prisma.user.findUnique({ where: { username: tryName }, select: { id: true } });
+    if (!exists) return tryName;
+    n += 1;
+  }
+  return `g_${Date.now().toString(36)}`.slice(0, 32);
+}
+
+async function handleGoogleAuth(req, res, ip) {
+  let body = {};
+  try {
+    body = await readBody(req);
+  } catch (err) {
+    return sendError(res, err, 422);
+  }
+
+  try {
+    const idToken = String(body.id_token || body.credential || '').trim();
+    const google = await verifyGoogleIdToken(idToken);
+    const prisma = getPrisma();
+    const email = String(google.email).trim().toLowerCase();
+    const googleId = String(google.sub);
+    const displayName = String(google.name || email.split('@')[0] || 'Trader').slice(0, 100);
+    const picture = typeof google.picture === 'string' ? google.picture.slice(0, 500) : null;
+
+    let user = await prisma.user.findFirst({
+      where: {
+        OR: [{ googleId }, { email }],
+      },
+    });
+
+    if (user) {
+      const data = {};
+      if (!user.googleId) data.googleId = googleId;
+      if (!user.email) data.email = email;
+      if (picture && !user.avatarUrl) data.avatarUrl = picture;
+      if (Object.keys(data).length) {
+        user = await prisma.user.update({ where: { id: user.id }, data });
+      }
+      if (picture) {
+        await prisma.profile.updateMany({
+          where: { id: user.id, avatarUrl: null },
+          data: { avatarUrl: picture },
+        });
+      }
+      auditLog({ userId: user.id, action: 'login_google', detail: { email }, ip });
+      return sendJson(res, sessionPayload(user, req, res));
+    }
+
+    const username = await uniqueGoogleUsername(prisma, email, displayName);
+    user = await prisma.user.create({
+      data: {
+        username,
+        displayName,
+        email,
+        googleId,
+        avatarUrl: picture,
+        passwordHash: null,
+      },
+    });
+    await prisma.profile.create({
+      data: { id: user.id, displayName, avatarUrl: picture },
+    });
+    await prisma.settings.create({
+      data: { userId: user.id },
+    });
+    auditLog({ userId: user.id, action: 'signup_google', detail: { email, username }, ip });
+    return sendJson(res, sessionPayload(user, req, res), 201);
+  } catch (err) {
+    console.error('google auth failed:', err.message);
+    const msg = err.message || 'Google sign-in failed.';
+    const status = /not configured|Missing Google|could not be verified|audience|not verified|Invalid Google/i.test(msg)
+      ? 401
+      : 500;
+    return sendError(res, new Error(msg), status === 500 ? 500 : 401);
   }
 }
 
@@ -491,6 +609,7 @@ function serializeSettings(settings) {
     notify_vibration: layout.notifyVibration !== false,
     high_contrast: Boolean(layout.highContrast),
     reduce_motion: Boolean(layout.reduceMotion),
+    trading_target: layout.tradingTarget != null ? String(layout.tradingTarget).slice(0, 120) : null,
   };
 }
 
@@ -1334,7 +1453,7 @@ async function handleUpdateSettings(req, res, user) {
     }
   }
 
-  const prefKeys = ['display_currency', 'notify_vibration', 'high_contrast', 'reduce_motion'];
+  const prefKeys = ['display_currency', 'notify_vibration', 'high_contrast', 'reduce_motion', 'trading_target'];
   if (prefKeys.some((k) => body[k] !== undefined) || body.dashboard_layout !== undefined) {
     const existing = await prisma.settings.findUnique({ where: { userId: user.sub } });
     const layout = {
@@ -1345,6 +1464,10 @@ async function handleUpdateSettings(req, res, user) {
     if (body.notify_vibration !== undefined) layout.notifyVibration = Boolean(body.notify_vibration);
     if (body.high_contrast !== undefined) layout.highContrast = Boolean(body.high_contrast);
     if (body.reduce_motion !== undefined) layout.reduceMotion = Boolean(body.reduce_motion);
+    if (body.trading_target !== undefined) {
+      const t = String(body.trading_target || '').trim().slice(0, 120);
+      layout.tradingTarget = t || null;
+    }
     data.dashboardLayout = layout;
   }
 
@@ -1379,10 +1502,18 @@ async function handleUpdateProfile(req, res, user) {
   if (body.risk_tolerance !== undefined) data.riskTolerance = String(body.risk_tolerance).slice(0, 32).trim() || null;
 
   try {
-    const profile = await prisma.profile.update({
+    const profile = await prisma.profile.upsert({
       where: { id: user.sub },
-      data,
+      create: { id: user.sub, displayName: data.displayName || 'Trader', ...data },
+      update: data,
     });
+
+    if (data.displayName) {
+      await prisma.user.update({
+        where: { id: user.sub },
+        data: { displayName: data.displayName },
+      });
+    }
 
     sendJson(res, { profile: serializeProfile(profile) });
   } catch (err) {
@@ -1417,6 +1548,9 @@ async function handleChangePassword(req, res, user) {
     });
     if (!account) {
       return sendError(res, new Error('Account not found'), 404);
+    }
+    if (!account.passwordHash) {
+      return sendError(res, new Error('This Google account has no password. Set one after linking, or keep using Google.'), 400);
     }
 
     const valid = await verifyPassword(currentPassword, account.passwordHash);
@@ -1729,9 +1863,14 @@ async function handleDeleteAccount(req, res, user) {
       return sendError(res, new Error('Account not found'), 404);
     }
 
-    const valid = await verifyPassword(password, account.passwordHash);
-    if (!valid) {
-      return sendError(res, new Error('Incorrect password'), 401);
+    if (account.passwordHash) {
+      const valid = await verifyPassword(password, account.passwordHash);
+      if (!valid) {
+        return sendError(res, new Error('Incorrect password'), 401);
+      }
+    } else if (password !== 'DELETE' && password.toLowerCase() !== 'delete') {
+      // Google-only accounts confirm deletion by typing DELETE
+      return sendError(res, new Error('Type DELETE to confirm account deletion for Google sign-in accounts.'), 401);
     }
 
     await prisma.user.delete({
@@ -2392,6 +2531,7 @@ async function handler(req, res) {
   // Username-only authentication with bcrypt + JWT
   if (req.method === 'POST' && p === '/api/auth/signup') return handleSignup(req, res, ip);
   if (req.method === 'POST' && p === '/api/auth/login') return handleLogin(req, res, ip);
+  if (req.method === 'POST' && p === '/api/auth/google') return handleGoogleAuth(req, res, ip);
   if (req.method === 'POST' && p === '/api/auth/qr') return handleCreateQrChallenge(req, res);
   if (req.method === 'POST' && p === '/api/auth/qr/session') return handlePcLoginQrChallenge(req, res);
   const qrStatusMatch = p.match(/^\/api\/auth\/qr\/([^/]+)$/);

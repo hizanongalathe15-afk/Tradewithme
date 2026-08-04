@@ -1,15 +1,18 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import ConfirmDialog from './ConfirmDialog';
+import ProfileQuickView from './ProfileQuickView';
 import {
   Activity,
   Bell,
+  Check,
   ChevronDown,
   LayoutDashboard,
   ListTree,
   LogOut,
   Menu,
   PanelLeftClose,
+  Plus,
   Radio,
   Search,
   Settings as SettingsIcon,
@@ -19,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../lib/AuthContext';
 import { firstNameFromUser } from '../lib/auth';
+import { useSplitScreen, SplitScreenProvider } from '../lib/SplitScreenContext';
 import Logo from './Logo';
 import ThemeToggle from './ThemeToggle';
 import SearchDialog, { useSearchShortcut } from './SearchDialog';
@@ -37,13 +41,23 @@ const navItems = [
 ];
 
 export default function Layout({ children }: { children: ReactNode }) {
-  const { user, signOut } = useAuth();
+  return (
+    <SplitScreenProvider>
+      <LayoutInner>{children}</LayoutInner>
+    </SplitScreenProvider>
+  );
+}
+
+function LayoutInner({ children }: { children: ReactNode }) {
+  const { user, signOut, accounts, addAccount, switchAccount } = useAuth();
+  const { split, setDraggingRoute } = useSplitScreen();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const [profileViewOpen, setProfileViewOpen] = useState(false);
   const accountRef = useRef<HTMLDivElement>(null);
   useSearchShortcut(() => setSearchOpen(true));
 
@@ -58,7 +72,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   async function handleSignOut() {
     setConfirmSignOut(false);
     await signOut();
-    navigate('/login');
+    if (!localStorage.getItem('tradelogger:access_token')) navigate('/login');
   }
 
   const userName = firstNameFromUser({
@@ -68,11 +82,12 @@ export default function Layout({ children }: { children: ReactNode }) {
   });
   const initial = userName.slice(0, 1).toUpperCase();
   const closeNavigation = () => setMobileOpen(false);
+  const otherAccounts = accounts.filter((a) => a.id !== user?.id);
 
   const sidebar = (compact = false) => (
     <div className="flex h-full flex-col">
-      <div className={`flex h-20 items-center ${compact ? 'justify-center px-3' : 'gap-3 px-4'}`}>
-        <Logo size={compact ? 34 : 38} />
+      <div className={`flex h-24 items-center ${compact ? 'justify-center px-3' : 'gap-3 px-4'}`}>
+        <Logo size={compact ? 48 : 58} />
         {!compact && (
           <div className="min-w-0">
             <div className="font-semibold tracking-tight text-[color:var(--foreground)]">TradeLogger</div>
@@ -82,7 +97,11 @@ export default function Layout({ children }: { children: ReactNode }) {
       </div>
 
       <nav className="flex flex-1 flex-col gap-1 px-3 py-3" aria-label="Workspace navigation">
-        {!compact && <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-[color:var(--muted-foreground)]">Workspace</p>}
+        {!compact && (
+          <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.16em] text-[color:var(--muted-foreground)]">
+            Workspace{split ? ' · drag to split' : ''}
+          </p>
+        )}
         {navItems.map(({ to, label, icon: Icon, end }) => (
           <NavLink
             key={to}
@@ -90,6 +109,14 @@ export default function Layout({ children }: { children: ReactNode }) {
             end={end}
             onClick={closeNavigation}
             title={compact ? label : undefined}
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.setData('text/tl-route', to);
+              e.dataTransfer.setData('text/plain', to);
+              e.dataTransfer.effectAllowed = 'copy';
+              setDraggingRoute(to);
+            }}
+            onDragEnd={() => setDraggingRoute(null)}
             className={({ isActive }) =>
               `workspace-nav-item ${compact ? 'justify-center px-2' : 'gap-3 px-3'} ${isActive ? 'workspace-nav-item-active' : ''}`
             }
@@ -118,11 +145,11 @@ export default function Layout({ children }: { children: ReactNode }) {
 
   return (
     <div className="workspace-shell min-h-screen bg-[color:var(--background)] text-[color:var(--foreground)]">
-      <aside className={`workspace-sidebar fixed inset-y-0 left-0 z-40 hidden transition-[width] duration-300 lg:block ${sidebarCollapsed ? 'w-[76px]' : 'w-[272px]'}`}>
+      <aside className={`workspace-sidebar fixed inset-y-0 left-0 z-40 hidden transition-[width] duration-300 lg:block ${sidebarCollapsed ? 'w-[84px]' : 'w-[280px]'}`}>
         {sidebar(sidebarCollapsed)}
       </aside>
 
-      <div className={`min-h-screen transition-[padding] duration-300 ${sidebarCollapsed ? 'lg:pl-[76px]' : 'lg:pl-[272px]'}`}>
+      <div className={`min-h-screen transition-[padding] duration-300 ${sidebarCollapsed ? 'lg:pl-[84px]' : 'lg:pl-[280px]'}`}>
         <header className="workspace-topbar sticky top-0 z-30">
           <div className="flex h-16 items-center gap-3 px-4 sm:px-6">
             <button
@@ -145,7 +172,9 @@ export default function Layout({ children }: { children: ReactNode }) {
               <span>Search your workspace</span>
               <kbd>⌘ K</kbd>
             </button>
-            <button onClick={() => setSearchOpen(true)} className="workspace-icon-button ml-auto grid md:hidden" aria-label="Search"><Search className="h-5 w-5" /></button>
+            <button onClick={() => setSearchOpen(true)} className="workspace-icon-button ml-auto grid md:hidden" aria-label="Search">
+              <Search className="h-5 w-5" />
+            </button>
             <CurrencyPicker compact className="hidden sm:block" />
             <ThemeToggle />
             <div className="relative" ref={accountRef}>
@@ -159,24 +188,90 @@ export default function Layout({ children }: { children: ReactNode }) {
                 <ChevronDown className={`hidden h-4 w-4 text-[color:var(--muted-foreground)] transition-transform sm:block ${accountOpen ? 'rotate-180' : ''}`} />
               </button>
               {accountOpen && (
-                <div className="workspace-account-menu">
-                  <div className="border-b border-[color:var(--border)] px-4 pb-3">
+                <div className="workspace-account-menu workspace-account-menu-glass">
+                  <div className="border-b border-[color:var(--border)]/60 px-4 pb-3">
                     <div className="flex items-center gap-3">
-                      {user?.avatar_url ? (
-                        <img src={user.avatar_url} alt="Avatar" className="h-10 w-10 rounded-full object-cover" />
-                      ) : (
-                        <div className="grid h-10 w-10 place-items-center rounded-full bg-[color:var(--primary)] text-sm font-bold text-[color:var(--primary-foreground)]">{initial}</div>
-                      )}
-                      <div>
-                        <p className="font-semibold text-[color:var(--foreground)]">{userName}</p>
-                        <p className="mt-0.5 truncate text-xs text-[color:var(--muted-foreground)]">{user?.email || 'Trading account'}</p>
+                      <button
+                        type="button"
+                        className="relative shrink-0 overflow-hidden rounded-full ring-2 ring-[color:var(--primary)]/30 transition hover:ring-[color:var(--primary)]"
+                        onClick={() => {
+                          setAccountOpen(false);
+                          setProfileViewOpen(true);
+                        }}
+                        aria-label="View profile photo"
+                      >
+                        {user?.avatar_url ? (
+                          <img src={user.avatar_url} alt="Avatar" className="h-11 w-11 rounded-full object-cover" />
+                        ) : (
+                          <div className="grid h-11 w-11 place-items-center rounded-full bg-[color:var(--primary)] text-sm font-bold text-[color:var(--primary-foreground)]">{initial}</div>
+                        )}
+                      </button>
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold text-[color:var(--foreground)]">{user?.display_name || userName}</p>
+                        <p className="mt-0.5 truncate text-xs text-[color:var(--muted-foreground)]">@{user?.username || 'trader'}</p>
                       </div>
                     </div>
-                    <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-[color:var(--profit)]"><span className="h-1.5 w-1.5 rounded-full bg-[color:var(--profit)]" /> Active session</p>
+                    <p className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-[color:var(--profit)]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[color:var(--profit)]" /> Active session
+                    </p>
                   </div>
+
+                  <div className="space-y-1 border-b border-[color:var(--border)]/60 p-2">
+                    <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[color:var(--muted-foreground)]">Accounts</p>
+                    <div className="flex items-center gap-2 rounded-xl bg-[color:var(--primary)]/10 px-2.5 py-2">
+                      <div className="grid h-8 w-8 place-items-center overflow-hidden rounded-full bg-[color:var(--primary)] text-xs font-bold text-white">
+                        {user?.avatar_url ? <img src={user.avatar_url} alt="" className="h-full w-full object-cover" /> : initial}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold">{user?.display_name || userName}</p>
+                        <p className="truncate text-[11px] text-[color:var(--muted-foreground)]">Current</p>
+                      </div>
+                      <Check className="h-4 w-4 text-[color:var(--primary)]" />
+                    </div>
+                    {otherAccounts.map((account) => {
+                      const label = account.user.display_name || account.user.username;
+                      const letter = label.slice(0, 1).toUpperCase();
+                      return (
+                        <button key={account.id} type="button" onClick={() => switchAccount(account.id)} className="workspace-menu-row">
+                          <div className="grid h-8 w-8 place-items-center overflow-hidden rounded-full bg-[color:var(--secondary)] text-xs font-bold">
+                            {account.user.avatar_url ? (
+                              <img src={account.user.avatar_url} alt="" className="h-full w-full object-cover" />
+                            ) : (
+                              letter
+                            )}
+                          </div>
+                          <span className="min-w-0 flex-1 truncate text-left">{label}</span>
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAccountOpen(false);
+                        addAccount();
+                      }}
+                      className="workspace-menu-row text-[color:var(--primary)]"
+                    >
+                      <Plus className="h-4 w-4" /> Add another account
+                    </button>
+                  </div>
+
                   <div className="space-y-1 p-2">
-                    <button onClick={() => { setAccountOpen(false); navigate('/settings'); }} className="workspace-menu-row"><User className="h-4 w-4" />Account settings</button>
-                    <button onClick={() => { setAccountOpen(false); setConfirmSignOut(true); }} className="workspace-menu-row workspace-menu-row-danger"><LogOut className="h-4 w-4" />Sign out</button>
+                    <button
+                      onClick={() => {
+                        setAccountOpen(false);
+                        setProfileViewOpen(true);
+                      }}
+                      className="workspace-menu-row"
+                    >
+                      <User className="h-4 w-4" /> View profile
+                    </button>
+                    <button onClick={() => { setAccountOpen(false); navigate('/settings'); }} className="workspace-menu-row">
+                      <SettingsIcon className="h-4 w-4" /> Account settings
+                    </button>
+                    <button onClick={() => { setAccountOpen(false); setConfirmSignOut(true); }} className="workspace-menu-row workspace-menu-row-danger">
+                      <LogOut className="h-4 w-4" /> Sign out
+                    </button>
                   </div>
                 </div>
               )}
@@ -194,16 +289,27 @@ export default function Layout({ children }: { children: ReactNode }) {
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation menu">
-          <button type="button" onClick={closeNavigation} className="absolute inset-0 bg-slate-950/30 backdrop-blur-sm" aria-label="Close navigation" />
-          <aside className="workspace-sidebar relative h-full w-[286px] animate-[slideIn_.22s_ease-out]">
-            <button type="button" onClick={closeNavigation} className="workspace-icon-button absolute right-4 top-5 z-10"><X className="h-5 w-5" /></button>
+          <button type="button" onClick={closeNavigation} className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm workspace-drawer-scrim" aria-label="Close navigation" />
+          <aside className="workspace-sidebar workspace-drawer relative h-full w-[286px]">
+            <button type="button" onClick={closeNavigation} className="workspace-icon-button absolute right-4 top-5 z-10">
+              <X className="h-5 w-5" />
+            </button>
             {sidebar(false)}
           </aside>
         </div>
       )}
 
       <SearchDialog open={searchOpen} onClose={() => setSearchOpen(false)} />
-      <ConfirmDialog open={confirmSignOut} title="Sign out?" message="You'll need to sign in again to access your trading data. Continue?" confirmLabel="Sign out" danger onConfirm={handleSignOut} onCancel={() => setConfirmSignOut(false)} />
+      <ProfileQuickView open={profileViewOpen} onClose={() => setProfileViewOpen(false)} />
+      <ConfirmDialog
+        open={confirmSignOut}
+        title="Sign out?"
+        message="You'll need to sign in again to access your trading data. Continue?"
+        confirmLabel="Sign out"
+        danger
+        onConfirm={handleSignOut}
+        onCancel={() => setConfirmSignOut(false)}
+      />
     </div>
   );
 }

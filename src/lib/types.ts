@@ -181,6 +181,7 @@ export interface Settings {
   notify_vibration?: boolean;
   high_contrast?: boolean;
   reduce_motion?: boolean;
+  trading_target?: string | null;
 }
 
 export interface LiveStatus {

@@ -334,38 +334,38 @@ html.theme-anim *::after {
 }
 
 html.dark .workspace-shell {
-  --background: #0d1117;
-  --foreground: #e6edf3;
-  --card: #161b22;
-  --card-foreground: #e6edf3;
+  --background: #070a0e;
+  --foreground: #e8eef5;
+  --card: #0e1319;
+  --card-foreground: #e8eef5;
   --primary: var(--accent-color, #4c8ef7);
   --primary-foreground: #ffffff;
-  --secondary: #21262d;
+  --secondary: #151c26;
   --secondary-foreground: #c9d1d9;
-  --muted: #1c2128;
-  --muted-foreground: #9aa4b2;
+  --muted: #121820;
+  --muted-foreground: #8b95a3;
   --accent: var(--accent-color, #4c8ef7);
   --accent-foreground: #ffffff;
-  --border: #30363d;
+  --border: #1c2430;
   --ring: var(--accent-color, #4c8ef7);
   --profit: #3fb950;
   --loss: #f85149;
   background:
-    radial-gradient(circle at 93% 2%, color-mix(in srgb, var(--accent-color, #4c8ef7) 14%, transparent), transparent 30rem),
-    radial-gradient(circle at 2% 100%, rgba(139, 148, 158, 0.06), transparent 28rem),
-    #0d1117;
+    radial-gradient(ellipse 80% 50% at 10% -10%, color-mix(in srgb, var(--accent-color, #4c8ef7) 10%, transparent), transparent 55%),
+    radial-gradient(ellipse 60% 40% at 95% 0%, rgba(34, 211, 238, 0.045), transparent 50%),
+    linear-gradient(180deg, #070a0e 0%, #0a0e14 100%);
 }
 
 html.dark .workspace-sidebar {
-  border-right-color: rgba(48, 54, 61, 0.9);
-  background: rgba(22, 27, 34, 0.78);
-  box-shadow: 14px 0 38px rgba(0, 0, 0, 0.2);
+  border-right-color: rgba(28, 36, 48, 0.95);
+  background: linear-gradient(160deg, rgba(12, 16, 22, 0.94), rgba(8, 11, 16, 0.88));
+  box-shadow: 14px 0 38px rgba(0, 0, 0, 0.35);
 }
 
 html.dark .workspace-topbar {
-  border-bottom-color: rgba(48, 54, 61, 0.88);
-  background: rgba(13, 17, 23, 0.74);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+  border-bottom-color: rgba(28, 36, 48, 0.95);
+  background: rgba(7, 10, 14, 0.78);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.22);
 }
 
 html.dark .workspace-nav-item:hover { background: rgba(48, 54, 61, 0.92); color: var(--foreground); }
@@ -457,13 +457,32 @@ html.high-contrast {
   --background: #ffffff;
   --muted-foreground: #111827;
   --border: #000000;
+  --card: #ffffff;
+  --secondary: #f3f4f6;
+  filter: contrast(1.12) saturate(1.05);
+  letter-spacing: 0.01em;
 }
 html.high-contrast.dark,
 html.dark.high-contrast {
   --foreground: #ffffff;
   --background: #000000;
-  --muted-foreground: #e5e7eb;
+  --muted-foreground: #f3f4f6;
   --border: #ffffff;
+  --card: #050505;
+  --secondary: #111111;
+  filter: contrast(1.18) brightness(0.92);
+}
+html.high-contrast .workspace-shell,
+html.high-contrast .workspace-surface,
+html.high-contrast .dashboard-data-card,
+html.high-contrast .dashboard-panel {
+  border-width: 2px;
+  box-shadow: none !important;
+  text-shadow: 0 0 0.4px currentColor;
+}
+html.high-contrast img,
+html.high-contrast svg {
+  filter: contrast(1.15) saturate(1.08);
 }
 html.reduce-motion *,
 html.reduce-motion *::before,
@@ -471,6 +490,7 @@ html.reduce-motion *::after {
   animation-duration: 0.01ms !important;
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
 }
 
 @media (max-width: 380px) {
@@ -532,10 +552,51 @@ button.workspace-account-trigger.btn-vibrate,
 .workspace-account-trigger.btn-vibrate {
   animation: none !important;
 }
-.workspace-account-menu { position: absolute; right: 0; top: calc(100% + 0.65rem); z-index: 50; width: 17rem; overflow: hidden; border: 1px solid rgba(220, 229, 221, 0.9); border-radius: 1rem; background: rgba(255, 255, 255, 0.94); box-shadow: 0 20px 45px rgba(35, 53, 41, 0.16); backdrop-filter: blur(18px); }
+.workspace-account-menu { position: absolute; right: 0; top: calc(100% + 0.65rem); z-index: 50; width: 18.5rem; overflow: hidden; border: 1px solid rgba(220, 229, 221, 0.9); border-radius: 1rem; background: rgba(255, 255, 255, 0.94); box-shadow: 0 20px 45px rgba(35, 53, 41, 0.16); backdrop-filter: blur(18px); }
+.workspace-account-menu-glass {
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.48));
+  box-shadow: 0 24px 60px rgba(20, 30, 40, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(22px) saturate(1.35);
+  -webkit-backdrop-filter: blur(22px) saturate(1.35);
+}
+html.dark .workspace-account-menu-glass {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: linear-gradient(160deg, rgba(18, 24, 32, 0.82), rgba(10, 14, 20, 0.72));
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
 .workspace-menu-row { display: flex; width: 100%; align-items: center; gap: 0.7rem; border-radius: 0.7rem !important; padding: 0.65rem 0.7rem; color: var(--secondary-foreground); font-size: 0.85rem; font-weight: 600; text-align: left; }
 .workspace-menu-row:hover { background: var(--secondary); color: var(--foreground); }
 .workspace-menu-row-danger:hover { background: rgba(201, 80, 75, 0.09); color: var(--loss); }
+
+.profile-lightbox {
+  background: rgba(6, 10, 14, 0.62);
+  backdrop-filter: blur(10px);
+  animation: modalFade 0.18s ease-out;
+}
+.profile-lightbox-card {
+  background: color-mix(in srgb, var(--card) 88%, transparent);
+  backdrop-filter: blur(20px) saturate(1.2);
+  animation: modalPop 0.24s cubic-bezier(.2, .9, .25, 1.15);
+}
+
+.workspace-drawer {
+  animation: drawerSlideIn 0.28s cubic-bezier(.2, .75, .25, 1);
+  box-shadow: 18px 0 50px rgba(0, 0, 0, 0.28);
+}
+.workspace-drawer-scrim {
+  animation: modalFade 0.2s ease-out;
+}
+@keyframes drawerSlideIn {
+  from { transform: translateX(-104%); }
+  to { transform: translateX(0); }
+}
+
+.split-pane-drop-ready {
+  outline: 2px dashed color-mix(in srgb, var(--primary) 70%, transparent);
+  outline-offset: -4px;
+  background: color-mix(in srgb, var(--primary) 8%, transparent) !important;
+}
 
 .workspace-shell main > div > div > header,
 .workspace-shell main > div > div > section.border,
@@ -688,15 +749,32 @@ html.dark .workspace-surface table tbody tr:hover { background: rgba(255, 255, 2
 
 /* A gentle depth lift as dashboard panels enter the viewport. */
 @keyframes antigravityReveal {
-  from { opacity: 0.22; transform: translateY(26px) scale(0.985); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from { opacity: 0.18; transform: translateY(34px) scale(0.978); filter: blur(1.5px); }
+  to { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+@keyframes antigravityFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
 }
 @supports (animation-timeline: view()) {
-  .workspace-shell main > div > div > section {
+  .workspace-shell main > div > div > section,
+  .workspace-shell .dashboard-data-card,
+  .workspace-shell .dashboard-panel,
+  .workspace-shell .workspace-surface {
     animation: antigravityReveal linear both;
     animation-timeline: view();
-    animation-range: entry 4% cover 23%;
+    animation-range: entry 2% cover 28%;
   }
+}
+html:not(.reduce-motion) .workspace-shell .dashboard-data-card:hover,
+html:not(.reduce-motion) .workspace-shell .workspace-tactile:hover {
+  animation: antigravityFloat 2.4s ease-in-out infinite;
+}
+html.reduce-motion .workspace-shell main > div > div > section,
+html.reduce-motion .workspace-shell .dashboard-data-card,
+html.reduce-motion .workspace-shell .dashboard-panel,
+html.reduce-motion .workspace-shell .workspace-surface {
+  animation: none !important;
 }
 
 /* ---- Scrollbar ---- */

@@ -11,7 +11,8 @@ model User {
   id                String           @id @default(uuid()) @db.Uuid
   username          String           @unique @db.VarChar(32)
   displayName       String           @default("Trader") @map("display_name") @db.VarChar(100)
-  passwordHash      String           @map("password_hash")
+  passwordHash      String?          @map("password_hash")
+  googleId          String?          @unique @map("google_id") @db.VarChar(64)
   email             String?          @unique @db.VarChar(255)
   timezone          String           @default("UTC") @db.VarChar(64)
   accentColor       String?          @map("accent_color") @db.VarChar(32)

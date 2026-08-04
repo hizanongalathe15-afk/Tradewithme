@@ -1,7 +1,15 @@
 /**
  * TradeLogger authentication helper.
  * JWT in localStorage + cookie backup so refresh / soft clears keep the 7-day session.
+ * Multi-account vault keeps separate tokens so data never mixes across accounts.
  */
+
+import {
+  clearAllAccounts,
+  removeAccount,
+  updateAccountUser,
+  upsertAccount,
+} from './accounts';
 
 const TOKEN_KEY = 'tradelogger:access_token';
 const USER_KEY = 'tradelogger:user';
@@ -53,7 +61,6 @@ export function getToken(): string | null {
     if (local) return local;
     const cookie = readCookie(COOKIE_NAME);
     if (cookie) {
-      // Restore localStorage from cookie after a soft clear
       localStorage.setItem(TOKEN_KEY, cookie);
       return cookie;
     }
@@ -97,6 +104,9 @@ export function setStoredUser(user: AuthTokens['user']): void {
   } catch {
     /* ignore */
   }
+  if (user?.id) {
+    updateAccountUser(user.id, user);
+  }
 }
 
 export function isAuthenticated(): boolean {
@@ -110,6 +120,29 @@ export function applySession(tokens: AuthTokens): void {
   if (tokens.user) {
     setStoredUser(tokens.user);
   }
+  upsertAccount(tokens);
+}
+
+export function signOutCurrentAccount(): AuthTokens | null {
+  const current = getStoredUser();
+  if (!current?.id) {
+    clearToken();
+    return null;
+  }
+  const next = removeAccount(current.id);
+  clearToken();
+  if (!next) return null;
+  return {
+    access_token: next.token,
+    token_type: 'Bearer',
+    expires_in: SEVEN_DAYS,
+    user: next.user,
+  };
+}
+
+export function signOutAllAccounts(): void {
+  clearAllAccounts();
+  clearToken();
 }
 
 export function clearSession(): void {

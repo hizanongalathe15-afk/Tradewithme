@@ -645,8 +645,22 @@ export default function Settings() {
             Accessibility
           </h2>
           <div className="grid gap-3 sm:grid-cols-2">
-            <ToggleRow label="High contrast" checked={highContrast} onChange={(v) => setHighContrast(v)} />
-            <ToggleRow label="Reduce motion" checked={reduceMotion} onChange={(v) => setReduceMotion(v)} />
+            <ToggleRow
+              label="High contrast"
+              checked={highContrast}
+              onChange={(v) => {
+                setHighContrast(v);
+                void api.updateSettings({ high_contrast: v }).catch(() => {});
+              }}
+            />
+            <ToggleRow
+              label="Reduce motion"
+              checked={reduceMotion}
+              onChange={(v) => {
+                setReduceMotion(v);
+                void api.updateSettings({ reduce_motion: v }).catch(() => {});
+              }}
+            />
           </div>
         </section>
 

@@ -1,5 +1,15 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { getToken, clearSession, getStoredUser, applySession, setStoredUser, type AuthTokens } from './auth';
+import {
+  getToken,
+  clearSession,
+  getStoredUser,
+  applySession,
+  setStoredUser,
+  signOutCurrentAccount,
+  signOutAllAccounts,
+  type AuthTokens,
+} from './auth';
+import { findAccount, listAccounts, type SavedAccount } from './accounts';
 import type { User } from './types';
 import api from './api';
 
@@ -7,22 +17,32 @@ interface AuthContextValue {
   user: User | null;
   loading: boolean;
   recoveryMode: boolean;
+  accounts: SavedAccount[];
   clearRecoveryMode: () => void;
   login: (tokens: AuthTokens) => void;
   signOut: () => Promise<void>;
+  signOutAll: () => Promise<void>;
+  addAccount: () => void;
+  switchAccount: (userId: string) => Promise<void>;
   updateUser: (patch: Partial<User>) => void;
   refreshUser: () => Promise<void>;
+  refreshAccounts: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue>({
   user: null,
   loading: true,
   recoveryMode: false,
+  accounts: [],
   clearRecoveryMode: () => {},
   login: () => {},
   signOut: async () => {},
+  signOutAll: async () => {},
+  addAccount: () => {},
+  switchAccount: async () => {},
   updateUser: () => {},
   refreshUser: async () => {},
+  refreshAccounts: () => {},
 });
 
 function toAppUser(userData: { id: string; username?: string; display_name?: string; created_at?: string; avatar_url?: string | null } | null): User | null {
@@ -77,10 +97,43 @@ function readInitialUser(): User | null {
   }
 }
 
+function applyA11yFromSettings(s: { high_contrast?: boolean | null; reduce_motion?: boolean | null } | null | undefined) {
+  if (!s) return;
+  try {
+    if (s.high_contrast != null) localStorage.setItem('tl-high-contrast', s.high_contrast ? '1' : '0');
+    if (s.reduce_motion != null) localStorage.setItem('tl-reduce-motion', s.reduce_motion ? '1' : '0');
+    window.dispatchEvent(
+      new CustomEvent('tl-a11y', {
+        detail: {
+          highContrast: s.high_contrast,
+          reduceMotion: s.reduce_motion,
+        },
+      })
+    );
+  } catch {
+    /* ignore */
+  }
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(() => readInitialUser());
   const [loading, setLoading] = useState(() => Boolean(getToken()));
   const [recoveryMode, setRecoveryMode] = useState(false);
+  const [accounts, setAccounts] = useState<SavedAccount[]>(() => {
+    try {
+      return listAccounts();
+    } catch {
+      return [];
+    }
+  });
+
+  const refreshAccounts = () => {
+    try {
+      setAccounts(listAccounts());
+    } catch {
+      setAccounts([]);
+    }
+  };
 
   const refreshUser = async () => {
     const token = getToken();
@@ -109,6 +162,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         created_at: next.created_at,
         avatar_url: next.avatar_url,
       } as AuthTokens['user']);
+      refreshAccounts();
 
       try {
         const settingsRes = await api.settings();
@@ -123,13 +177,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           document.documentElement.style.setProperty('--primary', me.profile.accent_color);
           document.documentElement.style.setProperty('--accent', me.profile.accent_color);
         }
-        if (s?.high_contrast != null) localStorage.setItem('tl-high-contrast', s.high_contrast ? '1' : '0');
-        if (s?.reduce_motion != null) localStorage.setItem('tl-reduce-motion', s.reduce_motion ? '1' : '0');
+        applyA11yFromSettings(s);
       } catch {
         /* preferences optional */
       }
     } catch {
-      // Keep local session if the network blips; only clear on explicit sign-out.
       if (!user) setUser(toAppUser(getStoredUser()) || userFromToken(token));
     } finally {
       setLoading(false);
@@ -148,10 +200,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const handleRevoked = () => {
       sessionStorage.setItem('tradelogger:logout-notice', 'You were logged out from this device. Please sign in again.');
+      const next = signOutCurrentAccount();
+      if (next) {
+        applySession(next);
+        window.location.assign('/dashboard');
+        return;
+      }
       clearSession();
       setUser(null);
       setLoading(false);
       setRecoveryMode(false);
+      refreshAccounts();
     };
     window.addEventListener('tl-session-revoked', handleRevoked);
     return () => window.removeEventListener('tl-session-revoked', handleRevoked);
@@ -159,9 +218,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!user) return;
-    // This small authenticated check makes remote logout visible within a few
-    // seconds even when the user is idle on a static page.
-    const checkSession = () => { api.sessionStatus().catch(() => {}); };
+    const checkSession = () => {
+      api.sessionStatus().catch(() => {});
+    };
     const id = window.setInterval(checkSession, 3000);
     return () => window.clearInterval(id);
   }, [user]);
@@ -173,6 +232,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const sessionUser = toAppUser(tokens.user || null) || userFromToken(tokens.access_token);
     if (sessionUser) setUser(sessionUser);
     setLoading(false);
+    refreshAccounts();
   };
 
   const updateUser = (patch: Partial<User>) => {
@@ -182,23 +242,74 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setStoredUser({
         id: next.id,
         username: next.username || 'trader',
-        display_name: next.username || 'Trader',
+        display_name: next.display_name || next.username || 'Trader',
         created_at: next.created_at,
         avatar_url: next.avatar_url,
       } as AuthTokens['user']);
+      refreshAccounts();
       return next;
     });
   };
 
+  const switchAccount = async (userId: string) => {
+    if (user?.id === userId) return;
+    const account = findAccount(userId);
+    if (!account) return;
+    applySession({
+      access_token: account.token,
+      token_type: 'Bearer',
+      expires_in: 7 * 24 * 60 * 60,
+      user: account.user,
+    });
+    // Hard reload ensures no leftover React state from the previous user mixes in.
+    window.location.assign('/dashboard');
+  };
+
+  const addAccount = () => {
+    try {
+      sessionStorage.setItem('tradelogger:add-account', '1');
+    } catch {
+      /* ignore */
+    }
+    window.location.assign('/login?add=1');
+  };
+
   const signOut = async () => {
-    clearSession();
+    const next = signOutCurrentAccount();
+    refreshAccounts();
+    if (next) {
+      applySession(next);
+      window.location.assign('/dashboard');
+      return;
+    }
     setUser(null);
     setRecoveryMode(false);
   };
 
+  const signOutAll = async () => {
+    signOutAllAccounts();
+    setUser(null);
+    setRecoveryMode(false);
+    refreshAccounts();
+  };
+
   return (
     <AuthContext.Provider
-      value={{ user, loading, recoveryMode, clearRecoveryMode, login, signOut, updateUser, refreshUser }}
+      value={{
+        user,
+        loading,
+        recoveryMode,
+        accounts,
+        clearRecoveryMode,
+        login,
+        signOut,
+        signOutAll,
+        addAccount,
+        switchAccount,
+        updateUser,
+        refreshUser,
+        refreshAccounts,
+      }}
     >
       {children}
     </AuthContext.Provider>

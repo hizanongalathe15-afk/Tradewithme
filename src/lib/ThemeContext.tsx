@@ -150,6 +150,17 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, [highContrast, reduceMotion]);
 
+  useEffect(() => {
+    const onA11y = (event: Event) => {
+      const detail = (event as CustomEvent<{ highContrast?: boolean | null; reduceMotion?: boolean | null }>).detail;
+      if (!detail) return;
+      if (typeof detail.highContrast === 'boolean') setHighContrastState(detail.highContrast);
+      if (typeof detail.reduceMotion === 'boolean') setReduceMotionState(detail.reduceMotion);
+    };
+    window.addEventListener('tl-a11y', onA11y);
+    return () => window.removeEventListener('tl-a11y', onA11y);
+  }, []);
+
   const value: ThemeContextValue = {
     theme,
     toggleTheme: () => setThemeState((t) => (t === 'dark' ? 'light' : 'dark')),

@@ -124,7 +124,7 @@ export default function LandingPage() {
       <nav className="landing-topbar glass-dark sticky top-0 z-50 px-4 py-3 sm:px-6">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
           <Link to="/" className="flex items-center gap-3">
-            <Logo size={38} />
+            <Logo size={56} />
               <div className="hidden sm:block">
                 <div className="font-display text-sm font-bold tracking-tight text-white light:text-[var(--foreground)]">TradeLogger</div>
                 <div className="text-[10px] uppercase tracking-[0.22em] text-slate-400 light:text-[var(--muted-foreground)]">MT5 intelligence</div>

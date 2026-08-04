@@ -1,6 +1,6 @@
 import { flushSync } from 'react-dom';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Check,
   Eye,
@@ -24,6 +24,22 @@ import Logo from './Logo';
 import ThemeToggle from './ThemeToggle';
 import SiteFooter from './SiteFooter';
 import { QrLoginHost, QrScanPanel } from '../pages/QrAuth';
+
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        id: {
+          initialize: (config: Record<string, unknown>) => void;
+          prompt: (cb?: (notification: { isNotDisplayed: () => boolean; isSkippedMoment: () => boolean }) => void) => void;
+          renderButton: (el: HTMLElement, config: Record<string, unknown>) => void;
+        };
+      };
+    };
+  }
+}
+
+const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim();
 
 type Mode = 'login' | 'signup' | 'reset' | 'update-password';
 
@@ -139,39 +155,55 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   const isMobile = typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   const effectiveQrMode = isMobile ? 'scan' : 'show';
 
-  // Animated noise/grain background (from Modern Auth design)
+  const [searchParams] = useSearchParams();
+  const addingAccount =
+    searchParams.get('add') === '1' ||
+    (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('tradelogger:add-account') === '1');
+
+  // Lightweight grain — throttled so login stays snappy
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d')!;
+    const reduce =
+      document.documentElement.classList.contains('reduce-motion') ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
     let raf = 0;
+    let last = 0;
 
     function resize() {
-      canvas!.width = window.innerWidth;
-      canvas!.height = window.innerHeight;
+      canvas!.width = Math.min(window.innerWidth, 1440);
+      canvas!.height = Math.min(window.innerHeight, 900);
     }
     resize();
     window.addEventListener('resize', resize);
 
-    function draw() {
+    function draw(ts: number) {
+      if (ts - last < 120) {
+        raf = requestAnimationFrame(draw);
+        return;
+      }
+      last = ts;
       const { width, height } = canvas!;
       if (!width || !height) {
         raf = requestAnimationFrame(draw);
         return;
       }
-      const imageData = ctx.createImageData(width, height);
+      const imageData = ctx!.createImageData(width, height);
       const data = imageData.data;
-      for (let i = 0; i < data.length; i += 4) {
-        const v = Math.random() * 60;
+      for (let i = 0; i < data.length; i += 16) {
+        const v = Math.random() * 55;
         data[i] = v;
         data[i + 1] = v;
         data[i + 2] = v;
-        data[i + 3] = 18;
+        data[i + 3] = 14;
       }
-      ctx.putImageData(imageData, 0, 0);
+      ctx!.putImageData(imageData, 0, 0);
       raf = requestAnimationFrame(draw);
     }
-    draw();
+    raf = requestAnimationFrame(draw);
     return () => {
       window.removeEventListener('resize', resize);
       cancelAnimationFrame(raf);
@@ -179,10 +211,11 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   }, []);
 
   useEffect(() => {
+    if (addingAccount) return;
     if (!authLoading && user && !recoveryMode && (isLogin || isSignup)) {
       navigate('/dashboard', { replace: true });
     }
-  }, [user, recoveryMode, isLogin, isSignup, authLoading, navigate]);
+  }, [user, recoveryMode, isLogin, isSignup, authLoading, navigate, addingAccount]);
 
   useEffect(() => {
     const notice = sessionStorage.getItem('tradelogger:logout-notice');
@@ -256,7 +289,14 @@ export default function AuthPage({ mode }: { mode: Mode }) {
         throw new Error('Server did not return a login session.');
       }
 
-      login(body);
+      flushSync(() => {
+        login(body);
+      });
+      try {
+        sessionStorage.removeItem('tradelogger:add-account');
+      } catch {
+        /* ignore */
+      }
 
       if (isSignup) {
         markWelcomePending('Account created successfully. Welcome to TradeLogger!');
@@ -273,6 +313,99 @@ export default function AuthPage({ mode }: { mode: Mode }) {
       if (timeoutId !== undefined) clearTimeout(timeoutId);
       setLoading(false);
     }
+  }
+
+  async function completeGoogleLogin(idToken: string) {
+    setError(null);
+    setLoading(true);
+    setLoadingStage('verifying');
+    try {
+      const res = await fetch(apiUrl('/api/auth/google'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id_token: idToken }),
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.error || `Google sign-in failed (${res.status})`);
+      if (!body.access_token) throw new Error('Server did not return a login session.');
+      flushSync(() => {
+        login(body);
+      });
+      try {
+        sessionStorage.removeItem('tradelogger:add-account');
+      } catch {
+        /* ignore */
+      }
+      setLoadingStage('redirecting');
+      navigate('/dashboard', { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Google sign-in failed.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function startGoogleSignIn() {
+    setError(null);
+    if (!GOOGLE_CLIENT_ID) {
+      setError('Google sign-in is not configured. Set VITE_GOOGLE_CLIENT_ID (and GOOGLE_CLIENT_ID on the API).');
+      return;
+    }
+
+    const run = () => {
+      if (!window.google?.accounts?.id) {
+        setError('Google Sign-In script failed to load. Check your network and try again.');
+        return;
+      }
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: (response: { credential?: string }) => {
+          if (response?.credential) void completeGoogleLogin(response.credential);
+          else setError('Google did not return a credential.');
+        },
+        auto_select: false,
+        cancel_on_tap_outside: true,
+        use_fedcm_for_prompt: true,
+      });
+      window.google.accounts.id.prompt((notification) => {
+        if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+          // Fallback: open the Google accounts chooser via a temporary button render.
+          const host = document.getElementById('tl-google-btn-host');
+          if (host) {
+            host.innerHTML = '';
+            window.google?.accounts.id.renderButton(host, {
+              type: 'standard',
+              theme: theme === 'dark' ? 'filled_black' : 'outline',
+              size: 'large',
+              text: 'continue_with',
+              shape: 'pill',
+              width: 280,
+            });
+            const btn = host.querySelector('div[role="button"]') as HTMLElement | null;
+            btn?.click();
+          }
+        }
+      });
+    };
+
+    if (window.google?.accounts?.id) {
+      run();
+      return;
+    }
+
+    const existing = document.querySelector('script[data-tl-google]');
+    if (existing) {
+      existing.addEventListener('load', run, { once: true });
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.defer = true;
+    script.dataset.tlGoogle = '1';
+    script.onload = run;
+    script.onerror = () => setError('Could not load Google Sign-In.');
+    document.head.appendChild(script);
   }
 
   const title = isLogin
@@ -333,7 +466,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
       <nav className="auth-nav relative z-20 border-b border-black/10 bg-white/70 px-4 py-3 backdrop-blur-xl dark:border-[var(--border)] dark:bg-[var(--card)]/70 sm:px-6">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
           <Link to="/" className="flex items-center gap-3">
-            <Logo size={36} />
+            <Logo size={52} />
             <div className="hidden sm:block">
               <div className="font-display text-sm font-bold text-black dark:text-[var(--foreground)]">TradeLogger</div>
               <div className="text-[10px] uppercase tracking-[0.22em] text-black/40 dark:text-[var(--muted-foreground)]">
@@ -375,7 +508,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
         {/* Left — branding panel (hidden on mobile) */}
         <div className="hidden w-[46%] flex-col justify-between border-r border-black/10 px-16 py-14 lg:flex dark:border-[var(--border)]">
           <div>
-            <Logo size={38} />
+            <Logo size={64} />
           </div>
 
           <div>
@@ -407,8 +540,9 @@ export default function AuthPage({ mode }: { mode: Mode }) {
         <div className="flex flex-1 flex-col items-center justify-center px-6 py-14">
           {/* Mobile logo */}
           <div className="mb-10 lg:hidden">
-            <Logo size={48} />
+            <Logo size={64} />
           </div>
+          <div id="tl-google-btn-host" className="sr-only" aria-hidden="true" />
 
           <div style={{ width: '100%', maxWidth: 380 }}>
             {isAuthPage ? (
@@ -432,9 +566,19 @@ export default function AuthPage({ mode }: { mode: Mode }) {
 
                 {/* Social buttons */}
                 <div className="mb-6 flex gap-3">
-                  <SocialButton icon={<GoogleIcon />} label="Google" />
-                  <SocialButton icon={<GithubIcon />} label="GitHub" />
+                  <SocialButton
+                    icon={<GoogleIcon />}
+                    label={loading ? 'Google…' : 'Google'}
+                    onClick={startGoogleSignIn}
+                    disabled={loading}
+                  />
+                  <SocialButton icon={<GithubIcon />} label="GitHub" disabled title="GitHub sign-in coming soon" />
                 </div>
+                {addingAccount && (
+                  <p className="mb-4 rounded-xl border border-[color:var(--primary)]/25 bg-[color:var(--primary)]/10 px-3 py-2 text-xs text-[color:var(--primary)]">
+                    Adding another account — your current session stays saved so you can switch anytime.
+                  </p>
+                )}
 
                 {/* Divider */}
                 <div className="mb-6 flex items-center gap-4">
@@ -712,22 +856,38 @@ function ModeTab({ active, onClick, children }: { active: boolean; onClick: () =
   );
 }
 
-function SocialButton({ icon, label }: { icon: ReactNode; label: string }) {
+function SocialButton({
+  icon,
+  label,
+  onClick,
+  disabled,
+  title,
+}: {
+  icon: ReactNode;
+  label: string;
+  onClick?: () => void;
+  disabled?: boolean;
+  title?: string;
+}) {
   const [hov, setHov] = useState(false);
   return (
     <button
       type="button"
+      title={title}
+      disabled={disabled}
+      onClick={onClick}
       onMouseEnter={() => setHov(true)}
       onMouseLeave={() => setHov(false)}
       className="btn-vibrate flex flex-1 items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-[13px]"
       style={{
-        border: `1px solid ${hov ? 'rgba(100,82,240,0.4)' : 'var(--border)'}`,
-        background: hov ? 'var(--card)' : 'transparent',
+        border: `1px solid ${hov && !disabled ? 'rgba(100,82,240,0.4)' : 'var(--border)'}`,
+        background: hov && !disabled ? 'var(--card)' : 'transparent',
         color: 'var(--foreground)',
         fontFamily: 'inherit',
-        cursor: 'pointer',
+        cursor: disabled ? 'not-allowed' : 'pointer',
+        opacity: disabled && !onClick ? 0.55 : 1,
         transition: 'all 0.18s',
-        boxShadow: hov ? '0 2px 8px rgba(0,0,0,0.06)' : 'none',
+        boxShadow: hov && !disabled ? '0 2px 8px rgba(0,0,0,0.06)' : 'none',
       }}
     >
       {icon}
