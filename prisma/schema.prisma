@@ -35,8 +35,9 @@ model User {
   heartbeats        Heartbeat[]
   monthlySummaries  MonthlySummary[]
   connections       Mt5Connection[]
-  notifications     Notification[]
-  profile           Profile?
+   notifications     Notification[]
+   passwordResets    PasswordReset[]
+   profile           Profile?
   propChallenges    PropChallenge[]
   settings          Settings?
   strategies        Strategy[]
