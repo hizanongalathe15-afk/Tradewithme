@@ -23,7 +23,7 @@ import {
 import Logo from './Logo';
 import ThemeToggle from './ThemeToggle';
 import SiteFooter from './SiteFooter';
-import { QrScanPanel } from '../pages/QrAuth';
+import { QrLoginHost, QrScanPanel } from '../pages/QrAuth';
 
 type Mode = 'login' | 'signup' | 'reset' | 'update-password';
 
@@ -132,6 +132,13 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   const isSignup = mode === 'signup';
   const isReset = mode === 'reset';
   const isUpdatePassword = mode === 'update-password';
+
+  // Standard QR login direction:
+  // - Desktop/laptop auth page → SHOW a QR (phone scans it)
+  // - Phone auth page → SHOW a scanner (scans a PC's QR / profile QR)
+  const isMobile = typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  const [qrMode, setQrMode] = useState<'auto' | 'show' | 'scan'>('auto');
+  const effectiveQrMode = qrMode === 'auto' ? (isMobile ? 'scan' : 'show') : qrMode;
 
   // Animated noise/grain background (from Modern Auth design)
   useEffect(() => {
@@ -634,16 +641,48 @@ export default function AuthPage({ mode }: { mode: Mode }) {
               </button>
             </form>
 
-            {isLogin && (
+{isLogin && (
               <div className="mt-8">
-                <QrScanPanel
-                  onAuthenticated={(tokens) => {
-                    flushSync(() => {
-                      login(tokens);
-                    });
-                    navigate('/dashboard', { replace: true });
-                  }}
-                />
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <span className="text-[10px] uppercase tracking-[0.2em] text-black/40 dark:text-[var(--muted-foreground)]">
+                    {effectiveQrMode === 'show' ? 'Scan with your phone' : 'Scan QR with this camera'}
+                  </span>
+                  <div className="flex rounded-lg border border-black/10 p-[2px] dark:border-[var(--border)]">
+                    <button
+                      type="button"
+                      onClick={() => setQrMode('show')}
+                      className={`rounded-md px-2 py-1 text-[10px] font-medium ${effectiveQrMode === 'show' ? 'bg-black/10 text-black dark:bg-[var(--secondary)] dark:text-[var(--foreground)]' : 'text-black/40 dark:text-[var(--muted-foreground)]'}`}
+                    >
+                      Show QR
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setQrMode('scan')}
+                      className={`rounded-md px-2 py-1 text-[10px] font-medium ${effectiveQrMode === 'scan' ? 'bg-black/10 text-black dark:bg-[var(--secondary)] dark:text-[var(--foreground)]' : 'text-black/40 dark:text-[var(--muted-foreground)]'}`}
+                    >
+                      Scan
+                    </button>
+                  </div>
+                </div>
+                {effectiveQrMode === 'show' ? (
+                  <QrLoginHost
+                    onAuthenticated={(tokens) => {
+                      flushSync(() => {
+                        login(tokens);
+                      });
+                      navigate('/dashboard', { replace: true });
+                    }}
+                  />
+                ) : (
+                  <QrScanPanel
+                    onAuthenticated={(tokens) => {
+                      flushSync(() => {
+                        login(tokens);
+                      });
+                      navigate('/dashboard', { replace: true });
+                    }}
+                  />
+                )}
               </div>
             )}
 

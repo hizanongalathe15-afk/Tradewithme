@@ -1596,32 +1596,6 @@ async function handleMarkOriginalSession(req, res, user, sessionId) {
   }
 }
 
-async function handleDeleteAccount(req, res, user) {
-  const prisma = getPrisma();
-  let body = {};
-  try { body = await readBody(req); } catch (err) { return sendError(res, err, 422); }
-  const reason = String(body.reason || '').trim().slice(0, 500);
-  const confirm = String(body.confirm || '').trim();
-  if (confirm !== 'DELETE') {
-    return sendError(res, new Error('Type DELETE to confirm account deletion'), 422);
-  }
-  if (reason.length < 3) {
-    return sendError(res, new Error('Please provide a short reason for deleting your account'), 422);
-  }
-  try {
-    await auditLog({
-      userId: user.sub,
-      action: 'account_deleted',
-      detail: { reason },
-      ip: clientIp(req),
-    });
-    await prisma.user.delete({ where: { id: user.sub } });
-    sendJson(res, { ok: true });
-  } catch (err) {
-    sendError(res, err, 500);
-  }
-}
-
 async function handleDeleteSession(req, res, user, sessionId) {
   const prisma = getPrisma();
   try {
@@ -2019,6 +1993,36 @@ async function handleHostQrChallenge(req, res, user) {
   }
 }
 
+async function handlePcLoginQrChallenge(req, res) {
+  // Public PC-auth-page creates a QR for a signed-in phone to scan & approve.
+  // The PC device is NOT signed in yet — approval issues a session for the PC.
+  try {
+    const prisma = getPrisma();
+    const challengeId = generateJti();
+    const expiresAt = new Date(Date.now() + 3 * 60 * 1000).toISOString();
+    await prisma.auditLog.create({
+      data: {
+        action: 'qr_challenge',
+        detail: {
+          challengeId,
+          status: 'waiting_scan',
+          mode: 'pc_login',
+          hostUserId: null,
+          expiresAt,
+          scanCount: 0,
+        },
+        ip: clientIp(req) || undefined,
+        userAgent: String(req.headers['user-agent'] || '').slice(0, 255) || undefined,
+      },
+    });
+    const origin = `${req.headers['x-forwarded-proto'] || 'https'}://${req.headers.host}`;
+    const payload = `${origin.replace(/\/$/, '')}/login?qr=${challengeId}`;
+    sendJson(res, { challengeId, expiresAt, qrPayload: payload, scanCount: 0 });
+  } catch (err) {
+    sendError(res, err, 500);
+  }
+}
+
 async function findQrRows(prisma, challengeId) {
   const rows = await prisma.auditLog.findMany({
     where: {
@@ -2065,10 +2069,22 @@ async function handleQrChallengeStatus(req, res, challengeId) {
       return sendJson(res, { status: 'approved', scanCount, ...approved.detail.session });
     }
     if (claimed) {
+      // For `pc_login` challenges the phone scanner should see the PC/device
+      // that requested the login so the user can confirm where they're signing in.
+      const hostDevice = created?.detail?.mode === 'pc_login'
+        ? {
+            device_name: parseDeviceName(created.userAgent || ''),
+            ip: created.ip,
+            location: created.ip ? created.ip : 'Unknown location',
+            requested_at: created.createdAt,
+          }
+        : null;
       return sendJson(res, {
         status: 'pending_approval',
         scanCount,
         claimant: claimed.detail?.claimant || null,
+        host: hostDevice,
+        mode: created?.detail?.mode || null,
       });
     }
     return sendJson(res, {
@@ -2142,7 +2158,11 @@ async function handleApproveQrChallenge(req, res, user, challengeId) {
     const related = await findQrRows(prisma, challengeId);
     const created = related.find((r) => r.action === 'qr_challenge');
     if (!created) return sendError(res, new Error('QR challenge not found'), 404);
-    if (created.detail?.hostUserId && created.detail.hostUserId !== user.sub && created.userId !== user.sub) {
+    // For `pc_login` challenges ANY signed-in user may approve (a phone scanning
+    // the PC's QR approves on behalf of the same account). For `profile_host`
+    // challenges only the host may approve (as before).
+    const isPcLogin = created.detail?.mode === 'pc_login';
+    if (!isPcLogin && created.detail?.hostUserId && created.detail.hostUserId !== user.sub && created.userId !== user.sub) {
       return sendError(res, new Error('Not allowed to approve this challenge'), 403);
     }
     if (created.detail?.expiresAt && new Date(created.detail.expiresAt).getTime() < Date.now()) {
@@ -2318,6 +2338,7 @@ async function handler(req, res) {
   if (req.method === 'POST' && p === '/api/auth/signup') return handleSignup(req, res, ip);
   if (req.method === 'POST' && p === '/api/auth/login') return handleLogin(req, res, ip);
   if (req.method === 'POST' && p === '/api/auth/qr') return handleCreateQrChallenge(req, res);
+  if (req.method === 'POST' && p === '/api/auth/qr/session') return handlePcLoginQrChallenge(req, res);
   const qrStatusMatch = p.match(/^\/api\/auth\/qr\/([^/]+)$/);
   if (req.method === 'GET' && qrStatusMatch) return handleQrChallengeStatus(req, res, qrStatusMatch[1]);
   const qrClaimMatch = p.match(/^\/api\/auth\/qr\/([^/]+)\/claim$/);

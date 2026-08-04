@@ -140,9 +140,10 @@ const api = {
 
   // QR auth
   createQrChallenge: () => postJson<{ challengeId: string; expiresAt: string; approveUrl: string; approvePath: string }>('/api/auth/qr', {}),
+  createLoginQr: () => postJson<{ challengeId: string; expiresAt: string; qrPayload: string; scanCount: number }>('/api/auth/qr/session', {}),
   hostQrChallenge: () => postJson<{ challengeId: string; expiresAt: string; qrPayload: string; scanCount: number }>('/api/auth/qr/host', {}),
   qrChallengeStatus: (id: string) =>
-    getJson<{ status: string; access_token?: string; user?: any; scanCount?: number; claimant?: any; error?: string }>(`/api/auth/qr/${id}`),
+    getJson<{ status: string; access_token?: string; user?: any; scanCount?: number; claimant?: any; host?: any; mode?: string | null; error?: string }>(`/api/auth/qr/${id}`),
   claimQrChallenge: (id: string) => postJson<{ ok: boolean; status: string; scanCount?: number }>(`/api/auth/qr/${id}/claim`, {}),
   approveQrChallenge: (id: string, decision: 'approve' | 'deny' = 'approve') =>
     postJson<{ ok: boolean; status: string }>(`/api/auth/qr/${id}/approve`, { decision }),

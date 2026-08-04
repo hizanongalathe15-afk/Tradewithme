@@ -8,7 +8,6 @@ import { useCurrency } from '../lib/CurrencyContext';
 import { getTimeZoneOptions, setPreferredTimeZone } from '../lib/timezone';
 import ConfirmDialog from '../components/ConfirmDialog';
 import CurrencyPicker from '../components/CurrencyPicker';
-import { ProfileQrHost, QrScanPanel } from './QrAuth';
 import QrModal from '../components/QrModal';
 import { useNavigate } from 'react-router-dom';
 
@@ -556,7 +555,7 @@ export default function Settings() {
               onClick={() => setQrModalOpen(true)}
               className="inline-flex items-center gap-2 border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-2.5 text-sm font-mono text-[color:var(--foreground)] hover:border-[color:var(--primary)] hover:text-[color:var(--primary)]"
             >
-              Sign in with QR
+              Sign in with QR (scan or show)
             </button>
           </div>
         </section>
