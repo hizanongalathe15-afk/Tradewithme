@@ -324,6 +324,15 @@ export default function Dashboard() {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <AccountCard
             icon={Wallet}
+            label="Initial deposit"
+            value={liveAccount?.initialBalance ?? null}
+            currency={displayCurrency}
+            fromCurrency={liveAccount?.account_currency || 'USD'}
+            detail={liveAccount?.initialBalanceAt ? `Recorded ${date(liveAccount.initialBalanceAt, profileTimezone)}` : 'Waiting for first MT5 account snapshot'}
+            onClick={() => goToDetail('balance')}
+          />
+          <AccountCard
+            icon={Wallet}
             label="Balance"
             value={account?.connections?.[0]?.balance ?? null}
             currency={displayCurrency}
@@ -343,15 +352,6 @@ export default function Dashboard() {
             fromCurrency={account?.connections?.[0]?.account_currency || 'USD'}
             detail={`${openPositionCount} open positions${floatingPl != null ? ` · Floating P&L ${fmtMt5Pnl(floatingPl)}` : ''}`}
             onClick={() => goToDetail('equity')}
-          />
-          <AccountCard
-            icon={Wallet}
-            label="Initial deposit"
-            value={liveAccount?.initialBalance ?? null}
-            currency={displayCurrency}
-            fromCurrency={liveAccount?.account_currency || 'USD'}
-            detail={liveAccount?.initialBalanceAt ? `Recorded ${date(liveAccount.initialBalanceAt, profileTimezone)}` : 'Waiting for first MT5 account snapshot'}
-            onClick={() => goToDetail('balance')}
           />
           <AccountCard
             icon={CircleDollarSign}

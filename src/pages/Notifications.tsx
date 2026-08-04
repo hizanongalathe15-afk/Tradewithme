@@ -16,6 +16,7 @@ import api from '../lib/api';
 import type { Notification } from '../lib/types';
 import { formatWithTimezone } from '../lib/timezone';
 import ConfirmDialog from '../components/ConfirmDialog';
+import { useNotifications } from '../lib/NotificationContext';
 
 const severityStyles: Record<Notification['severity'], string> = {
   info: 'border-[color:var(--primary)]/30 bg-[color:var(--primary)]/5 text-[color:var(--primary)]',
@@ -48,6 +49,7 @@ function saveMeta(meta: Meta) {
 }
 
 export default function Notifications() {
+  const { refresh: refreshUnreadCount } = useNotifications();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -101,6 +103,7 @@ export default function Notifications() {
     try {
       await api.markNotificationsRead();
       setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
+      refreshUnreadCount();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update notifications');
     }
@@ -109,6 +112,7 @@ export default function Notifications() {
   async function markOneRead(id: string) {
     await api.markNotificationsRead([id]);
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
+    refreshUnreadCount();
   }
 
   async function deleteOne(id: string) {
@@ -118,6 +122,7 @@ export default function Notifications() {
       /* local remove anyway */
     }
     setNotifications((prev) => prev.filter((n) => n.id !== id));
+    refreshUnreadCount();
   }
 
   function maybeVibrate() {

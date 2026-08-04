@@ -141,7 +141,7 @@ const api = {
 
   // Notifications
   notifications: (limit = 50) =>
-    getJson<{ notifications: Notification[] }>(`/api/notifications?limit=${limit}`),
+    getJson<{ notifications: Notification[]; unreadCount: number }>(`/api/notifications?limit=${limit}`),
   markNotificationsRead: (ids?: string[]) =>
     postJson<{ ok: boolean }>('/api/notifications/read', { ids }),
   deleteNotification: (id: string) => deleteReq<{ ok: boolean }>(`/api/notifications/${id}`),

@@ -40,9 +40,11 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     if (!getToken()) return;
 
     try {
-      const { notifications } = await api.notifications(50);
+      const { notifications, unreadCount: realUnreadCount } = await api.notifications(50);
       const unread = notifications.filter((n) => !n.read);
-      setUnreadCount(unread.length);
+      // The server counts every unread notification. The list itself is
+      // limited for performance, so it cannot be used as the source of truth.
+      setUnreadCount(realUnreadCount);
 
       if ('Notification' in window && Notification.permission === 'granted' && localStorage.getItem('tradelogger:desktop-notifications') !== '0') {
         const newUnread = unread.filter((n) => !seenIds.current.has(n.id));

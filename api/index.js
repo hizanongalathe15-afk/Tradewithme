@@ -1227,7 +1227,7 @@ async function handleListNotifications(req, res, user) {
     const page = Math.max(parseInt(req.query.page || '1', 10) || 1, 1);
     const limit = Math.min(Math.max(parseInt(req.query.limit || '50', 10) || 50, 1), 200);
 
-    const [notifications, total] = await Promise.all([
+    const [notifications, total, unreadCount] = await Promise.all([
       prisma.notification.findMany({
         where: { userId: user.sub },
         orderBy: { createdAt: 'desc' },
@@ -1235,12 +1235,13 @@ async function handleListNotifications(req, res, user) {
         take: limit,
       }),
       prisma.notification.count({ where: { userId: user.sub } }),
+      prisma.notification.count({ where: { userId: user.sub, read: false } }),
     ]);
 
     res.setHeader('X-Total-Count', String(total || 0));
     res.setHeader('X-Page', String(page));
     res.setHeader('X-Limit', String(limit));
-    sendJson(res, { notifications: notifications || [] });
+    sendJson(res, { notifications: notifications || [], unreadCount: unreadCount || 0 });
   } catch (err) {
     sendError(res, err, 500);
   }
