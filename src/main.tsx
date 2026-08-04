@@ -73,6 +73,7 @@ createRoot(document.getElementById('root')!).render(
                   <Route path="/login" element={<AuthPage mode="login" />} />
                   <Route path="/signup" element={<AuthPage mode="signup" />} />
                   <Route path="/reset-password" element={<AuthPage mode="reset" />} />
+                  <Route path="/reset" element={<Navigate to="/reset-password" replace />} />
                   <Route path="/auth/update-password" element={<AuthPage mode="update-password" />} />
                   <Route path="/auth/qr/:challengeId" element={<QrApprovePage />} />
                   <Route path="/contact" element={<Contact />} />

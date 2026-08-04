@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Activity, Check, Copy, Link2, Save, Settings as SettingsIcon, Share2, ShieldAlert, Trash2, User, Camera, Lock, Monitor, RefreshCw, Plus, Accessibility, UserPlus, Pencil, Star, ShieldCheck } from 'lucide-react';
+import { Activity, Check, Copy, Link2, Save, Settings as SettingsIcon, Share2, ShieldAlert, Trash2, User, Camera, Lock, Monitor, RefreshCw, Plus, Accessibility, UserPlus, Pencil, Star, ShieldCheck, Eye, EyeOff } from 'lucide-react';
 import api from '../lib/api';
 import type { Profile, Settings as SettingsType } from '../lib/types';
 import { useAuth } from '../lib/AuthContext';
 import { useTheme } from '../lib/ThemeContext';
 import { useCurrency } from '../lib/CurrencyContext';
 import { getTimeZoneOptions, setPreferredTimeZone } from '../lib/timezone';
+import { passwordValidationError } from '../lib/password';
 import ConfirmDialog from '../components/ConfirmDialog';
 import CurrencyPicker from '../components/CurrencyPicker';
+import PasswordStrength from '../components/PasswordStrength';
 import QrModal from '../components/QrModal';
 import { useNavigate } from 'react-router-dom';
 
@@ -48,6 +50,10 @@ export default function Settings() {
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [passwordBusy, setPasswordBusy] = useState(false);
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordSuccess, setPasswordSuccess] = useState(false);
@@ -228,9 +234,16 @@ export default function Settings() {
     setPasswordError(null);
     setPasswordSuccess(false);
     try {
-      await api.changePassword(currentPassword, newPassword);
+      const pwdErr = passwordValidationError(newPassword, confirmPassword);
+      if (pwdErr) throw new Error(pwdErr);
+      if (!currentPassword) throw new Error('Enter your current password.');
+      if (currentPassword === newPassword) {
+        throw new Error('New password must be different from your current password.');
+      }
+      await api.changePassword(currentPassword, newPassword, confirmPassword);
       setCurrentPassword('');
       setNewPassword('');
+      setConfirmPassword('');
       setPasswordSuccess(true);
       setTimeout(() => setPasswordSuccess(false), 3000);
     } catch (err) {
@@ -478,29 +491,76 @@ export default function Settings() {
             Change password
           </h2>
           <form onSubmit={handlePasswordChange} className="grid gap-4 sm:grid-cols-2">
-            <div>
+            <div className="sm:col-span-2">
               <label className="mb-1 block text-sm text-[color:var(--muted-foreground)]">Current password</label>
-              <input
-                type="password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                required
-                minLength={10}
-                className="w-full border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-2.5 text-sm text-[color:var(--foreground)] outline-none focus:border-[color:var(--primary)]"
-              />
+              <div className="relative">
+                <input
+                  type={showCurrentPassword ? 'text' : 'password'}
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  required
+                  autoComplete="current-password"
+                  className="w-full border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-2.5 pr-11 text-sm text-[color:var(--foreground)] outline-none focus:border-[color:var(--primary)]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowCurrentPassword((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[color:var(--muted-foreground)] hover:text-[color:var(--foreground)]"
+                  aria-label={showCurrentPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
             </div>
             <div>
               <label className="mb-1 block text-sm text-[color:var(--muted-foreground)]">New password</label>
-              <input
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                required
-                minLength={10}
-                className="w-full border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-2.5 text-sm text-[color:var(--foreground)] outline-none focus:border-[color:var(--primary)]"
-              />
+              <div className="relative">
+                <input
+                  type={showNewPassword ? 'text' : 'password'}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  required
+                  minLength={10}
+                  autoComplete="new-password"
+                  className="w-full border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-2.5 pr-11 text-sm text-[color:var(--foreground)] outline-none focus:border-[color:var(--primary)]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[color:var(--muted-foreground)] hover:text-[color:var(--foreground)]"
+                  aria-label={showNewPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              <PasswordStrength password={newPassword} />
             </div>
-            <div className="sm:col-span-2 flex items-center gap-3">
+            <div>
+              <label className="mb-1 block text-sm text-[color:var(--muted-foreground)]">Confirm new password</label>
+              <div className="relative">
+                <input
+                  type={showConfirmPassword ? 'text' : 'password'}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  required
+                  minLength={10}
+                  autoComplete="new-password"
+                  className="w-full border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-2.5 pr-11 text-sm text-[color:var(--foreground)] outline-none focus:border-[color:var(--primary)]"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-[color:var(--muted-foreground)] hover:text-[color:var(--foreground)]"
+                  aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              {confirmPassword && newPassword !== confirmPassword && (
+                <p className="mt-1.5 text-xs text-[color:var(--loss)]">Passwords do not match.</p>
+              )}
+            </div>
+            <div className="sm:col-span-2 flex flex-wrap items-center gap-3">
               <button type="submit" disabled={passwordBusy} className="inline-flex items-center gap-2 bg-[color:var(--primary)] px-4 py-2.5 text-sm font-mono text-[color:var(--primary-foreground)] hover:opacity-90 disabled:opacity-50">
                 <Lock className="h-4 w-4" />
                 {passwordBusy ? 'Updating…' : 'Update password'}

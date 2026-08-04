@@ -2,27 +2,24 @@ import { flushSync } from 'react-dom';
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  Check,
   Eye,
   EyeOff,
   Loader2,
   Lock,
   User as UserIcon,
-  X,
 } from 'lucide-react';
 import { apiUrl } from '../lib/config';
+import api from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 import { useTheme } from '../lib/ThemeContext';
 import {
   markWelcomePending,
-  PASSWORD_RULES,
   passwordValidationError,
-  scorePassword,
-  type StrengthLevel,
 } from '../lib/password';
 import Logo from './Logo';
 import ThemeToggle from './ThemeToggle';
 import SiteFooter from './SiteFooter';
+import PasswordStrength from './PasswordStrength';
 import { QrLoginHost, QrScanPanel } from '../pages/QrAuth';
 
 declare global {
@@ -53,53 +50,6 @@ function normalizeUsername(raw: string) {
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_+|_+$/g, '')
     .slice(0, 32);
-}
-
-const STRENGTH_META: Record<StrengthLevel, { label: string; bar: string; text: string }> = {
-  empty: { label: '', bar: 'bg-slate-200', text: 'text-slate-500' },
-  weak: { label: 'Weak', bar: 'bg-rose-500', text: 'text-rose-500' },
-  fair: { label: 'Fair', bar: 'bg-amber-500', text: 'text-amber-500' },
-  good: { label: 'Good', bar: 'bg-emerald-500', text: 'text-emerald-500' },
-  strong: { label: 'Strong', bar: 'bg-violet-500', text: 'text-violet-500' },
-};
-
-function PasswordStrength({ password }: { password: string }) {
-  const { level, passed, total } = scorePassword(password);
-  const meta = STRENGTH_META[level];
-  if (!password) return null;
-  return (
-    <div className="mt-2 space-y-2">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex h-1.5 flex-1 gap-1 overflow-hidden rounded-full">
-          {Array.from({ length: total }).map((_, i) => (
-            <div
-              key={i}
-              className={`h-full flex-1 rounded-full transition-colors duration-300 ${
-                i < passed ? meta.bar : 'bg-black/10'
-              }`}
-            />
-          ))}
-        </div>
-        <span className={`text-xs font-medium ${meta.text}`}>{meta.label}</span>
-      </div>
-      <ul className="grid gap-1 sm:grid-cols-2">
-        {PASSWORD_RULES.map((rule) => {
-          const ok = rule.test(password);
-          return (
-            <li
-              key={rule.id}
-              className={`flex items-center gap-1.5 text-[11px] ${
-                ok ? 'text-emerald-600' : 'text-slate-500'
-              }`}
-            >
-              {ok ? <Check className="h-3 w-3 shrink-0" /> : <X className="h-3 w-3 shrink-0" />}
-              {rule.label}
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
 }
 
 function FieldShell({
@@ -141,10 +91,11 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   const [focused, setFocused] = useState<string | null>(null);
   const [resetStep, setResetStep] = useState<'initiate' | 'confirm'>('initiate');
   const [resetToken, setResetToken] = useState('');
-  const [resetUsername, setResetUsername] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [showCurrent, setShowCurrent] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const navigate = useNavigate();
-  const { recoveryMode, user, loading: authLoading, login } = useAuth();
+  const { recoveryMode, user, loading: authLoading, login, clearRecoveryMode } = useAuth();
   const { theme } = useTheme();
 
   const isLogin = mode === 'login';
@@ -162,6 +113,22 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   const addingAccount =
     searchParams.get('add') === '1' ||
     (typeof sessionStorage !== 'undefined' && sessionStorage.getItem('tradelogger:add-account') === '1');
+
+  // Deep-link: /reset-password?token=...
+  useEffect(() => {
+    if (!isReset) return;
+    const tokenFromUrl = (searchParams.get('token') || '').trim();
+    if (!tokenFromUrl) return;
+    setResetToken(tokenFromUrl);
+    setResetStep('confirm');
+    setInfo('Choose a new password for your account.');
+  }, [isReset, searchParams]);
+
+  // Update-password page requires a signed-in session.
+  useEffect(() => {
+    if (!isUpdatePassword || authLoading) return;
+    if (!user) navigate('/login', { replace: true });
+  }, [isUpdatePassword, authLoading, user, navigate]);
 
   // Lightweight grain — throttled so login stays snappy
   useEffect(() => {
@@ -234,9 +201,6 @@ export default function AuthPage({ mode }: { mode: Mode }) {
     setInfo(null);
 
     if (isReset) {
-      setError(null);
-      setInfo(null);
-
       if (resetStep === 'initiate') {
         const uname = normalizeUsername(username);
         if (!USERNAME_RE.test(uname)) {
@@ -255,14 +219,15 @@ export default function AuthPage({ mode }: { mode: Mode }) {
           const body = await res.json().catch(() => ({}));
           if (!res.ok) throw new Error(body.error || 'Reset request failed.');
 
-          setResetUsername(uname);
           if (body.resetToken) {
             setResetToken(body.resetToken);
             setResetStep('confirm');
-            setInfo('Reset token received. Enter it below along with your new password.');
+            setPassword('');
+            setConfirmPassword('');
+            setInfo('Choose a new password to finish resetting your account.');
+            navigate(`/reset-password?token=${encodeURIComponent(body.resetToken)}`, { replace: true });
           } else {
-            setResetStep('confirm');
-            setInfo('If that account exists, a reset link has been sent. Enter the token and your new password below.');
+            setError('No password reset is available for that username. Check the spelling or sign in with Google.');
           }
         } catch (err) {
           setError(err instanceof Error ? err.message : 'Password reset failed.');
@@ -272,7 +237,12 @@ export default function AuthPage({ mode }: { mode: Mode }) {
         return;
       }
 
-      // Step 2: confirm reset with token + new password
+      if (!resetToken.trim()) {
+        setError('Reset session expired. Start again with your username.');
+        setResetStep('initiate');
+        return;
+      }
+
       const pwdErr = passwordValidationError(password, confirmPassword);
       if (pwdErr) {
         setError(pwdErr);
@@ -285,20 +255,59 @@ export default function AuthPage({ mode }: { mode: Mode }) {
         const res = await fetch(apiUrl('/api/auth/reset-password/confirm'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token: resetToken, new_password: password }),
+          body: JSON.stringify({
+            token: resetToken,
+            new_password: password,
+            confirm_password: confirmPassword,
+          }),
         });
         const body = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(body.error || 'Reset confirmation failed.');
 
-        setInfo(body.message || 'Password has been reset. You can now sign in.');
-        setResetStep('initiate');
-        setResetToken('');
-        setResetUsername('');
-        setUsername('');
-        setPassword('');
-        setConfirmPassword('');
+        try {
+          sessionStorage.setItem(
+            'tradelogger:logout-notice',
+            body.message || 'Password has been reset. Sign in with your new password.',
+          );
+        } catch {
+          /* ignore */
+        }
+        navigate('/login', { replace: true });
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Password reset failed.');
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
+
+    if (isUpdatePassword) {
+      if (!currentPassword) {
+        setError('Enter your current password.');
+        return;
+      }
+      const pwdErr = passwordValidationError(password, confirmPassword);
+      if (pwdErr) {
+        setError(pwdErr);
+        return;
+      }
+      if (currentPassword === password) {
+        setError('New password must be different from your current password.');
+        return;
+      }
+
+      setLoading(true);
+      setLoadingStage('verifying');
+      try {
+        await api.changePassword(currentPassword, password, confirmPassword);
+        clearRecoveryMode();
+        setInfo('Password updated. You can continue to your workspace.');
+        setCurrentPassword('');
+        setPassword('');
+        setConfirmPassword('');
+        navigate('/settings', { replace: true });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Could not update password.');
       } finally {
         setLoading(false);
       }
@@ -483,17 +492,19 @@ export default function AuthPage({ mode }: { mode: Mode }) {
     : isSignup
       ? 'Join the platform.'
       : isReset
-        ? 'Reset password'
-        : 'Set a new password';
+        ? resetStep === 'initiate'
+          ? 'Forgot password'
+          : 'Choose a new password'
+        : 'Change password';
   const subtitle = isLogin
     ? 'Sign in to continue to your workspace.'
     : isSignup
       ? 'Create your account in seconds.'
       : isReset
         ? resetStep === 'initiate'
-          ? 'Enter your username to receive a reset token.'
-          : 'Enter the reset token and your new password.'
-        : 'Choose a strong password for your account';
+          ? 'Enter your username to start a password reset.'
+          : 'Enter and confirm your new password below.'
+        : 'Enter your current password, then choose a new one.';
 
   const isAuthPage = isLogin || isSignup;
 
@@ -536,7 +547,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
 
       {/* Header nav */}
       <nav className="auth-nav relative z-20 border-b border-black/10 bg-white/70 px-4 py-3 backdrop-blur-xl dark:border-[var(--border)] dark:bg-[var(--card)]/70 sm:px-6">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4">
           <Link to="/" className="flex items-center gap-3">
             <Logo size={52} />
             <div className="hidden sm:block">
@@ -710,7 +721,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
                 </FieldShell>
               )}
 
-               {!isUpdatePassword && (
+               {!isUpdatePassword && !(isReset && resetStep === 'confirm') && (
                 <FieldShell label="Username" htmlFor="username">
                   <div className="relative">
                       <UserIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-black/30 dark:text-[var(--muted-foreground)]" />
@@ -735,15 +746,53 @@ export default function AuthPage({ mode }: { mode: Mode }) {
                 </FieldShell>
               )}
 
+              {isUpdatePassword && (
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <label className="text-xs font-medium tracking-[0.04em] text-black/40 dark:text-[var(--muted-foreground)]" htmlFor="currentPassword">
+                      Current password
+                    </label>
+                  </div>
+                  <div className="relative">
+                    <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-black/30 dark:text-[var(--muted-foreground)]" />
+                    <input
+                      id="currentPassword"
+                      type={showCurrent ? 'text' : 'password'}
+                      required
+                      autoComplete="current-password"
+                      value={currentPassword}
+                      onChange={(e) => setCurrentPassword(e.target.value)}
+                      placeholder="••••••••••••"
+                      disabled={loading}
+                      onFocus={() => setFocused('current')}
+                      onBlur={() => setFocused(null)}
+                      className={`${inputClass} pl-10 pr-11`}
+                      style={{
+                        borderColor: focused === 'current' ? 'rgba(100,82,240,0.4)' : 'var(--border)',
+                        boxShadow: focused === 'current' ? '0 0 0 3px rgba(123,110,246,0.12)' : 'none',
+                      }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowCurrent((v) => !v)}
+                      className="absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-md p-1.5 text-black/40 transition-none hover:bg-black/5 hover:text-black/70 dark:text-[var(--muted-foreground)] dark:hover:bg-white/5 dark:hover:text-[var(--foreground)]"
+                      aria-label={showCurrent ? 'Hide password' : 'Show password'}
+                    >
+                      {showCurrent ? <EyeOff className="h-4 w-4 shrink-0" /> : <Eye className="h-4 w-4 shrink-0" />}
+                    </button>
+                  </div>
+                </div>
+              )}
+
                {!isReset && (
                 <div>
                   <div className="mb-1.5 flex items-center justify-between">
                     <label className="text-xs font-medium tracking-[0.04em] text-black/40 dark:text-[var(--muted-foreground)]" htmlFor="password">
-                      Password
+                      {isUpdatePassword ? 'New password' : 'Password'}
                     </label>
                     {isLogin && (
                       <Link
-                        to="/reset"
+                        to="/reset-password"
                         className="btn-vibrate text-xs transition-colors duration-150 hover:text-[#7b6ef6]"
                         style={{ color: 'var(--primary)', textDecoration: 'none' }}
                       >
@@ -824,8 +873,8 @@ export default function AuthPage({ mode }: { mode: Mode }) {
                 </div>
               )}
 
-               {(isSignup || isUpdatePassword || isReset) && (
-                <FieldShell label="Confirm password" htmlFor="confirmPassword">
+               {(isSignup || isUpdatePassword || (isReset && resetStep === 'confirm')) && (
+                <FieldShell label={isSignup ? 'Confirm password' : 'Confirm new password'} htmlFor="confirmPassword">
                   <div className="relative">
                     <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-black/30 dark:text-[var(--muted-foreground)]" />
                     <input
@@ -895,17 +944,17 @@ export default function AuthPage({ mode }: { mode: Mode }) {
                         : 'Creating account…'
                       : isReset
                         ? resetStep === 'initiate'
-                          ? 'Sending reset…'
-                          : 'Resetting password…'
-                        : 'Please wait…'
+                          ? 'Starting reset…'
+                          : 'Saving new password…'
+                        : 'Updating password…'
                   : isLogin
                     ? 'Sign in'
                     : isSignup
                       ? 'Create account'
                       : isReset
                         ? resetStep === 'initiate'
-                          ? 'Send reset token'
-                          : 'Reset password'
+                          ? 'Continue'
+                          : 'Save new password'
                         : 'Update password'}
               </button>
             </form>
@@ -937,16 +986,42 @@ export default function AuthPage({ mode }: { mode: Mode }) {
               </div>
             )}
 
+            {(isLogin || isSignup || isReset) && (
             <p className="mt-8 text-center text-xs text-black/40 dark:text-[var(--muted-foreground)]">
-              {isLogin ? "Don't have an account? " : 'Already have an account? '}
+              {isReset
+                ? 'Remembered your password? '
+                : isLogin
+                  ? "Don't have an account? "
+                  : 'Already have an account? '}
               <button
-                onClick={() => navigate(isLogin ? '/signup' : '/login')}
+                onClick={() => navigate(isReset || isSignup ? '/login' : '/signup')}
                 className="btn-vibrate text-xs"
                 style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6452f0', fontFamily: 'inherit', fontSize: 12, padding: 0 }}
               >
-                {isLogin ? 'Create one' : 'Sign in'}
+                {isReset || isSignup ? 'Sign in' : 'Create one'}
               </button>
             </p>
+            )}
+            {isReset && resetStep === 'confirm' && (
+              <p className="mt-3 text-center text-xs text-black/40 dark:text-[var(--muted-foreground)]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setResetStep('initiate');
+                    setResetToken('');
+                    setPassword('');
+                    setConfirmPassword('');
+                    setError(null);
+                    setInfo(null);
+                    navigate('/reset-password', { replace: true });
+                  }}
+                  className="btn-vibrate text-xs"
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#6452f0', fontFamily: 'inherit', fontSize: 12, padding: 0 }}
+                >
+                  Start over
+                </button>
+              </p>
+            )}
           </div>
         </div>
       </div>

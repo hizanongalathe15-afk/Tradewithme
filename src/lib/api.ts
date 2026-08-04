@@ -149,8 +149,12 @@ const api = {
   // Password reset
   resetPassword: (username: string) =>
     postJson<{ ok: boolean; message: string; resetToken?: string }>('/api/auth/reset-password', { username }),
-  confirmResetPassword: (token: string, newPassword: string) =>
-    postJson<{ ok: boolean; message: string }>('/api/auth/reset-password/confirm', { token, new_password: newPassword }),
+  confirmResetPassword: (token: string, newPassword: string, confirmPassword?: string) =>
+    postJson<{ ok: boolean; message: string }>('/api/auth/reset-password/confirm', {
+      token,
+      new_password: newPassword,
+      ...(confirmPassword != null ? { confirm_password: confirmPassword } : {}),
+    }),
   createQrChallenge: () => postJson<{ challengeId: string; expiresAt: string; approveUrl: string; approvePath: string }>('/api/auth/qr', {}),
   createLoginQr: () => postJson<{ challengeId: string; expiresAt: string; qrPayload: string; scanCount: number }>('/api/auth/qr/session', {}),
   hostQrChallenge: () => postJson<{ challengeId: string; expiresAt: string; qrPayload: string; scanCount: number }>('/api/auth/qr/host', {}),
@@ -185,8 +189,12 @@ const api = {
     postJson<{ settings: Settings }>('/api/settings', settings),
   updateProfile: (profile: Partial<Profile>) =>
     patchJson<{ profile: Profile }>('/api/profile', profile),
-  changePassword: (currentPassword: string, newPassword: string) =>
-    postJson<{ ok: boolean }>('/api/profile/password', { current_password: currentPassword, new_password: newPassword }),
+  changePassword: (currentPassword: string, newPassword: string, confirmPassword?: string) =>
+    postJson<{ ok: boolean; message?: string }>('/api/profile/password', {
+      current_password: currentPassword,
+      new_password: newPassword,
+      ...(confirmPassword != null ? { confirm_password: confirmPassword } : {}),
+    }),
   uploadAvatar: async (file: File): Promise<{ avatarUrl: string }> => {
     const token = await getBearerToken();
     const form = new FormData();

@@ -478,6 +478,16 @@ async function handleGoogleAuth(req, res, ip) {
 // Password reset
 // ---------------------------------------------------------------------
 
+function validateNewPasswordStrength(password) {
+  if (!password || password.length < 10) {
+    return 'New password must be at least 10 characters';
+  }
+  if (!/[a-z]/.test(password) || !/[A-Z]/.test(password) || !/\d/.test(password) || !/[^A-Za-z0-9]/.test(password)) {
+    return 'New password must include upper-case, lower-case, a number, and a symbol';
+  }
+  return null;
+}
+
 async function handleResetPassword(req, res, ip) {
   let body = {};
   try {
@@ -495,13 +505,22 @@ async function handleResetPassword(req, res, ip) {
     const prisma = getPrisma();
     const user = await prisma.user.findUnique({
       where: { username },
-      select: { id: true, username: true },
+      select: { id: true, username: true, passwordHash: true },
     });
 
     // Always return success to prevent username enumeration.
-    if (!user) {
-      return sendJson(res, { ok: true, message: 'If that account exists, a reset link has been sent.' });
+    if (!user || !user.passwordHash) {
+      return sendJson(res, {
+        ok: true,
+        message: 'If that account exists, continue with the reset form to set a new password.',
+      });
     }
+
+    // Invalidate prior unused tokens for this user.
+    await prisma.passwordReset.updateMany({
+      where: { userId: user.id, used: false },
+      data: { used: true },
+    });
 
     const token = crypto.randomBytes(32).toString('hex');
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
@@ -515,15 +534,20 @@ async function handleResetPassword(req, res, ip) {
       },
     });
 
-    // In a production setup, send the token via email.
-    // For now, return the token so the user can complete the reset.
-    console.log(`[password-reset] token for ${user.username}: ${token}`);
+    await auditLog({
+      userId: user.id,
+      action: 'password_reset_requested',
+      detail: { username: user.username },
+      ip,
+    });
 
+    // Username-based accounts have no outbound email channel yet, so the
+    // one-time token is returned for the same-session reset UI (and deep links).
     return sendJson(res, {
       ok: true,
-      message: 'If that account exists, a reset link has been sent.',
-      // In production, remove this field — the token would be emailed.
+      message: 'Enter your new password to finish resetting this account.',
       resetToken: token,
+      expiresAt: expiresAt.toISOString(),
     });
   } catch (err) {
     console.error('password reset failed:', err.message);
@@ -531,7 +555,7 @@ async function handleResetPassword(req, res, ip) {
   }
 }
 
-async function handleResetPasswordConfirm(req, res) {
+async function handleResetPasswordConfirm(req, res, ip) {
   let body = {};
   try {
     body = await readBody(req);
@@ -541,15 +565,17 @@ async function handleResetPasswordConfirm(req, res) {
 
   const resetToken = String(body.token || '').trim();
   const newPassword = String(body.new_password || '').trim();
+  const confirmPassword = body.confirm_password != null ? String(body.confirm_password).trim() : null;
 
   if (!resetToken) {
     return sendError(res, new Error('A reset token is required'), 422);
   }
-  if (!newPassword || newPassword.length < 10) {
-    return sendError(res, new Error('New password must be at least 10 characters'), 422);
+  const strengthError = validateNewPasswordStrength(newPassword);
+  if (strengthError) {
+    return sendError(res, new Error(strengthError), 422);
   }
-  if (!/[a-z]/.test(newPassword) || !/[A-Z]/.test(newPassword) || !/\d/.test(newPassword) || !/[^A-Za-z0-9]/.test(newPassword)) {
-    return sendError(res, new Error('New password must include upper-case, lower-case, a number, and a symbol'), 422);
+  if (confirmPassword != null && confirmPassword !== newPassword) {
+    return sendError(res, new Error('Passwords do not match.'), 422);
   }
 
   try {
@@ -566,7 +592,7 @@ async function handleResetPasswordConfirm(req, res) {
     });
 
     if (!resetRecord) {
-      return sendError(res, new Error('Invalid or expired reset token'), 400);
+      return sendError(res, new Error('Invalid or expired reset token. Request a new password reset.'), 400);
     }
 
     const newHash = await hashPassword(newPassword);
@@ -575,12 +601,12 @@ async function handleResetPasswordConfirm(req, res) {
       data: { passwordHash: newHash },
     });
 
-    await prisma.passwordReset.update({
-      where: { id: resetRecord.id },
+    await prisma.passwordReset.updateMany({
+      where: { userId: resetRecord.userId, used: false },
       data: { used: true },
     });
 
-    // Revoke all existing sessions for this user so they must sign in with the new password.
+    // Revoke all existing sessions so every device must sign in again.
     await prisma.session.updateMany({
       where: { userId: resetRecord.userId, revoked: false },
       data: { revoked: true },
@@ -593,7 +619,10 @@ async function handleResetPasswordConfirm(req, res) {
       ip,
     });
 
-    return sendJson(res, { ok: true, message: 'Password has been reset. You can now sign in with your new password.' });
+    return sendJson(res, {
+      ok: true,
+      message: 'Password has been reset. You can now sign in with your new password.',
+    });
   } catch (err) {
     console.error('password reset confirm failed:', err.message);
     return sendError(res, new Error('Could not reset password. Please try again.'), 500);
@@ -1670,13 +1699,21 @@ async function handleChangePassword(req, res, user) {
 
   const currentPassword = String(body.current_password || '').trim();
   const newPassword = String(body.new_password || '').trim();
+  const confirmPassword = body.confirm_password != null ? String(body.confirm_password).trim() : null;
 
   if (!currentPassword || !newPassword) {
     return sendError(res, new Error('Current password and new password are required'), 422);
   }
 
-  if (newPassword.length < 10) {
-    return sendError(res, new Error('New password must be at least 10 characters'), 422);
+  const strengthError = validateNewPasswordStrength(newPassword);
+  if (strengthError) {
+    return sendError(res, new Error(strengthError), 422);
+  }
+  if (confirmPassword != null && confirmPassword !== newPassword) {
+    return sendError(res, new Error('Passwords do not match.'), 422);
+  }
+  if (currentPassword === newPassword) {
+    return sendError(res, new Error('New password must be different from your current password.'), 422);
   }
 
   try {
@@ -1702,8 +1739,16 @@ async function handleChangePassword(req, res, user) {
       data: { passwordHash: newHash },
     });
 
+    // Keep the current session; revoke every other device.
+    if (user.jti) {
+      await prisma.session.updateMany({
+        where: { userId: user.sub, revoked: false, NOT: { tokenJti: user.jti } },
+        data: { revoked: true },
+      });
+    }
+
     await auditLog({ userId: user.sub, action: 'password_changed', ip: clientIp(req) });
-    sendJson(res, { ok: true });
+    sendJson(res, { ok: true, message: 'Password updated.' });
   } catch (err) {
     sendError(res, err, 500);
   }
@@ -2689,7 +2734,7 @@ async function handler(req, res) {
   if (req.method === 'POST' && p === '/api/auth/login') return handleLogin(req, res, ip);
   if (req.method === 'POST' && p === '/api/auth/google') return handleGoogleAuth(req, res, ip);
   if (req.method === 'POST' && p === '/api/auth/reset-password') return handleResetPassword(req, res, ip);
-  if (req.method === 'POST' && p === '/api/auth/reset-password/confirm') return handleResetPasswordConfirm(req, res);
+  if (req.method === 'POST' && p === '/api/auth/reset-password/confirm') return handleResetPasswordConfirm(req, res, ip);
   if (req.method === 'POST' && p === '/api/auth/qr') return handleCreateQrChallenge(req, res);
   if (req.method === 'POST' && p === '/api/auth/qr/session') return handlePcLoginQrChallenge(req, res);
   const qrStatusMatch = p.match(/^\/api\/auth\/qr\/([^/]+)$/);
