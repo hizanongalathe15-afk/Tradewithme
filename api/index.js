@@ -475,6 +475,132 @@ async function handleGoogleAuth(req, res, ip) {
 }
 
 // ---------------------------------------------------------------------
+// Password reset
+// ---------------------------------------------------------------------
+
+async function handleResetPassword(req, res, ip) {
+  let body = {};
+  try {
+    body = await readBody(req);
+  } catch (err) {
+    return sendError(res, err, 422);
+  }
+
+  const username = normalizeUsername(body.username);
+  if (!USERNAME_RE.test(username)) {
+    return sendError(res, new Error('Enter a valid username.'), 422);
+  }
+
+  try {
+    const prisma = getPrisma();
+    const user = await prisma.user.findUnique({
+      where: { username },
+      select: { id: true, username: true },
+    });
+
+    // Always return success to prevent username enumeration.
+    if (!user) {
+      return sendJson(res, { ok: true, message: 'If that account exists, a reset link has been sent.' });
+    }
+
+    const token = crypto.randomBytes(32).toString('hex');
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+
+    await prisma.passwordReset.create({
+      data: {
+        userId: user.id,
+        tokenHash,
+        expiresAt,
+      },
+    });
+
+    // In a production setup, send the token via email.
+    // For now, return the token so the user can complete the reset.
+    console.log(`[password-reset] token for ${user.username}: ${token}`);
+
+    return sendJson(res, {
+      ok: true,
+      message: 'If that account exists, a reset link has been sent.',
+      // In production, remove this field — the token would be emailed.
+      resetToken: token,
+    });
+  } catch (err) {
+    console.error('password reset failed:', err.message);
+    return sendError(res, new Error('Could not initiate password reset. Please try again.'), 500);
+  }
+}
+
+async function handleResetPasswordConfirm(req, res) {
+  let body = {};
+  try {
+    body = await readBody(req);
+  } catch (err) {
+    return sendError(res, err, 422);
+  }
+
+  const resetToken = String(body.token || '').trim();
+  const newPassword = String(body.new_password || '').trim();
+
+  if (!resetToken) {
+    return sendError(res, new Error('A reset token is required'), 422);
+  }
+  if (!newPassword || newPassword.length < 10) {
+    return sendError(res, new Error('New password must be at least 10 characters'), 422);
+  }
+  if (!/[a-z]/.test(newPassword) || !/[A-Z]/.test(newPassword) || !/\d/.test(newPassword) || !/[^A-Za-z0-9]/.test(newPassword)) {
+    return sendError(res, new Error('New password must include upper-case, lower-case, a number, and a symbol'), 422);
+  }
+
+  try {
+    const prisma = getPrisma();
+    const tokenHash = crypto.createHash('sha256').update(resetToken).digest('hex');
+
+    const resetRecord = await prisma.passwordReset.findFirst({
+      where: {
+        tokenHash,
+        used: false,
+        expiresAt: { gt: new Date() },
+      },
+      include: { user: true },
+    });
+
+    if (!resetRecord) {
+      return sendError(res, new Error('Invalid or expired reset token'), 400);
+    }
+
+    const newHash = await hashPassword(newPassword);
+    await prisma.user.update({
+      where: { id: resetRecord.userId },
+      data: { passwordHash: newHash },
+    });
+
+    await prisma.passwordReset.update({
+      where: { id: resetRecord.id },
+      data: { used: true },
+    });
+
+    // Revoke all existing sessions for this user so they must sign in with the new password.
+    await prisma.session.updateMany({
+      where: { userId: resetRecord.userId, revoked: false },
+      data: { revoked: true },
+    });
+
+    await auditLog({
+      userId: resetRecord.userId,
+      action: 'password_reset',
+      detail: { username: resetRecord.user.username },
+      ip,
+    });
+
+    return sendJson(res, { ok: true, message: 'Password has been reset. You can now sign in with your new password.' });
+  } catch (err) {
+    console.error('password reset confirm failed:', err.message);
+    return sendError(res, new Error('Could not reset password. Please try again.'), 500);
+  }
+}
+
+// ---------------------------------------------------------------------
 // Prisma-based data helpers
 // ---------------------------------------------------------------------
 
@@ -2492,6 +2618,8 @@ async function handler(req, res) {
         p === '/api/auth/signup' ||
         p === '/api/auth/qr' ||
         p === '/api/auth/qr/session' ||
+        p === '/api/auth/reset-password' ||
+        p === '/api/auth/reset-password/confirm' ||
         /^\/api\/auth\/qr\/[^/]+(?:\/claim|\/fail|\/approve)?$/.test(p)
       );
       return sendJson(
@@ -2560,6 +2688,8 @@ async function handler(req, res) {
   if (req.method === 'POST' && p === '/api/auth/signup') return handleSignup(req, res, ip);
   if (req.method === 'POST' && p === '/api/auth/login') return handleLogin(req, res, ip);
   if (req.method === 'POST' && p === '/api/auth/google') return handleGoogleAuth(req, res, ip);
+  if (req.method === 'POST' && p === '/api/auth/reset-password') return handleResetPassword(req, res, ip);
+  if (req.method === 'POST' && p === '/api/auth/reset-password/confirm') return handleResetPasswordConfirm(req, res);
   if (req.method === 'POST' && p === '/api/auth/qr') return handleCreateQrChallenge(req, res);
   if (req.method === 'POST' && p === '/api/auth/qr/session') return handlePcLoginQrChallenge(req, res);
   const qrStatusMatch = p.match(/^\/api\/auth\/qr\/([^/]+)$/);

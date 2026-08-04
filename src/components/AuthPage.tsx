@@ -139,6 +139,9 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   const [loading, setLoading] = useState(false);
   const [loadingStage, setLoadingStage] = useState<'connecting' | 'verifying' | 'redirecting'>('connecting');
   const [focused, setFocused] = useState<string | null>(null);
+  const [resetStep, setResetStep] = useState<'initiate' | 'confirm'>('initiate');
+  const [resetToken, setResetToken] = useState('');
+  const [resetUsername, setResetUsername] = useState('');
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const navigate = useNavigate();
   const { recoveryMode, user, loading: authLoading, login } = useAuth();
@@ -231,7 +234,74 @@ export default function AuthPage({ mode }: { mode: Mode }) {
     setInfo(null);
 
     if (isReset) {
-      setInfo('Password reset is handled by the app. Contact support if you need help resetting your password.');
+      setError(null);
+      setInfo(null);
+
+      if (resetStep === 'initiate') {
+        const uname = normalizeUsername(username);
+        if (!USERNAME_RE.test(uname)) {
+          setError('Enter a valid username.');
+          return;
+        }
+
+        setLoading(true);
+        setLoadingStage('connecting');
+        try {
+          const res = await fetch(apiUrl('/api/auth/reset-password'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: uname }),
+          });
+          const body = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(body.error || 'Reset request failed.');
+
+          setResetUsername(uname);
+          if (body.resetToken) {
+            setResetToken(body.resetToken);
+            setResetStep('confirm');
+            setInfo('Reset token received. Enter it below along with your new password.');
+          } else {
+            setResetStep('confirm');
+            setInfo('If that account exists, a reset link has been sent. Enter the token and your new password below.');
+          }
+        } catch (err) {
+          setError(err instanceof Error ? err.message : 'Password reset failed.');
+        } finally {
+          setLoading(false);
+        }
+        return;
+      }
+
+      // Step 2: confirm reset with token + new password
+      const pwdErr = passwordValidationError(password, confirmPassword);
+      if (pwdErr) {
+        setError(pwdErr);
+        return;
+      }
+
+      setLoading(true);
+      setLoadingStage('verifying');
+      try {
+        const res = await fetch(apiUrl('/api/auth/reset-password/confirm'), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: resetToken, new_password: password }),
+        });
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(body.error || 'Reset confirmation failed.');
+
+        setInfo(body.message || 'Password has been reset. You can now sign in.');
+        setResetStep('initiate');
+        setResetToken('');
+        setResetUsername('');
+        setUsername('');
+        setPassword('');
+        setConfirmPassword('');
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Password reset failed.');
+      } finally {
+        setLoading(false);
+      }
       return;
     }
 
@@ -420,7 +490,9 @@ export default function AuthPage({ mode }: { mode: Mode }) {
     : isSignup
       ? 'Create your account in seconds.'
       : isReset
-        ? 'Email reset is turned off for now'
+        ? resetStep === 'initiate'
+          ? 'Enter your username to receive a reset token.'
+          : 'Enter the reset token and your new password.'
         : 'Choose a strong password for your account';
 
   const isAuthPage = isLogin || isSignup;
@@ -638,32 +710,32 @@ export default function AuthPage({ mode }: { mode: Mode }) {
                 </FieldShell>
               )}
 
-              {!isUpdatePassword && !isReset && (
+               {!isUpdatePassword && (
                 <FieldShell label="Username" htmlFor="username">
                   <div className="relative">
-                     <UserIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-black/30 dark:text-[var(--muted-foreground)]" />
-                     <input
-                       id="username"
-                      type="text"
-                      required
-                      autoComplete="username"
-                      value={username}
-                      onChange={(e) => setUsername(e.target.value)}
-                      placeholder="trader_one"
-                      disabled={loading}
-                      onFocus={() => setFocused('username')}
-                      onBlur={() => setFocused(null)}
-                      className={`${inputClass} pl-10`}
-                      style={{
-                        borderColor: focused === 'username' ? 'rgba(100,82,240,0.4)' : 'var(--border)',
-                        boxShadow: focused === 'username' ? '0 0 0 3px rgba(123,110,246,0.12)' : 'none',
-                      }}
-                    />
+                      <UserIcon className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-black/30 dark:text-[var(--muted-foreground)]" />
+                      <input
+                        id="username"
+                       type="text"
+                       required
+                       autoComplete="username"
+                       value={username}
+                       onChange={(e) => setUsername(e.target.value)}
+                       placeholder="trader_one"
+                       disabled={loading}
+                       onFocus={() => setFocused('username')}
+                       onBlur={() => setFocused(null)}
+                       className={`${inputClass} pl-10`}
+                       style={{
+                         borderColor: focused === 'username' ? 'rgba(100,82,240,0.4)' : 'var(--border)',
+                         boxShadow: focused === 'username' ? '0 0 0 3px rgba(123,110,246,0.12)' : 'none',
+                       }}
+                     />
                   </div>
                 </FieldShell>
               )}
 
-              {!isReset && (
+               {!isReset && (
                 <div>
                   <div className="mb-1.5 flex items-center justify-between">
                     <label className="text-xs font-medium tracking-[0.04em] text-black/40 dark:text-[var(--muted-foreground)]" htmlFor="password">
@@ -680,39 +752,79 @@ export default function AuthPage({ mode }: { mode: Mode }) {
                     )}
                   </div>
                   <div className="relative">
-                     <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-black/30 dark:text-[var(--muted-foreground)]" />
-                     <input
-                       id="password"
-                       type={showPassword ? 'text' : 'password'}
-                       required
-                       minLength={isSignup || isUpdatePassword ? 10 : 1}
-                       autoComplete={isLogin ? 'current-password' : 'new-password'}
-                       value={password}
-                       onChange={(e) => setPassword(e.target.value)}
-                       placeholder="••••••••••••"
-                       disabled={loading}
-                       onFocus={() => setFocused('pass')}
-                       onBlur={() => setFocused(null)}
-                       className={`${inputClass} pl-10 pr-11`}
-                      style={{
-                        borderColor: focused === 'pass' ? 'rgba(100,82,240,0.4)' : 'var(--border)',
-                        boxShadow: focused === 'pass' ? '0 0 0 3px rgba(123,110,246,0.12)' : 'none',
-                      }}
-                     />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((v) => !v)}
-                        className="absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-md p-1.5 text-black/40 transition-none hover:bg-black/5 hover:text-black/70 dark:text-[var(--muted-foreground)] dark:hover:bg-white/5 dark:hover:text-[var(--foreground)]"
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      >
-                       {showPassword ? <EyeOff className="h-4 w-4 shrink-0" /> : <Eye className="h-4 w-4 shrink-0" />}
-                     </button>
+                      <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-black/30 dark:text-[var(--muted-foreground)]" />
+                      <input
+                        id="password"
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        minLength={isSignup || isUpdatePassword ? 10 : 1}
+                        autoComplete={isLogin ? 'current-password' : 'new-password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="••••••••••••"
+                        disabled={loading}
+                        onFocus={() => setFocused('pass')}
+                        onBlur={() => setFocused(null)}
+                        className={`${inputClass} pl-10 pr-11`}
+                       style={{
+                         borderColor: focused === 'pass' ? 'rgba(100,82,240,0.4)' : 'var(--border)',
+                         boxShadow: focused === 'pass' ? '0 0 0 3px rgba(123,110,246,0.12)' : 'none',
+                       }}
+                      />
+                       <button
+                         type="button"
+                         onClick={() => setShowPassword((v) => !v)}
+                         className="absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-md p-1.5 text-black/40 transition-none hover:bg-black/5 hover:text-black/70 dark:text-[var(--muted-foreground)] dark:hover:bg-white/5 dark:hover:text-[var(--foreground)]"
+                         aria-label={showPassword ? 'Hide password' : 'Show password'}
+                       >
+                        {showPassword ? <EyeOff className="h-4 w-4 shrink-0" /> : <Eye className="h-4 w-4 shrink-0" />}
+                      </button>
                   </div>
                   {(isSignup || isUpdatePassword) && <PasswordStrength password={password} />}
                 </div>
               )}
 
-              {(isSignup || isUpdatePassword) && (
+              {isReset && resetStep === 'confirm' && (
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <label className="text-xs font-medium tracking-[0.04em] text-black/40 dark:text-[var(--muted-foreground)]" htmlFor="password">
+                      New password
+                    </label>
+                  </div>
+                  <div className="relative">
+                      <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-black/30 dark:text-[var(--muted-foreground)]" />
+                      <input
+                        id="password"
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        minLength={10}
+                        autoComplete="new-password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="••••••••••••"
+                        disabled={loading}
+                        onFocus={() => setFocused('pass')}
+                        onBlur={() => setFocused(null)}
+                        className={`${inputClass} pl-10 pr-11`}
+                       style={{
+                         borderColor: focused === 'pass' ? 'rgba(100,82,240,0.4)' : 'var(--border)',
+                         boxShadow: focused === 'pass' ? '0 0 0 3px rgba(123,110,246,0.12)' : 'none',
+                       }}
+                      />
+                       <button
+                         type="button"
+                         onClick={() => setShowPassword((v) => !v)}
+                         className="absolute right-3 top-1/2 z-10 -translate-y-1/2 rounded-md p-1.5 text-black/40 transition-none hover:bg-black/5 hover:text-black/70 dark:text-[var(--muted-foreground)] dark:hover:bg-white/5 dark:hover:text-[var(--foreground)]"
+                         aria-label={showPassword ? 'Hide password' : 'Show password'}
+                       >
+                        {showPassword ? <EyeOff className="h-4 w-4 shrink-0" /> : <Eye className="h-4 w-4 shrink-0" />}
+                      </button>
+                  </div>
+                  <PasswordStrength password={password} />
+                </div>
+              )}
+
+               {(isSignup || isUpdatePassword || isReset) && (
                 <FieldShell label="Confirm password" htmlFor="confirmPassword">
                   <div className="relative">
                     <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-black/30 dark:text-[var(--muted-foreground)]" />
@@ -729,10 +841,10 @@ export default function AuthPage({ mode }: { mode: Mode }) {
                       onFocus={() => setFocused('confirm')}
                       onBlur={() => setFocused(null)}
                       className={`${inputClass} pl-10 pr-11`}
-                      style={{
-                        borderColor: focused === 'confirm' ? 'rgba(100,82,240,0.4)' : 'var(--border)',
-                        boxShadow: focused === 'confirm' ? '0 0 0 3px rgba(123,110,246,0.12)' : 'none',
-                      }}
+                       style={{
+                         borderColor: focused === 'confirm' ? 'rgba(100,82,240,0.4)' : 'var(--border)',
+                         boxShadow: focused === 'confirm' ? '0 0 0 3px rgba(123,110,246,0.12)' : 'none',
+                       }}
                     />
                      <button
                        type="button"
@@ -781,13 +893,19 @@ export default function AuthPage({ mode }: { mode: Mode }) {
                       ? loadingStage === 'redirecting'
                         ? 'Account created — redirecting…'
                         : 'Creating account…'
-                      : 'Please wait…'
+                      : isReset
+                        ? resetStep === 'initiate'
+                          ? 'Sending reset…'
+                          : 'Resetting password…'
+                        : 'Please wait…'
                   : isLogin
                     ? 'Sign in'
                     : isSignup
                       ? 'Create account'
                       : isReset
-                        ? 'Continue'
+                        ? resetStep === 'initiate'
+                          ? 'Send reset token'
+                          : 'Reset password'
                         : 'Update password'}
               </button>
             </form>
