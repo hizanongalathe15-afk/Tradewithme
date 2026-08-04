@@ -205,7 +205,19 @@ function allowedOrigin(req) {
     .map((s) => s.trim())
     .filter(Boolean);
   if (!allowed.length) return true;
-  return allowed.includes(origin);
+  if (allowed.includes(origin)) return true;
+  // Same-origin full-stack deploys (e.g. Vercel preview URLs): browser Origin
+  // matches the API host even when that host isn't listed in ALLOWED_ORIGINS.
+  try {
+    const originHost = new URL(origin).host;
+    const reqHost = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+      .split(',')[0]
+      .trim();
+    if (originHost && reqHost && originHost === reqHost) return true;
+  } catch {
+    /* ignore invalid Origin */
+  }
+  return false;
 }
 
 async function getUserFromBearer(req) {
