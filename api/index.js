@@ -9,7 +9,7 @@
  * Every query is scoped by user_id.
  */
 
-const { getPrisma, getPrismaOrNull, isDbConfigured, healthCheck } = require('../lib/db');
+const { getPrisma, getPrismaOrNull, isDbConfigured, healthCheck, warmupDb } = require('../lib/db');
 const {
   verifyJwt,
   authenticateConnection,
@@ -2677,6 +2677,21 @@ async function handler(req, res) {
         },
         isAuthRoute ? 503 : 500
       );
+    }
+
+    // Warm up the database connection (handles Neon auto-pause on cold starts).
+    // Health check endpoint is exempt — it must respond regardless of DB state.
+    if (!(req.method === 'GET' && p === '/api/health')) {
+      try {
+        await warmupDb();
+      } catch (err) {
+        console.warn('[handler] Database warmup failed:', err.message);
+        return sendJson(
+          res,
+          { ok: false, error: 'Database is warming up. Please try again in a few seconds.' },
+          503
+        );
+      }
     }
 
     // Rate limit (per-IP)
