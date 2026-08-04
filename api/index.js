@@ -165,6 +165,7 @@ function buildDealQuerySelect() {
     fee: true,
     comment: true,
     reason: true,
+    read: true,
     createdAt: true,
     receivedAt: true,
   };
@@ -192,7 +193,7 @@ function serializeDeal(deal) {
     fee: deal.fee ?? null,
     comment: deal.comment ?? null,
     reason: deal.reason ?? null,
-    read: false,
+    read: deal.read === true,
   };
 }
 
@@ -731,12 +732,16 @@ async function handleMarkDealsRead(req, res, user) {
       where.id = { in: ids };
     }
 
-    const result = { count: 0 };
+    // Persist the read state so it survives reloads / polling.
+    const result = await prisma.deal.updateMany({
+      where: { ...where, read: false },
+      data: { read: true },
+    });
 
     await auditLog({
       userId: user.sub,
       action: 'deals_marked_read',
-      detail: { count: result.count, ids: body.ids || null, note: 'read tracking disabled for older database schema' },
+      detail: { count: result.count, ids: body.ids || null },
     });
 
     sendJson(res, { ok: true, count: result.count });

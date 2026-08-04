@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import api from '../api/index.js';
 
 describe('deal query selection', () => {
-  it('omits the read field so older databases do not fail on deal queries', () => {
+  it('includes the read field so unread tracking persists across reloads', () => {
     const select = api.buildDealQuerySelect();
 
     expect(select).toMatchObject({
@@ -20,7 +20,7 @@ describe('deal query selection', () => {
       fee: true,
       comment: true,
       reason: true,
+      read: true,
     });
-    expect(select).not.toHaveProperty('read');
   });
 });
