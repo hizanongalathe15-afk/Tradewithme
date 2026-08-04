@@ -146,7 +146,11 @@ const api = {
     postJson<{ ok: boolean }>('/api/notifications/read', { ids }),
   deleteNotification: (id: string) => deleteReq<{ ok: boolean }>(`/api/notifications/${id}`),
 
-  // QR auth
+  // Password reset
+  resetPassword: (username: string) =>
+    postJson<{ ok: boolean; message: string; resetToken?: string }>('/api/auth/reset-password', { username }),
+  confirmResetPassword: (token: string, newPassword: string) =>
+    postJson<{ ok: boolean; message: string }>('/api/auth/reset-password/confirm', { token, new_password: newPassword }),
   createQrChallenge: () => postJson<{ challengeId: string; expiresAt: string; approveUrl: string; approvePath: string }>('/api/auth/qr', {}),
   createLoginQr: () => postJson<{ challengeId: string; expiresAt: string; qrPayload: string; scanCount: number }>('/api/auth/qr/session', {}),
   hostQrChallenge: () => postJson<{ challengeId: string; expiresAt: string; qrPayload: string; scanCount: number }>('/api/auth/qr/host', {}),
