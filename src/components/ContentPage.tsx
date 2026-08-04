@@ -26,7 +26,7 @@ export default function ContentPage({
           <Link to={user ? '/dashboard' : '/'} className="flex items-center gap-3">
             <Logo size={36} />
             <div className="hidden sm:block">
-              <div className="text-sm font-bold">TradeLogger</div>
+              <div className="text-sm font-bold">TradeWithMe</div>
               <div className="text-[10px] uppercase tracking-[0.22em] text-[color:var(--muted-foreground)]">{eyebrow}</div>
             </div>
           </Link>

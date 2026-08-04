@@ -497,7 +497,7 @@ export default function Dashboard() {
             <Pulse label="Server" value={status?.connections?.[0]?.account_server || '—'} />
             <Pulse label="EA version" value={status?.connections?.[0]?.ea_version || '—'} />
             <div className="border border-[color:var(--primary)]/30 bg-[color:var(--primary)]/5 p-3 text-xs leading-relaxed text-[color:var(--muted-foreground)]">
-              Keep the TradeLogger expert attached to one MT5 chart. It syncs history once at launch, then sends live deals, account equity, and a heartbeat every 5 seconds.
+              Keep the TradeWithMe expert attached to one MT5 chart. It syncs history once at launch, then sends live deals, account equity, and a heartbeat every 5 seconds.
             </div>
           </div>
         </aside>

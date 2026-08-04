@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * TradeLogger dashboard server (Node.js edition — no Python required).
+ * TradeWithMe dashboard server (Node.js edition — no Python required).
  *
- * Receives deal records POSTed from the TradeLogger MT5 EA (WebLogger.mqh),
+ * Receives deal records POSTed from the TradeWithMe MT5 EA (WebLogger.mqh),
  * stores them in a local JSON file, and serves a live browser dashboard.
  *
  * Zero external dependencies — only Node's built-in modules. Works
@@ -383,7 +383,7 @@ function main() {
   const { host, port } = parseArgs(process.argv.slice(2));
   loadData();
   server.listen(port, host, () => {
-    console.log(`TradeLogger dashboard running at http://${host}:${port}`);
+    console.log(`TradeWithMe dashboard running at http://${host}:${port}`);
     console.log(`  Data file: ${DATA_PATH}`);
     console.log(`  Point MT5's InpWebServerUrl at http://127.0.0.1:${port} (or this machine's LAN IP)`);
     console.log('  Press Ctrl+C to stop.');

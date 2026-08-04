@@ -76,7 +76,7 @@ export default function SiteFooter() {
               <Logo size={40} />
               <div>
                 <div className="font-mono text-lg font-semibold tracking-tight text-[color:var(--foreground)]">
-                  TradeLogger
+                  TradeWithMe
                 </div>
                 <div className="text-xs font-mono text-[color:var(--muted-foreground)]">
                   MT5 intelligence workspace
@@ -146,7 +146,7 @@ export default function SiteFooter() {
         </div>
 
         <div className="mt-14 flex flex-col items-center gap-4 border-t border-[color:var(--border)] pt-6 text-center text-xs font-mono text-[color:var(--muted-foreground)] sm:flex-row sm:justify-between sm:text-left">
-          <p>© {new Date().getFullYear()} TradeLogger. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} TradeWithMe. All rights reserved.</p>
           <div className="flex items-center gap-2">
             <span className="inline-flex items-center gap-1.5 border border-[color:var(--profit)]/30 bg-[color:var(--profit)]/10 px-2.5 py-1 text-[11px] font-mono text-[color:var(--profit)]">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[color:var(--profit)]" />

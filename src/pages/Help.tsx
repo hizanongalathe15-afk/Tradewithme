@@ -23,7 +23,7 @@ interface Article {
 }
 
 const articles: Article[] = [
-  { category: 'Getting Started', icon: Plug, title: 'Create an MT5 connection', summary: 'Generate a Connection ID and API key, then configure the TradeLogger expert advisor.' },
+  { category: 'Getting Started', icon: Plug, title: 'Create an MT5 connection', summary: 'Generate a Connection ID and API key, then configure the TradeWithMe expert advisor.' },
   { category: 'Getting Started', icon: Plug, title: 'Sync your full history on launch', summary: 'The EA sends complete account history on start and stays idempotent — no duplicates.' },
   { category: 'Getting Started', icon: Plug, title: 'Enable Algo Trading in MT5', summary: 'You must enable Algo Trading and allow WebRequest for the dashboard URL.' },
   { category: 'Connections', icon: Wrench, title: 'Rotate a compromised key', summary: 'Instantly invalidate a stolen or leaked API key and get a fresh one.' },
@@ -41,7 +41,7 @@ const articles: Article[] = [
 ];
 
 const faqs = [
-  { q: 'How do I get my first trades to appear?', a: 'Create a connection, copy the ID + key into the EA inputs, attach TradeLogger.mq5 to a chart, and enable Algo Trading. History syncs on launch and live deals stream immediately after.' },
+  { q: 'How do I get my first trades to appear?', a: 'Create a connection, copy the ID + key into the EA inputs, attach TradeWithMe.mq5 to a chart, and enable Algo Trading. History syncs on launch and live deals stream immediately after.' },
   { q: 'Is my API key safe in MT5?', a: 'Yes. Keys are transmitted over HTTPS, stored only as a SHA-256 hash on the server, and can be rotated or revoked anytime from the Connections page.' },
   { q: 'Can I use multiple brokers or accounts?', a: 'Yes — create one connection per terminal. Each is verified and bound to its account login, so a leaked key can’t be replayed on another account.' },
 { q: 'How often does data refresh?', a: 'The dashboard polls every 5 seconds, so new alerts and connection changes appear quickly as they happen.' },
@@ -71,7 +71,7 @@ export default function Help() {
           <Link to={user ? '/dashboard' : '/'} className="flex items-center gap-3">
             <Logo size={36} />
             <div className="hidden sm:block">
-              <div className="font-display text-sm font-bold">TradeLogger</div>
+              <div className="font-display text-sm font-bold">TradeWithMe</div>
               <div className="text-[10px] uppercase tracking-[0.22em] text-[color:var(--muted-foreground)]">Help center</div>
             </div>
           </Link>

@@ -1,4 +1,4 @@
-# TradeLogger — Multi-User MT5 Trade Journal
+# TradeWithMe — Multi-User MT5 Trade Journal
 
 A private, multi-user MetaTrader 5 trade journal with live sync, advanced analytics,
 and notifications. Built on **React + Vite** frontend, **Node.js API**, and **PostgreSQL with Prisma ORM**.
@@ -46,7 +46,7 @@ and notifications. Built on **React + Vite** frontend, **Node.js API**, and **Po
 ## Architecture
 
 ```
-MT5 terminal (TradeLogger EA)
+MT5 terminal (TradeWithMe EA)
    │  POST /api/deal, /api/heartbeat
    │  Headers: X-Connection-Id, X-Api-Key
    ▼
@@ -126,13 +126,13 @@ npx vercel --prod
 2. Enable **Allow WebRequest for listed URL** and add your dashboard URL (e.g. `https://yourapp.vercel.app`).
 3. In the web dashboard, go to **Connections** → **Create a new connection**.
 4. Copy the **Connection ID** (`conn_...`) and the **API key** (`tlk_...`) — shown exactly once.
-5. In the EA inputs (`TradeLogger/Inputs.mqh`), set:
+5. In the EA inputs (`TradeWithMe/Inputs.mqh`), set:
    - `InpWebServerUrl` = your dashboard URL (no trailing slash)
    - `InpConnectionId` = `conn_...`
    - `InpApiKey` = `tlk_...`
    - `InpSyncHistoryOnStart` = `true`
    - `InpHeartbeatSeconds` = `30`
-6. Compile `TradeLogger.mq5`, attach it to one open MT5 chart, and enable **Algo Trading**.
+6. Compile `TradeWithMe.mq5`, attach it to one open MT5 chart, and enable **Algo Trading**.
 
 The first verified heartbeat binds your MT5 account to the connection and shows
 **Verified account** in the dashboard.
@@ -182,7 +182,7 @@ lib/                    # db, auth, keys, validate, rateLimit, stats, notificati
 src/                    # React frontend (auth, dashboard, connections, analytics, alerts, settings)
 server.js               # Express server for local dev / self-host (static dist + /api)
 vercel.json             # Vercel config (full-stack: frontend build + API function)
-TradeLogger/            # MT5 EA (Inputs, WebLogger, TradeCapture, TradeTypes, etc.)
+TradeWithMe/            # MT5 EA (Inputs, WebLogger, TradeCapture, TradeTypes, etc.)
 tests/                  # vitest unit tests
 ```
 

@@ -101,7 +101,7 @@ export default function WorkspaceStage({ children }: { children: ReactNode }) {
       pipWindow.document.head.appendChild(style);
       const header = pipWindow.document.createElement('div');
       header.className = 'pip-header';
-      header.innerHTML = `<span>TradeLogger · Live workspace</span><button id="pip-close" style="background:none;border:1px solid #30363d;color:#8b949e;border-radius:6px;padding:2px 8px;cursor:pointer">Close</button>`;
+      header.innerHTML = `<span>TradeWithMe · Live workspace</span><button id="pip-close" style="background:none;border:1px solid #30363d;color:#8b949e;border-radius:6px;padding:2px 8px;cursor:pointer">Close</button>`;
       pipWindow.document.body.appendChild(header);
       const content = pipWindow.document.createElement('div');
       content.className = 'pip-content';

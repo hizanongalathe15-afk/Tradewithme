@@ -378,7 +378,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
       }
 
       if (isSignup) {
-        markWelcomePending('Account created successfully. Welcome to TradeLogger!');
+        markWelcomePending('Account created successfully. Welcome to TradeWithMe!');
       }
       setLoadingStage('redirecting');
       navigate('/dashboard', { replace: true });
@@ -551,7 +551,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
           <Link to="/" className="flex items-center gap-3">
             <Logo size={52} />
             <div className="hidden sm:block">
-              <div className="font-display text-sm font-bold text-black dark:text-[var(--foreground)]">TradeLogger</div>
+              <div className="font-display text-sm font-bold text-black dark:text-[var(--foreground)]">TradeWithMe</div>
               <div className="text-[10px] uppercase tracking-[0.22em] text-black/40 dark:text-[var(--muted-foreground)]">
                 {isLogin ? 'Sign in' : isSignup ? 'Create account' : 'Account'}
               </div>

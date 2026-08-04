@@ -1,4 +1,4 @@
-# TradeLogger (MT5) — now with a web dashboard
+# TradeWithMe (MT5) — now with a web dashboard
 
 Live trade journal that pushes every deal to a local web server, so you can
 watch trades and period stats from a browser instead of a chart panel.
@@ -27,7 +27,7 @@ double-click `run.bat`.
 Either way it prints the URL, e.g.:
 
 ```
-TradeLogger dashboard running at http://0.0.0.0:8787
+TradeWithMe dashboard running at http://0.0.0.0:8787
 ```
 
 Open `http://127.0.0.1:8787` in a browser. `--host 0.0.0.0` (the default)
@@ -47,17 +47,17 @@ Same steps whether MT5 is native on Windows or running under Wine/CrossOver
 on Linux — MetaTrader's `WebRequest()` and the Options dialog behave
 identically either way.
 
-1. Copy the `TradeLogger` folder into your terminal's data folder:
-   `MQL5/Experts/TradeLogger/`
+1. Copy the `TradeWithMe` folder into your terminal's data folder:
+   `MQL5/Experts/TradeWithMe/`
    (File → Open Data Folder in MT5 if you're not sure where that is)
-2. Open MetaEditor → compile `TradeLogger.mq5`
+2. Open MetaEditor → compile `TradeWithMe.mq5`
 3. In MT5: **Tools → Options → Expert Advisors** → check "Allow WebRequest
    for listed URL" → add `http://127.0.0.1:8787` (exact string, no trailing
    slash — must match `InpWebServerUrl`). Use `127.0.0.1` whenever the
    dashboard server runs on the same machine as MT5, regardless of OS. If
    the server runs on a *different* machine on your LAN, whitelist that
    machine's LAN IP instead and set `InpWebServerUrl` to match.
-4. Attach **TradeLogger** to any chart (one instance is enough for the
+4. Attach **TradeWithMe** to any chart (one instance is enough for the
    account)
 
 ## What it does
@@ -99,7 +99,7 @@ want it back — press **R** on the chart to refresh it.
 ## Troubleshooting
 
 - **Nothing shows up on the dashboard**: check the MT5 Experts log for
-  `TradeLogger(web): ...` lines. Error `4014` means the URL isn't
+  `TradeWithMe(web): ...` lines. Error `4014` means the URL isn't
   whitelisted (step 3 above). "WebRequest failed" with another code
   usually means `server.py` isn't running or the port doesn't match.
 - **Dashboard unreachable from phone**: make sure `server.py` is running

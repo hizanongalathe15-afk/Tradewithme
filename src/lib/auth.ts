@@ -1,5 +1,5 @@
 /**
- * TradeLogger authentication helper.
+ * TradeWithMe authentication helper.
  * JWT in localStorage + cookie backup so refresh / soft clears keep the 7-day session.
  * Multi-account vault keeps separate tokens so data never mixes across accounts.
  */

@@ -23,9 +23,9 @@ export function FeaturesPage() {
 
 export function HowItWorksPage() {
   return (
-    <ContentPage eyebrow="Product" title="How TradeLogger works" subtitle="Three steps from empty chart to living journal.">
+    <ContentPage eyebrow="Product" title="How TradeWithMe works" subtitle="Three steps from empty chart to living journal.">
       <Block title="1. Create a connection" body="Generate a Connection ID and API key from the Connections page." />
-      <Block title="2. Attach the EA" body="Drop TradeLogger.mq5 on a chart, paste credentials, enable Algo Trading + WebRequest." />
+      <Block title="2. Attach the EA" body="Drop TradeWithMe.mq5 on a chart, paste credentials, enable Algo Trading + WebRequest." />
       <Block title="3. Watch it stream" body="History syncs on launch; live deals and alerts keep your dashboard current." />
     </ContentPage>
   );
@@ -44,7 +44,7 @@ export function PricingPage() {
 
 export function ChangelogPage() {
   return (
-    <ContentPage eyebrow="Product" title="Changelog" subtitle="What shipped recently across the TradeLogger workspace.">
+    <ContentPage eyebrow="Product" title="Changelog" subtitle="What shipped recently across the TradeWithMe workspace.">
       <Block title="Session + QR sign-in" body="Approve desktop login from another signed-in device with a live QR challenge." />
       <Block title="Universal currency" body="USD, KES and more — pick once, see it everywhere money is shown." />
       <Block title="Avatar uploads" body="Profile photos now persist reliably across local and hosted deploys." />
@@ -55,14 +55,14 @@ export function ChangelogPage() {
 export function DownloadsPage() {
   return (
     <ContentPage eyebrow="Product" title="Downloads" subtitle="Grab the MetaTrader 5 expert advisor and get syncing.">
-      <Block title="TradeLogger.mq5" body="Attach to any chart after creating a connection. Requires Algo Trading and an allowed WebRequest URL." />
+      <Block title="TradeWithMe.mq5" body="Attach to any chart after creating a connection. Requires Algo Trading and an allowed WebRequest URL." />
     </ContentPage>
   );
 }
 
 export function AboutPage() {
   return (
-    <ContentPage eyebrow="Company" title="About TradeLogger" subtitle="We build calm trading infrastructure for people who live in MetaTrader.">
+    <ContentPage eyebrow="Company" title="About TradeWithMe" subtitle="We build calm trading infrastructure for people who live in MetaTrader.">
       <Block title="Our focus" body="Reliable sync, honest analytics, and alerts that respect quiet hours." />
     </ContentPage>
   );
@@ -90,7 +90,7 @@ export function StatusPage() {
     api.health().then(setHealth).catch(() => setHealth({ ok: false, db: false }));
   }, []);
   return (
-    <ContentPage eyebrow="Company" title="System status" subtitle="Live availability for the TradeLogger API and database.">
+    <ContentPage eyebrow="Company" title="System status" subtitle="Live availability for the TradeWithMe API and database.">
       <section className="rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] p-6">
         <div className="flex items-center gap-2 text-sm font-mono">
           <span className={`h-2.5 w-2.5 rounded-full ${health?.ok && health.db ? 'bg-[color:var(--profit)]' : 'bg-[color:var(--loss)]'}`} />
@@ -124,7 +124,7 @@ export function ApiDocsPage() {
 
 export function ReleaseNotesPage() {
   return (
-    <ContentPage eyebrow="Resources" title="Release notes" subtitle="Highlights from the latest TradeLogger builds.">
+    <ContentPage eyebrow="Resources" title="Release notes" subtitle="Highlights from the latest TradeWithMe builds.">
       <Block title="Workspace polish" body="Theme-aware navigation, circular boot loader, swipeable alerts, and accessibility toggles." />
     </ContentPage>
   );
@@ -150,7 +150,7 @@ export function PrivacyPage() {
 
 export function TermsPage() {
   return (
-    <ContentPage eyebrow="Legal" title="Terms of service" subtitle="Use TradeLogger responsibly. It is a journaling tool, not investment advice.">
+    <ContentPage eyebrow="Legal" title="Terms of service" subtitle="Use TradeWithMe responsibly. It is a journaling tool, not investment advice.">
       <Block title="Acceptable use" body="Do not share API keys publicly or attempt to access another trader’s private data." />
     </ContentPage>
   );
@@ -166,7 +166,7 @@ export function CookiesPage() {
 
 export function DataProcessingPage() {
   return (
-    <ContentPage eyebrow="Legal" title="Data processing" subtitle="How TradeLogger processes trading telemetry you choose to sync.">
+    <ContentPage eyebrow="Legal" title="Data processing" subtitle="How TradeWithMe processes trading telemetry you choose to sync.">
       <Block title="Purpose" body="Compute analytics, drive alerts, and show your history across devices you authorize." />
     </ContentPage>
   );

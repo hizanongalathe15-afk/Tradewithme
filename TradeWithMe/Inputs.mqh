@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//| Inputs.mqh — TradeLogger user parameters                         |
+//| Inputs.mqh — TradeWithMe user parameters                         |
 //+------------------------------------------------------------------+
 #ifndef TRADELOGGER_INPUTS_MQH
 #define TRADELOGGER_INPUTS_MQH

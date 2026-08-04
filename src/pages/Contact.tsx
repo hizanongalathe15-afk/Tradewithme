@@ -50,7 +50,7 @@ export default function Contact() {
           <Link to={user ? '/dashboard' : '/'} className="flex items-center gap-3">
             <Logo size={36} />
             <div className="hidden sm:block">
-              <div className="font-display text-sm font-bold">TradeLogger</div>
+              <div className="font-display text-sm font-bold">TradeWithMe</div>
               <div className="text-[10px] uppercase tracking-[0.22em] text-[color:var(--muted-foreground)]">Contact us</div>
             </div>
           </Link>

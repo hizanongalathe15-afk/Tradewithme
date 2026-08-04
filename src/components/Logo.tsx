@@ -1,5 +1,5 @@
 /**
- * Reusable animated TradeLogger logo.
+ * Reusable animated TradeWithMe logo.
  * Uses the high-res brand mark in a circular frame.
  */
 export default function Logo({ size = 52 }: { size?: number }) {
@@ -8,11 +8,11 @@ export default function Logo({ size = 52 }: { size?: number }) {
     <div
       className="tl-brand-mark relative grid place-items-center overflow-hidden rounded-full border border-[color:var(--primary)]/20 bg-[color:var(--card)] shadow-[0_0_40px_rgba(34,211,238,0.16)]"
       style={{ width: size, height: size }}
-      aria-label="TradeLogger logo"
+      aria-label="TradeWithMe logo"
     >
       <img
         src="/android-chrome-512x512.png"
-        alt="TradeLogger logo"
+        alt="TradeWithMe logo"
         className="block rounded-full object-cover"
         width={inner}
         height={inner}

@@ -164,7 +164,7 @@ export default function Settings() {
     const url = `${window.location.origin}/share/${shareToken}`;
     if (typeof navigator !== 'undefined' && 'share' in navigator) {
       try {
-        await navigator.share({ title: 'TradeLogger public share', url });
+        await navigator.share({ title: 'TradeWithMe public share', url });
         setCopied(true);
         setTimeout(() => setCopied(false), 2000);
         return;
@@ -183,10 +183,10 @@ export default function Settings() {
 
   async function shareInvite() {
     const url = `${window.location.origin}/signup?ref=${encodeURIComponent(user?.username || 'trader')}`;
-    const text = inviteEmail ? `Hi! Join me on TradeLogger: ${url}` : 'Join me on TradeLogger';
+    const text = inviteEmail ? `Hi! Join me on TradeWithMe: ${url}` : 'Join me on TradeWithMe';
     try {
       if (navigator.share) {
-        await navigator.share({ title: 'Join TradeLogger', text, url });
+        await navigator.share({ title: 'Join TradeWithMe', text, url });
       } else {
         await navigator.clipboard.writeText(inviteEmail ? `${text}` : url);
       }
@@ -678,7 +678,7 @@ export default function Settings() {
             Invite traders
           </h2>
           <p className="mb-3 text-sm text-[color:var(--muted-foreground)]">
-            Share a signup link so friends can join TradeLogger. Optional email note is copied with the invite.
+            Share a signup link so friends can join TradeWithMe. Optional email note is copied with the invite.
           </p>
           <div className="flex flex-col gap-2 sm:flex-row">
             <input

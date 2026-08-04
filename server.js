@@ -1,5 +1,5 @@
 /**
- * TradeLogger — Production Express Server (for local / self-hosted dev).
+ * TradeWithMe — Production Express Server (for local / self-hosted dev).
  *
  * Serves the built React frontend (dist/) and the API on the same port.
  * On Vercel the API runs as serverless functions directly — this server is
@@ -98,7 +98,7 @@ app.get('*', (req, res) => {
 
 // Start server
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`TradeLogger server running on port ${PORT}`);
+  console.log(`TradeWithMe server running on port ${PORT}`);
   console.log(`   API: http://0.0.0.0:${PORT}/api/health`);
   console.log(`   UI:  http://0.0.0.0:${PORT}/`);
 });

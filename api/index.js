@@ -1,5 +1,5 @@
 /**
- * TradeLogger — Multi-user API (Vercel serverless or Express).
+ * TradeWithMe — Multi-user API (Vercel serverless or Express).
  *
  * Auth model:
  *  - Dashboard endpoints: Bearer JWT -> verifyJwt()
@@ -2725,7 +2725,7 @@ async function handler(req, res) {
     }
     const name = cleanString(body?.name, 120);
     const email = cleanString(body?.email, 200);
-    const subject = cleanString(body?.subject, 150) || 'TradeLogger enquiry';
+    const subject = cleanString(body?.subject, 150) || 'TradeWithMe enquiry';
     const message = cleanString(body?.message, 5000);
     if (!name || !email || !message) {
       return sendError(res, new Error('name, email and message are required'), 422);

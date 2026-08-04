@@ -472,7 +472,7 @@ model ContactMessage {
   id        BigInt   @id @default(autoincrement())
   name      String   @db.VarChar(120)
   email     String   @db.VarChar(255)
-  subject   String   @default("TradeLogger enquiry") @db.VarChar(150)
+  subject   String   @default("TradeWithMe enquiry") @db.VarChar(150)
   message   String
   ip        String?  @db.Inet
   read      Boolean  @default(false)

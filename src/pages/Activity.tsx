@@ -273,7 +273,7 @@ export default function Activity() {
       setShareToken(share.shareToken);
       setShareEnabled(true);
       const url = `${window.location.origin}/share/${share.shareToken}`;
-      await shareUrl(url, 'TradeLogger public share');
+      await shareUrl(url, 'TradeWithMe public share');
       setShareCopied(true);
       setTimeout(() => setShareCopied(false), 2000);
     } catch (err) {
@@ -301,7 +301,7 @@ export default function Activity() {
     if (!shareToken) return;
     const url = `${window.location.origin}/share/${shareToken}`;
     try {
-      await shareUrl(url, 'TradeLogger public share');
+      await shareUrl(url, 'TradeWithMe public share');
       setShareCopied(true);
       setTimeout(() => setShareCopied(false), 2000);
     } catch {

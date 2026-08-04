@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//| TradeLogger.mq5                                                  |
+//| TradeWithMe.mq5                                                  |
 //| Live deal journal -> multi-user web dashboard (+ CSV backup).    |
 //|                                                                    |
 //| Attach to any chart. Syncs history at startup, then logs live    |
@@ -9,9 +9,9 @@
 //|   Connections page. The server verifies these with every request |
 //|   and binds the first verified MT5 account to the connection.    |
 //|                                                                    |
-//| Install: copy this folder into MQL5/Experts/TradeLogger/         |
+//| Install: copy this folder into MQL5/Experts/TradeWithMe/         |
 //+------------------------------------------------------------------+
-#property copyright "TradeLogger"
+#property copyright "TradeWithMe"
 #property version   "2.10"
 #property strict
 
@@ -29,20 +29,20 @@ int g_syncedDeals = 0;
 int OnInit()
 {
    if(InpKeepCsvBackup && !CsvEnsureReady(InpLogFileName))
-      Print("TradeLogger: CSV backup not ready — will retry on each deal.");
+      Print("TradeWithMe: CSV backup not ready — will retry on each deal.");
 
    if(InpUseWebLogger)
    {
       if(InpConnectionId == "" || InpApiKey == "")
       {
-         Print("TradeLogger: InpConnectionId and InpApiKey are empty. Create a connection in the dashboard (Connections page) and paste the values here.");
+         Print("TradeWithMe: InpConnectionId and InpApiKey are empty. Create a connection in the dashboard (Connections page) and paste the values here.");
       }
       else
       {
          g_syncedDeals = InpSyncHistoryOnStart ? SyncHistoryToWeb() : 0;
          bool hbOk = WebSendHeartbeat(g_syncedDeals);
          EventSetTimer(MathMax(10, InpHeartbeatSeconds));
-         PrintFormat("TradeLogger: pushing deals to %s/api/deal — open %s in a browser to view. Heartbeat %s",
+         PrintFormat("TradeWithMe: pushing deals to %s/api/deal — open %s in a browser to view. Heartbeat %s",
                      InpWebServerUrl, InpWebServerUrl, hbOk ? "sent" : "failed");
       }
    }
@@ -50,7 +50,7 @@ int OnInit()
    if(InpShowSummary)
       SummaryRefresh();
 
-   Print("TradeLogger started.");
+   Print("TradeWithMe started.");
    return INIT_SUCCEEDED;
 }
 
@@ -71,7 +71,7 @@ int SyncHistoryToWeb()
 {
    if(InpConnectionId == "" || InpApiKey == "")
    {
-      Print("TradeLogger: skipping history sync — InpConnectionId and InpApiKey are empty.");
+      Print("TradeWithMe: skipping history sync — InpConnectionId and InpApiKey are empty.");
       return 0;
    }
    if(!HistorySelect(0, TimeCurrent())) return 0;
@@ -83,7 +83,7 @@ int SyncHistoryToWeb()
       DealRecord d;
       if(ticket != 0 && CaptureDeal(ticket, d) && PassesLogFilters(d) && WebLogDeal(d)) sent++;
    }
-   PrintFormat("TradeLogger: initial history sync completed (%d deals sent).", sent);
+   PrintFormat("TradeWithMe: initial history sync completed (%d deals sent).", sent);
    return sent;
 }
 
@@ -117,7 +117,7 @@ void OnTradeTransaction(const MqlTradeTransaction &trans,
       WebSendHeartbeat(g_syncedDeals);
    bool csvOk = InpKeepCsvBackup ? CsvAppendDeal(InpLogFileName, d) : false;
 
-   PrintFormat("TradeLogger %s%s %s %s %s vol=%.2f @ %s  P/L=%.2f  [%s]",
+   PrintFormat("TradeWithMe %s%s %s %s %s vol=%.2f @ %s  P/L=%.2f  [%s]",
                (webOk ? "+web " : "!web "),
                (InpKeepCsvBackup ? (csvOk ? "+csv" : "!csv") : "-csv"),
                d.symbol,
@@ -140,7 +140,7 @@ void OnChartEvent(const int id, const long &lparam, const double &dparam, const 
    if(id == CHARTEVENT_KEYDOWN && (int)lparam == TRADELOGGER_REFRESH_KEY && InpShowSummary)
    {
       SummaryRefresh();
-      Comment("TradeLogger: summary refreshed");
+      Comment("TradeWithMe: summary refreshed");
    }
 }
 //+------------------------------------------------------------------+

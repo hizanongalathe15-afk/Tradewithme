@@ -165,7 +165,7 @@ export default function PublicShare() {
         </section>
 
         <footer className="mt-8 text-center text-xs text-slate-600">
-          Shared via TradeLogger · read-only view
+          Shared via TradeWithMe · read-only view
         </footer>
       </div>
     </div>

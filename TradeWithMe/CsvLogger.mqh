@@ -52,7 +52,7 @@ bool CsvEnsureReady(const string fileName)
    int h = FileOpen(fileName, FILE_WRITE|FILE_TXT|FILE_ANSI|FILE_SHARE_READ);
    if(h == INVALID_HANDLE)
    {
-      Print("TradeLogger: cannot create CSV ", fileName, " err=", GetLastError());
+      Print("TradeWithMe: cannot create CSV ", fileName, " err=", GetLastError());
       return false;
    }
    FileWriteString(h, CsvHeader() + "\r\n");
@@ -68,7 +68,7 @@ bool CsvAppendDeal(const string fileName, const DealRecord &d)
    int h = FileOpen(fileName, FILE_READ|FILE_WRITE|FILE_TXT|FILE_ANSI|FILE_SHARE_READ);
    if(h == INVALID_HANDLE)
    {
-      Print("TradeLogger: cannot open CSV ", fileName, " err=", GetLastError());
+      Print("TradeWithMe: cannot open CSV ", fileName, " err=", GetLastError());
       return false;
    }
    FileSeek(h, 0, SEEK_END);

@@ -125,7 +125,7 @@ export default function Connections() {
       case 'rotate':
         return {
           title: 'Rotate API key?',
-          message: `The old key for "${name}" will stop working immediately. You'll need to update the TradeLogger EA with the new key. Continue?`,
+          message: `The old key for "${name}" will stop working immediately. You'll need to update the TradeWithMe EA with the new key. Continue?`,
           confirmLabel: 'Rotate key',
           danger: false,
         };
@@ -342,7 +342,7 @@ export default function Connections() {
                       <span>
                         Set <code className="border border-[color:var(--border)] bg-[color:var(--background)] px-1">InpConnectionId</code> to{' '}
                         <code className="border border-[color:var(--border)] bg-[color:var(--background)] px-1 font-mono">{c.connection_id}</code> and{' '}
-                        <code className="border border-[color:var(--border)] bg-[color:var(--background)] px-1">InpApiKey</code> to your key in the TradeLogger EA,
+                        <code className="border border-[color:var(--border)] bg-[color:var(--background)] px-1">InpApiKey</code> to your key in the TradeWithMe EA,
                         then attach it in MT5. The first verified heartbeat binds this MT5 account.
                       </span>
                     </div>

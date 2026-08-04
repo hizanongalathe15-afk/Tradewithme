@@ -3,7 +3,7 @@ import { useNotifications } from '../lib/NotificationContext';
 
 const BRAND_ICON_URL = '/android-chrome-192x192.png';
 const BADGE_LINK_ID = 'tradelogger-notification-favicon';
-const BASE_TITLE = 'TradeLogger — Multi-User MT5 Trade Journal';
+const BASE_TITLE = 'TradeWithMe — Multi-User MT5 Trade Journal';
 
 function setDocumentTitle(count: number) {
   document.title = count > 0
@@ -24,7 +24,7 @@ async function drawFaviconBadge(count: number) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
 
-  // Start with the configured TradeLogger logo. Never replace it with a
+  // Start with the configured TradeWithMe logo. Never replace it with a
   // generated "TL" placeholder when an unread-alert badge is needed.
   const logo = new Image();
   logo.src = BRAND_ICON_URL;

@@ -170,7 +170,7 @@ void SummaryRefresh()
                       SummarySymbolFilter(), InpMagicFilter, s);
    SummaryDraw(s);
 
-   PrintFormat("TradeLogger summary %s → %s | closed=%d winRate=%.1f%% net=%.2f PF=%.2f",
+   PrintFormat("TradeWithMe summary %s → %s | closed=%d winRate=%.1f%% net=%.2f PF=%.2f",
                TimeToString(s.from, TIME_DATE|TIME_MINUTES),
                TimeToString(s.to, TIME_DATE|TIME_MINUTES),
                s.closedTrades, s.winRatePct, s.netProfit, s.profitFactor);

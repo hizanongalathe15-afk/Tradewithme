@@ -48,12 +48,12 @@ const features = [
 
 const steps = [
   { n: '01', title: 'Create your workspace', body: 'Sign up in seconds. Your private journal is provisioned instantly with defaults already tuned.' },
-  { n: '02', title: 'Generate connection keys', body: 'One click creates a unique Connection ID + API key. Copy them into the TradeLogger MT5 expert.' },
+  { n: '02', title: 'Generate connection keys', body: 'One click creates a unique Connection ID + API key. Copy them into the TradeWithMe MT5 expert.' },
   { n: '03', title: 'Watch it stream live', body: 'Attach to a chart, enable Algo Trading, and every historical + new trade syncs automatically.' },
 ];
 
 const testimonials = [
-  { quote: 'I stopped using three different spreadsheets. TradeLogger gives me my full edge in one live dashboard.', name: 'Alex R.', role: 'Full-time FX trader' },
+  { quote: 'I stopped using three different spreadsheets. TradeWithMe gives me my full edge in one live dashboard.', name: 'Alex R.', role: 'Full-time FX trader' },
   { quote: 'The drawdown and risk metrics alone are worth it. I caught a big hole in my strategy within a week.', name: 'Maria K.', role: 'Gold & indices trader' },
   { quote: 'Setup took five minutes. The MT5 expert just works — history sync, live deals, alerts on my phone.', name: 'Daniel O.', role: 'Prop-firm candidate' },
 ];
@@ -89,7 +89,7 @@ const plans = [
 ];
 
 const faqs = [
-  { q: 'How does the MT5 integration work?', a: 'Our MetaTrader 5 expert advisor (TradeLogger.mq5) runs on a chart and posts every deal plus a heartbeat to our API. You authenticate with a unique Connection ID and API key generated in your dashboard.' },
+  { q: 'How does the MT5 integration work?', a: 'Our MetaTrader 5 expert advisor (TradeWithMe.mq5) runs on a chart and posts every deal plus a heartbeat to our API. You authenticate with a unique Connection ID and API key generated in your dashboard.' },
   { q: 'Will it sync my full history?', a: 'Yes — on launch the EA sends your complete account history. The sync is idempotent, so duplicates are never created even if it reconnects.' },
   { q: 'Is my trading data private?', a: 'Absolutely. Row-level security means each user can only access their own records. API keys are hashed, all traffic is HTTPS, and nothing is ever shared.' },
   { q: 'What alerts can I set up?', a: 'New trades, closed positions, daily-loss limits, equity drawdown, margin warnings, big trades, and MT5 disconnects — via in-app, desktop, email, or Telegram.' },
@@ -126,7 +126,7 @@ export default function LandingPage() {
           <Link to="/" className="flex items-center gap-3">
             <Logo size={56} />
               <div className="hidden sm:block">
-                <div className="font-display text-sm font-bold tracking-tight text-white light:text-[var(--foreground)]">TradeLogger</div>
+                <div className="font-display text-sm font-bold tracking-tight text-white light:text-[var(--foreground)]">TradeWithMe</div>
                 <div className="text-[10px] uppercase tracking-[0.22em] text-slate-400 light:text-[var(--muted-foreground)]">MT5 intelligence</div>
               </div>
             </Link>
@@ -253,7 +253,7 @@ export default function LandingPage() {
                 <br />in real time.
               </h1>
               <p className="anim-stagger mt-6 max-w-xl text-lg text-slate-300 sm:text-xl" style={{ animationDelay: '0.32s' }}>
-                TradeLogger captures every deal, equity tick, and risk signal from your MetaTrader terminals —
+                TradeWithMe captures every deal, equity tick, and risk signal from your MetaTrader terminals —
                 then turns it into a private, live, beautiful dashboard.
               </p>
               <div className="anim-stagger mt-8 flex flex-wrap items-center gap-4" style={{ animationDelay: '0.42s' }}>

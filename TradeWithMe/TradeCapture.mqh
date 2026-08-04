@@ -101,7 +101,7 @@ void BuildPeriodSummary(datetime from, datetime to, const string symbolFilter,
 
    if(!HistorySelect(from, to))
    {
-      Print("TradeLogger: HistorySelect failed err=", GetLastError());
+      Print("TradeWithMe: HistorySelect failed err=", GetLastError());
       return;
    }
 

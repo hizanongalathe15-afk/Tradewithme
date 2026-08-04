@@ -90,7 +90,7 @@ function LayoutInner({ children }: { children: ReactNode }) {
         <Logo size={compact ? 48 : 58} />
         {!compact && (
           <div className="min-w-0">
-            <div className="font-semibold tracking-tight text-[color:var(--foreground)]">TradeLogger</div>
+            <div className="font-semibold tracking-tight text-[color:var(--foreground)]">TradeWithMe</div>
             <div className="text-xs text-[color:var(--muted-foreground)]">Trading workspace</div>
           </div>
         )}

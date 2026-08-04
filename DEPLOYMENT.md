@@ -1,4 +1,4 @@
-# TradeLogger — Deployment Guide
+# TradeWithMe — Deployment Guide
 
 The app deploys as a **full-stack service on Vercel** with **Neon PostgreSQL** as
 the database. Vercel serves both the Vite-built React frontend (`dist/`) and the
@@ -122,13 +122,13 @@ Expected:
 2. Enable **Allow WebRequest for listed URL** and add your dashboard URL (e.g. `https://yourapp.vercel.app`).
 3. In the web dashboard, go to **Connections** → **Create a new connection**.
 4. Copy the **Connection ID** (`conn_...`) and the **API key** (`tlk_...`) — shown exactly once.
-5. In the EA inputs (`TradeLogger/Inputs.mqh`), set:
+5. In the EA inputs (`TradeWithMe/Inputs.mqh`), set:
    - `InpWebServerUrl` = your dashboard URL (no trailing slash)
    - `InpConnectionId` = `conn_...`
    - `InpApiKey` = `tlk_...`
    - `InpSyncHistoryOnStart` = `true`
    - `InpHeartbeatSeconds` = `30`
-6. Compile `TradeLogger.mq5`, attach it to one open MT5 chart, and enable **Algo Trading**.
+6. Compile `TradeWithMe.mq5`, attach it to one open MT5 chart, and enable **Algo Trading**.
 
 The first verified heartbeat binds your MT5 account to the connection and shows
 **Verified account** in the dashboard.

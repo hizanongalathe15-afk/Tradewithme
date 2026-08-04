@@ -66,7 +66,7 @@ bool WebLogDeal(const DealRecord &d)
       return false;
    if(InpConnectionId == "" || InpApiKey == "")
    {
-      Print("TradeLogger(web): InpConnectionId and InpApiKey must be set from the dashboard (Connections page).");
+      Print("TradeWithMe(web): InpConnectionId and InpApiKey must be set from the dashboard (Connections page).");
       return false;
    }
 
@@ -88,17 +88,17 @@ bool WebLogDeal(const DealRecord &d)
    {
       int err = GetLastError();
       if(err == 4014)
-         Print("TradeLogger(web): URL not whitelisted. Add ", InpWebServerUrl,
+         Print("TradeWithMe(web): URL not whitelisted. Add ", InpWebServerUrl,
                " in Tools > Options > Expert Advisors > Allow WebRequest for listed URL.");
       else
-         PrintFormat("TradeLogger(web): WebRequest failed err=%d (is the dashboard reachable at %s ?)",
+         PrintFormat("TradeWithMe(web): WebRequest failed err=%d (is the dashboard reachable at %s ?)",
                      err, InpWebServerUrl);
       return false;
    }
 
    if(status < 200 || status >= 300)
    {
-      PrintFormat("TradeLogger(web): server returned HTTP %d for deal #%I64u", status, d.ticket);
+      PrintFormat("TradeWithMe(web): server returned HTTP %d for deal #%I64u", status, d.ticket);
       return false;
    }
 
@@ -157,7 +157,7 @@ bool WebSendHeartbeat(const int syncedDeals)
    if(!InpUseWebLogger) return false;
    if(InpConnectionId == "" || InpApiKey == "")
    {
-      Print("TradeLogger(web): InpConnectionId and InpApiKey must be set from the dashboard (Connections page).");
+      Print("TradeWithMe(web): InpConnectionId and InpApiKey must be set from the dashboard (Connections page).");
       return false;
    }
 
