@@ -133,12 +133,11 @@ export default function AuthPage({ mode }: { mode: Mode }) {
   const isReset = mode === 'reset';
   const isUpdatePassword = mode === 'update-password';
 
-  // Standard QR login direction:
+  // Standard QR login direction (automatic, no manual toggle):
   // - Desktop/laptop auth page → SHOW a QR (phone scans it)
   // - Phone auth page → SHOW a scanner (scans a PC's QR / profile QR)
   const isMobile = typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  const [qrMode, setQrMode] = useState<'auto' | 'show' | 'scan'>('auto');
-  const effectiveQrMode = qrMode === 'auto' ? (isMobile ? 'scan' : 'show') : qrMode;
+  const effectiveQrMode = isMobile ? 'scan' : 'show';
 
   // Animated noise/grain background (from Modern Auth design)
   useEffect(() => {
@@ -643,26 +642,8 @@ export default function AuthPage({ mode }: { mode: Mode }) {
 
 {isLogin && (
               <div className="mt-8">
-                <div className="mb-3 flex items-center justify-between gap-2">
-                  <span className="text-[10px] uppercase tracking-[0.2em] text-black/40 dark:text-[var(--muted-foreground)]">
-                    {effectiveQrMode === 'show' ? 'Scan with your phone' : 'Scan QR with this camera'}
-                  </span>
-                  <div className="flex rounded-lg border border-black/10 p-[2px] dark:border-[var(--border)]">
-                    <button
-                      type="button"
-                      onClick={() => setQrMode('show')}
-                      className={`rounded-md px-2 py-1 text-[10px] font-medium ${effectiveQrMode === 'show' ? 'bg-black/10 text-black dark:bg-[var(--secondary)] dark:text-[var(--foreground)]' : 'text-black/40 dark:text-[var(--muted-foreground)]'}`}
-                    >
-                      Show QR
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setQrMode('scan')}
-                      className={`rounded-md px-2 py-1 text-[10px] font-medium ${effectiveQrMode === 'scan' ? 'bg-black/10 text-black dark:bg-[var(--secondary)] dark:text-[var(--foreground)]' : 'text-black/40 dark:text-[var(--muted-foreground)]'}`}
-                    >
-                      Scan
-                    </button>
-                  </div>
+                <div className="mb-3 text-[10px] uppercase tracking-[0.2em] text-black/40 dark:text-[var(--muted-foreground)]">
+                  {effectiveQrMode === 'show' ? 'Scan with your phone' : 'Scan QR with this camera'}
                 </div>
                 {effectiveQrMode === 'show' ? (
                   <QrLoginHost
