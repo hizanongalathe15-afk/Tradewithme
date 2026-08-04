@@ -2336,7 +2336,23 @@ async function handler(req, res) {
     // If database isn't configured, allow health checks to respond and fail
     // other API routes cleanly until the database is wired up.
     if (!isDbConfigured() && !(req.method === 'GET' && p === '/api/health')) {
-      return sendJson(res, { ok: false, error: 'Server is not configured. Set DATABASE_URL.' }, 500);
+      const isAuthRoute = req.method === 'POST' && (
+        p === '/api/auth/login' ||
+        p === '/api/auth/signup' ||
+        p === '/api/auth/qr' ||
+        p === '/api/auth/qr/session' ||
+        /^\/api\/auth\/qr\/[^/]+(?:\/claim|\/fail|\/approve)?$/.test(p)
+      );
+      return sendJson(
+        res,
+        {
+          ok: false,
+          error: isAuthRoute
+            ? 'Authentication service is unavailable until the database is configured.'
+            : 'Server is not configured. Set DATABASE_URL.',
+        },
+        isAuthRoute ? 503 : 500
+      );
     }
 
     // Rate limit (per-IP)
