@@ -378,56 +378,59 @@ export default function Dashboard() {
         </div>
       </section>
 
-      <section className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="mb-1 text-xs font-mono uppercase tracking-[.2em] text-[color:var(--primary)]">Command center</p>
-          <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl text-[color:var(--foreground)]">Your trading, in real time.</h1>
-          <p className="mt-2 text-sm text-[color:var(--muted-foreground)]">{notice}</p>
-        </div>
-        <div className="text-sm font-mono text-[color:var(--muted-foreground)]">
-          Last refresh <span className="text-[color:var(--foreground)]">{lastRefresh ? formatWithTimezone(lastRefresh, { hour: '2-digit', minute: '2-digit', second: '2-digit' }, profileTimezone) : '—'}</span>
-        </div>
-      </section>
-
-      {/* Metrics */}
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric icon={CircleDollarSign} label="Net P&L" value={fmtDollar(summary?.netProfit || 0)} detail={`${summary?.closedTrades || 0} closed positions`} positive={pnlPositive} onClick={() => goToDetail('pnl')} />
-        <Metric icon={Target} label="Win rate" value={`${(summary?.winRatePct || 0).toFixed(1)}%`} detail={`${summary?.profitFactor?.toFixed(2) || '0.00'} profit factor`} positive={(summary?.winRatePct || 0) >= 50} onClick={() => goToDetail('winrate')} />
-        <Metric icon={Wallet} label="Exposure" value={`${(risk?.totalExposure || 0).toFixed(2)} lots`} detail={`${money(risk?.totalRisk)} realized risk`} positive onClick={() => goToDetail('exposure')} />
-        <Metric icon={ShieldAlert} label="Value at risk" value={money(risk?.var95)} detail={`Expectancy ${money(summary?.expectancy)}/trade`} positive={false} onClick={() => goToDetail('var')} />
-      </section>
-
-      {/* Equity + Sync pulse */}
-      <section className="mt-6 grid gap-3 xl:grid-cols-[minmax(0,1.7fr)_minmax(300px,.7fr)]">
-        <div className="workspace-surface workspace-tactile">
-          <div className="flex items-start justify-between border-b border-[color:var(--border)] px-4 py-3">
-            <div>
-              <h2 className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">Equity trajectory</h2>
-              <p className="mt-1 text-xs text-[color:var(--muted-foreground)]">Cumulative net P&L from closed positions</p>
-            </div>
-            <div className={`flex items-center gap-1 text-sm font-mono font-semibold ${pnlPositive ? 'text-[color:var(--profit)]' : 'text-[color:var(--loss)]'}`}>
-              {pnlPositive ? <ArrowUpRight className="h-4 w-4" /> : <ArrowDownRight className="h-4 w-4" />}
-              {money(summary?.netProfit)}
-            </div>
-          </div>
-          <div className="p-4 cursor-pointer" style={{ height: 280 }} onClick={() => setChartModal({ open: true, title: 'Equity trajectory', content: <EquityChartExpand data={chart} /> })}>
-            {chart.length ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chart}>
-                  <defs>
-                    <linearGradient id="equity" x1="0" x2="0" y1="0" y2="1">
-                      <stop offset="0%" stopColor="var(--primary)" stopOpacity={0.2} />
-                      <stop offset="100%" stopColor="var(--primary)" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid stroke="var(--border)" strokeOpacity={0.5} strokeDasharray="2 4" vertical={false} />
-                  <XAxis dataKey="label" tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
-                  <YAxis domain={[0, 'auto']} tickFormatter={(value) => `$${value}`} tick={{ fill: 'var(--muted-foreground)', fontSize: 10, fontFamily: 'JetBrains Mono' }} axisLine={false} tickLine={false} />
-                  <Tooltip contentStyle={{ background: 'var(--card)', border: '1px solid var(--border)', borderRadius: 2, fontFamily: 'JetBrains Mono', fontSize: 12 }} formatter={(value) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 2 }).format(Number(value))} />
-                  <Area type="monotone" dataKey="equity" stroke="var(--primary)" strokeWidth={2} fill="url(#equity)" isAnimationActive animationDuration={500} animationEasing="ease-out" />
-                </AreaChart>
-              </ResponsiveContainer>
-            ) : (
+          <section className="mt-6 grid gap-3 xl:grid-cols-[.8fr_1.2fr]">
+            <div className="workspace-surface workspace-tactile">
+              <div className="flex items-center justify-between border-b border-[color:var(--border)] px-4 py-3">
+                <div>
+                  <h2 className="font-mono text-xs uppercase tracking-widest text-[color:var(--muted-foreground)]">MT5 trades</h2>
+                  <p className="mt-1 text-xs text-[color:var(--muted-foreground)]">Live positions and completed trade history are shown separately</p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="flex border border-[color:var(--border)] text-xs font-mono">
+                    <button type="button" onClick={() => setActivityView('active')} className={`px-2.5 py-2 ${activityView === 'active' ? 'bg-[color:var(--primary)] text-[color:var(--primary-foreground)]' : 'text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]'}`}>Active ({activePositions.length})</button>
+                    <button type="button" onClick={() => setActivityView('history')} className={`border-l border-[color:var(--border)] px-2.5 py-2 ${activityView === 'history' ? 'bg-[color:var(--primary)] text-[color:var(--primary-foreground)]' : 'text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]'}`}>History</button>
+                  </div>
+                  <a
+                    href={apiUrl('/api/export.csv')}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      api.deals({ from: 0, to: 9999999999 })
+                        .then((d) => {
+                          const cols = ['ticket', 'time', 'symbol', 'type', 'entry', 'volume', 'price', 'profit', 'swap', 'commission', 'reason', 'comment'];
+                          const lines = [cols.join(',')];
+                          for (const r of d) {
+                            lines.push(
+                              cols
+                                .map((c) => {
+                                  const raw = (r as unknown as Record<string, unknown>)[c];
+                                  const v = raw === null || raw === undefined ? '' : String(raw);
+                                  return /[,"\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+                                })
+                                .join(',')
+                            );
+                          }
+                          const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = 'tradelog_export.csv';
+                          a.click();
+                          URL.revokeObjectURL(url);
+                        })
+                        .catch(() => {});
+                    }}
+                    className="inline-flex items-center gap-1.5 border border-[color:var(--border)] px-3 py-2 text-xs font-mono text-[color:var(--muted-foreground)] hover:bg-[color:var(--secondary)]"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Export
+                  </a>
+                </div>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[550px] text-left text-sm">
+                  <thead className="border-b border-[color:var(--border)] text-xs font-mono uppercase tracking-wider text-[color:var(--muted-foreground)]">
+                    <tr>
+        
               <Empty label="Your equity curve will appear after the first closed MT5 position syncs." />
             )}
           </div>
